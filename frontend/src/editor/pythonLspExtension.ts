@@ -56,12 +56,32 @@ function renderHoverDom(markdownText: string): HTMLElement {
   let match: RegExpExecArray | null;
 
   const appendProse = (segment: string) => {
-    const cleaned = segment.trim();
-    if (!cleaned) return;
-    const p = document.createElement("div");
-    p.className = "cm-forge-hover-prose";
-    p.textContent = cleaned;
-    dom.appendChild(p);
+    const lines = segment
+      .split("\n")
+      .map((line) => line.trimEnd());
+    const buffer: string[] = [];
+
+    const flush = () => {
+      const text = buffer.join("\n").trim();
+      buffer.length = 0;
+      if (!text) return;
+      const p = document.createElement("div");
+      p.className = "cm-forge-hover-prose";
+      p.textContent = text;
+      dom.appendChild(p);
+    };
+
+    for (const line of lines) {
+      if (/^-{3,}$/.test(line.trim())) {
+        flush();
+        const hr = document.createElement("hr");
+        hr.className = "cm-forge-hover-hr";
+        dom.appendChild(hr);
+      } else {
+        buffer.push(line);
+      }
+    }
+    flush();
   };
 
   while ((match = codeBlockRegex.exec(markdownText)) !== null) {
@@ -107,13 +127,30 @@ export function createPythonLspExtension({
       const items = await client.complete(filePath, line0, char0);
       if (items.length === 0) return null;
 
-      const options: Completion[] = items.slice(0, 80).map((item) => ({
-        label: item.label,
-        type: mapLspKindToType(item.kind),
-        detail: item.detail,
-        info: docToString(item.documentation),
-        apply: item.insertText ?? item.label,
-      }));
+      const sorted = [...items].sort((a, b) => {
+        const aDunder = a.label.startsWith("__") ? 2 : a.label.startsWith("_") ? 1 : 0;
+        const bDunder = b.label.startsWith("__") ? 2 : b.label.startsWith("_") ? 1 : 0;
+        if (aDunder !== bDunder) return aDunder - bDunder;
+        const aKey = a.sortText ?? a.label;
+        const bKey = b.sortText ?? b.label;
+        return aKey.localeCompare(bKey);
+      });
+
+      const options: Completion[] = sorted.slice(0, 80).map((item) => {
+        const boost = item.label.startsWith("__")
+          ? -30
+          : item.label.startsWith("_")
+            ? -10
+            : 10;
+        return {
+          label: item.label,
+          type: mapLspKindToType(item.kind),
+          detail: item.detail,
+          info: docToString(item.documentation),
+          apply: item.insertText ?? item.label,
+          boost,
+        };
+      });
 
       return {
         from: word ? word.from : context.pos,
