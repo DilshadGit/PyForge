@@ -118,4 +118,21 @@ describe("PyForge Minimal Forge UI", () => {
       expect(screen.getByText("utils/math_ops.py")).toBeInTheDocument();
     });
   });
+
+  it("opens Visual Python Debugger sidebar from the Activity Rail", async () => {
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Visual Python Debugger")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByLabelText("Visual Python Debugger"));
+
+    await waitFor(() => {
+      expect(screen.getByText("Variables")).toBeInTheDocument();
+      expect(screen.getByText("Call Stack")).toBeInTheDocument();
+      expect(screen.getByText("Breakpoints")).toBeInTheDocument();
+      expect(screen.getByLabelText("Evaluate Python expression")).toBeInTheDocument();
+    });
+  });
 });

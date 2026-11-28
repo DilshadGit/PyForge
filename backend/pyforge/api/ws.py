@@ -228,3 +228,38 @@ async def ws_terminal_bridge(websocket: WebSocket, term_id: str) -> None:
         out_task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await out_task
+
+
+@router.websocket("/ws/debug/{session_id}")
+async def ws_debug_stream(websocket: WebSocket, session_id: str) -> None:
+    state: AppState = websocket.app.state.pyforge
+    if not verify_ws_token(websocket, state):
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
+
+    try:
+        session = state.dap.get(session_id)
+        history, queue, is_done = session.subscribe()
+    except KeyError:
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
+
+    await websocket.accept()
+    try:
+        for item in history:
+            await websocket.send_json(item)
+        if is_done:
+            await websocket.close()
+            return
+
+        while True:
+            item = await queue.get()
+            if item is None:
+                with contextlib.suppress(RuntimeError):
+                    await websocket.close()
+                return
+            await websocket.send_json(item)
+    except (WebSocketDisconnect, asyncio.CancelledError):
+        pass
+    finally:
+        session.unsubscribe(queue)

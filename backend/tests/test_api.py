@@ -380,3 +380,103 @@ def test_pty_terminal_interactive_session_and_venv_inheritance(tmp_path: Path) -
         sessions = client.get("/api/terminal/sessions", headers=headers)
         assert sessions.status_code == 200
         assert any(s["term_id"] == term_id for s in sessions.json())
+
+
+def test_debugpy_breakpoint_variables_stepping_and_evaluate(tmp_path: Path) -> None:
+    workspace = tmp_path / "dbg_proj"
+    workspace.mkdir()
+    script = workspace / "calc_debug.py"
+    script.write_text(
+        "def double(n: int) -> int:\n"
+        "    result = n * 2\n"
+        "    return result\n\n"
+        "value = double(21)\n"
+        'print(f"FINAL={value}")\n',
+        encoding="utf-8",
+    )
+    headers = {"Authorization": "Bearer dbg-tok"}
+
+    with _make_client(tmp_path, token="dbg-tok") as client:
+        assert client.post(
+            "/api/workspace/open",
+            json={"path": str(workspace)},
+            headers=headers,
+        ).status_code == 200
+
+        started = client.post(
+            "/api/debug/start",
+            json={
+                "target": "calc_debug.py",
+                "breakpoints": {"calc_debug.py": [2]},
+            },
+            headers=headers,
+        )
+        assert started.status_code == 200
+        session_id = started.json()["session_id"]
+
+        def wait_for_event(ws: object, expected_type: str) -> tuple[dict[str, object], str]:
+            out = ""
+            for _ in range(100):
+                msg = ws.receive_json()  # type: ignore[attr-defined]
+                if msg.get("type") == "output":
+                    out += str(msg.get("data", ""))
+                if msg.get("type") == expected_type:
+                    return msg, out
+            raise AssertionError(f"Never received debug event '{expected_type}'")
+
+        with client.websocket_connect(f"/ws/debug/{session_id}?token=dbg-tok") as ws:
+            # 1. Hit breakpoint on line 2
+            stopped, _ = wait_for_event(ws, "stopped")
+            top = stopped["top_frame"]
+            assert isinstance(top, dict)
+            assert top["path"] == "calc_debug.py"
+            assert top["line"] == 2
+            frame_id = int(top["id"])
+
+            # 2. Inspect Locals -> n == '21'
+            scopes = client.get(
+                f"/api/debug/{session_id}/scopes",
+                params={"frame_id": frame_id},
+                headers=headers,
+            )
+            assert scopes.status_code == 200
+            locals_scope = scopes.json()[0]
+            vars_res = client.get(
+                f"/api/debug/{session_id}/variables",
+                params={"variables_reference": locals_scope["variables_reference"]},
+                headers=headers,
+            )
+            assert vars_res.status_code == 200
+            var_map = {v["name"]: v["value"] for v in vars_res.json()}
+            assert var_map["n"] == "21"
+
+            # 3. Step Over (next) -> pauses on line 3 where result == 42
+            step_res = client.post(
+                f"/api/debug/{session_id}/action",
+                json={"action": "next"},
+                headers=headers,
+            )
+            assert step_res.status_code == 200
+            stopped2, _ = wait_for_event(ws, "stopped")
+            top2 = stopped2["top_frame"]
+            assert isinstance(top2, dict)
+            assert top2["line"] == 3
+
+            # 4. Evaluate expression in paused frame
+            eval_res = client.post(
+                f"/api/debug/{session_id}/evaluate",
+                json={"expression": "result + 8", "frame_id": int(top2["id"])},
+                headers=headers,
+            )
+            assert eval_res.status_code == 200
+            assert eval_res.json()["result"] == "50"
+
+            # 5. Continue to completion and verify stdout
+            cont_res = client.post(
+                f"/api/debug/{session_id}/action",
+                json={"action": "continue"},
+                headers=headers,
+            )
+            assert cont_res.status_code == 200
+            _, output = wait_for_event(ws, "terminated")
+            assert "FINAL=42" in output

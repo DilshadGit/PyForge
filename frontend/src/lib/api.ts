@@ -1,4 +1,10 @@
 import type {
+  DebugActionKind,
+  DebugEvaluateResponse,
+  DebugScope,
+  DebugSessionInfo,
+  DebugStackFrame,
+  DebugVariable,
   FileContentResponse,
   FileIndexResponse,
   FileOpKind,
@@ -180,5 +186,53 @@ export const pyforgeApi = {
   closeTerminal: (termId: string) =>
     request<TerminalSessionInfo>(`/api/terminal/close/${encodeURIComponent(termId)}`, {
       method: "POST",
+    }),
+
+  startDebug: (
+    target: string,
+    breakpoints: Record<string, number[]>,
+    stopOnEntry = false,
+  ) =>
+    request<DebugSessionInfo>("/api/debug/start", {
+      method: "POST",
+      body: JSON.stringify({
+        target,
+        breakpoints,
+        stop_on_entry: stopOnEntry,
+      }),
+    }),
+
+  debugAction: (sessionId: string, action: DebugActionKind) =>
+    request<DebugSessionInfo>(`/api/debug/${encodeURIComponent(sessionId)}/action`, {
+      method: "POST",
+      body: JSON.stringify({ action }),
+    }),
+
+  syncBreakpoints: (sessionId: string, path: string, lines: number[]) =>
+    request<{ path: string; verified_lines: number[] }>(
+      `/api/debug/${encodeURIComponent(sessionId)}/breakpoints`,
+      {
+        method: "POST",
+        body: JSON.stringify({ path, lines }),
+      },
+    ),
+
+  getDebugStack: (sessionId: string) =>
+    request<DebugStackFrame[]>(`/api/debug/${encodeURIComponent(sessionId)}/stack`),
+
+  getDebugScopes: (sessionId: string, frameId: number) =>
+    request<DebugScope[]>(
+      `/api/debug/${encodeURIComponent(sessionId)}/scopes?frame_id=${frameId}`,
+    ),
+
+  getDebugVariables: (sessionId: string, variablesReference: number) =>
+    request<DebugVariable[]>(
+      `/api/debug/${encodeURIComponent(sessionId)}/variables?variables_reference=${variablesReference}`,
+    ),
+
+  evaluateDebug: (sessionId: string, expression: string, frameId?: number) =>
+    request<DebugEvaluateResponse>(`/api/debug/${encodeURIComponent(sessionId)}/evaluate`, {
+      method: "POST",
+      body: JSON.stringify({ expression, frame_id: frameId ?? null }),
     }),
 };

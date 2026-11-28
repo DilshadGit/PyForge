@@ -7,6 +7,11 @@ import { basicSetup } from "codemirror";
 import { useEffect, useRef } from "react";
 import type { LspDefinitionTarget, PythonLspClient } from "../lib/lspClient";
 import type { LintDiagnostic } from "../lib/types";
+import {
+  createDebugGutterExtension,
+  setActiveDebugLineEffect,
+  setBreakpointsEffect,
+} from "./debugGutter";
 import { minimalForgeTheme } from "./forgeTheme";
 import { createPythonLspExtension } from "./pythonLspExtension";
 import { ruffDiagnosticsExtension, setRuffDiagnosticsEffect } from "./ruffDiagnostics";
@@ -21,8 +26,11 @@ interface CodeEditorProps {
   filePath: string;
   value: string;
   diagnostics?: LintDiagnostic[];
+  breakpoints?: number[];
+  activeDebugLine?: number | null;
   jumpTarget?: EditorJumpTarget | null;
   lspClient?: PythonLspClient | null;
+  onToggleBreakpoint?: (line: number) => void;
   onNavigateDefinition?: (target: LspDefinitionTarget) => void;
   onChange: (nextValue: string) => void;
   onSave: () => void;
@@ -53,8 +61,11 @@ export function CodeEditor({
   filePath,
   value,
   diagnostics = [],
+  breakpoints = [],
+  activeDebugLine = null,
   jumpTarget = null,
   lspClient = null,
+  onToggleBreakpoint,
   onNavigateDefinition,
   onChange,
   onSave,
@@ -71,6 +82,7 @@ export function CodeEditor({
     onRun,
     onCursorChange,
     onNavigateDefinition,
+    onToggleBreakpoint,
     lspClient,
   });
   callbacksRef.current = {
@@ -79,6 +91,7 @@ export function CodeEditor({
     onRun,
     onCursorChange,
     onNavigateDefinition,
+    onToggleBreakpoint,
     lspClient,
   };
 
@@ -116,14 +129,21 @@ export function CodeEditor({
       }
     });
 
-    const extensions: Extension[] = [
+    const extensions: Extension[] = [];
+    if (isPythonFile(filePath)) {
+      extensions.push(
+        createDebugGutterExtension((line) => callbacksRef.current.onToggleBreakpoint?.(line)),
+      );
+    }
+
+    extensions.push(
       basicSetup,
       minimalForgeTheme,
       ruffDiagnosticsExtension,
       langCompartmentRef.current.of(languageForPath(filePath)),
       shortcuts,
       updateListener,
-    ];
+    );
 
     if (isPythonFile(filePath)) {
       extensions.push(
@@ -143,8 +163,16 @@ export function CodeEditor({
     const view = new EditorView({ state, parent: host });
     viewRef.current = view;
 
+    const initialEffects = [];
     if (diagnostics.length > 0) {
-      view.dispatch({ effects: setRuffDiagnosticsEffect.of(diagnostics) });
+      initialEffects.push(setRuffDiagnosticsEffect.of(diagnostics));
+    }
+    if (isPythonFile(filePath)) {
+      initialEffects.push(setBreakpointsEffect.of(breakpoints));
+      initialEffects.push(setActiveDebugLineEffect.of(activeDebugLine));
+    }
+    if (initialEffects.length > 0) {
+      view.dispatch({ effects: initialEffects });
     }
 
     return () => {
@@ -173,6 +201,17 @@ export function CodeEditor({
       effects: setRuffDiagnosticsEffect.of(diagnostics),
     });
   }, [diagnostics, filePath]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view || !isPythonFile(filePath)) return;
+    view.dispatch({
+      effects: [
+        setBreakpointsEffect.of(breakpoints),
+        setActiveDebugLineEffect.of(activeDebugLine),
+      ],
+    });
+  }, [breakpoints, activeDebugLine, filePath]);
 
   useEffect(() => {
     const view = viewRef.current;

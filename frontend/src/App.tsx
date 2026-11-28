@@ -1,4 +1,5 @@
 import {
+  Bug,
   Command,
   Files,
   Flame,
@@ -13,6 +14,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CodeEditor, type EditorJumpTarget } from "./editor/CodeEditor";
+import { DebugPanel } from "./features/debug/DebugPanel";
 import { EnvRibbon } from "./features/env-ribbon/EnvRibbon";
 import { FileExplorer } from "./features/explorer/FileExplorer";
 import { ProblemsPopover } from "./features/lint/ProblemsPopover";
@@ -32,6 +34,10 @@ import {
   PythonLspClient,
 } from "./lib/lspClient";
 import type {
+  DebugActionKind,
+  DebugSessionInfo,
+  DebugStackFrame,
+  DebugStreamEvent,
   JsonRpcNotification,
   LintDiagnostic,
   PythonEnvInfo,
@@ -50,7 +56,7 @@ interface OpenTab {
   mtime: number;
 }
 
-type SidebarView = "explorer" | "search";
+type SidebarView = "explorer" | "search" | "debug";
 
 function basename(path: string): string {
   const parts = path.split("/");
@@ -96,11 +102,16 @@ export function App() {
   const [fileIndex, setFileIndex] = useState<string[]>([]);
   const [formatOnSave, setFormatOnSave] = useState(true);
   const [diagnosticsByPath, setDiagnosticsByPath] = useState<Record<string, LintDiagnostic[]>>({});
+  const [breakpointsByPath, setBreakpointsByPath] = useState<Record<string, number[]>>({});
+  const [debugSession, setDebugSession] = useState<DebugSessionInfo | null>(null);
+  const [debugFrames, setDebugFrames] = useState<DebugStackFrame[]>([]);
+  const [selectedFrameId, setSelectedFrameId] = useState<number | null>(null);
   const [lspStatus, setLspStatus] = useState<LspConnectionStatus>("disconnected");
   const [refreshSignal, setRefreshSignal] = useState(0);
   const [toast, setToast] = useState<{ text: string; isError: boolean } | null>(null);
 
   const runWsRef = useRef<WebSocket | null>(null);
+  const debugWsRef = useRef<WebSocket | null>(null);
   const lspClientRef = useRef<PythonLspClient | null>(null);
   const chunkCounterRef = useRef(0);
   const jumpCounterRef = useRef(0);
@@ -174,6 +185,7 @@ export function App() {
   useEffect(() => {
     return () => {
       runWsRef.current?.close();
+      debugWsRef.current?.close();
     };
   }, []);
 
@@ -486,6 +498,149 @@ export function App() {
     }
   };
 
+  const handleToggleBreakpoint = useCallback(
+    (path: string, line: number) => {
+      setBreakpointsByPath((prev) => {
+        const existing = prev[path] ?? [];
+        const hasLine = existing.includes(line);
+        const nextLines = hasLine
+          ? existing.filter((l) => l !== line)
+          : [...existing, line].sort((a, b) => a - b);
+
+        if (
+          debugSession &&
+          (debugSession.status === "running" || debugSession.status === "paused")
+        ) {
+          void pyforgeApi.syncBreakpoints(debugSession.session_id, path, nextLines).catch(() => {});
+        }
+
+        if (nextLines.length === 0) {
+          const rest = { ...prev };
+          delete rest[path];
+          return rest;
+        }
+        return { ...prev, [path]: nextLines };
+      });
+    },
+    [debugSession],
+  );
+
+  const handleStartDebug = useCallback(async () => {
+    if (!workspace || !activeTab || !isPythonPath(activeTab.path)) {
+      notify("Open a Python file to start debugging", true);
+      return;
+    }
+    if (activeTab.content !== activeTab.savedContent) {
+      const ok = await handleSave();
+      if (!ok) return;
+    }
+
+    debugWsRef.current?.close();
+    setSidebarView("debug");
+    setDrawerTab("run");
+    setDrawerOpen(true);
+    setOutputChunks([]);
+    setDebugFrames([]);
+    setSelectedFrameId(null);
+
+    try {
+      const hasAnyBp = Object.values(breakpointsByPath).some((lines) => lines.length > 0);
+      const started = await pyforgeApi.startDebug(
+        activeTab.path,
+        breakpointsByPath,
+        !hasAnyBp,
+      );
+      setDebugSession(started);
+      appendChunk(
+        "system",
+        `[Debug] Started ${started.target} (${hasAnyBp ? "breakpoints active" : "stop on entry"})\n`,
+      );
+
+      const ws = new WebSocket(buildWsUrl(`/ws/debug/${started.session_id}`));
+      debugWsRef.current = ws;
+      ws.onmessage = (event) => {
+        const payload = JSON.parse(event.data as string) as DebugStreamEvent;
+        if (payload.type === "stopped") {
+          setDebugSession((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  status: "paused",
+                  thread_id: payload.thread_id,
+                  top_frame: payload.top_frame,
+                }
+              : prev,
+          );
+          setDebugFrames(payload.frames);
+          const top = payload.top_frame;
+          if (top) {
+            setSelectedFrameId(top.id);
+            if (top.path) {
+              void handleOpenFile(top.path, top.line, top.col);
+            }
+          }
+        } else if (payload.type === "continued") {
+          setDebugSession((prev) =>
+            prev ? { ...prev, status: "running", top_frame: null } : prev,
+          );
+          setDebugFrames([]);
+          setSelectedFrameId(null);
+        } else if (payload.type === "output") {
+          appendChunk(payload.stream, payload.data);
+        } else if (payload.type === "terminated") {
+          setDebugSession((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  status: "terminated",
+                  exit_code: payload.exit_code,
+                  top_frame: null,
+                }
+              : prev,
+          );
+          setDebugFrames([]);
+          setSelectedFrameId(null);
+          appendChunk(
+            "system",
+            `\n[Debug session terminated${payload.exit_code !== null ? ` with code ${payload.exit_code}` : ""}]\n`,
+          );
+        } else if (payload.type === "error") {
+          setDebugSession((prev) => (prev ? { ...prev, status: "error" } : prev));
+          appendChunk("stderr", `\n[Debug error: ${payload.message}]\n`);
+        }
+      };
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Failed to start debugger", true);
+    }
+  }, [workspace, activeTab, breakpointsByPath, handleSave, handleOpenFile, notify]);
+
+  const handleDebugAction = useCallback(
+    async (action: DebugActionKind) => {
+      if (!debugSession) return;
+      try {
+        const updated = await pyforgeApi.debugAction(debugSession.session_id, action);
+        setDebugSession(updated);
+        if (action === "stop" || action === "continue") {
+          setDebugFrames([]);
+          setSelectedFrameId(null);
+        }
+      } catch (err) {
+        notify(err instanceof Error ? err.message : `Debug '${action}' failed`, true);
+      }
+    },
+    [debugSession, notify],
+  );
+
+  const handleSelectDebugFrame = useCallback(
+    (frame: DebugStackFrame) => {
+      setSelectedFrameId(frame.id);
+      if (frame.path) {
+        void handleOpenFile(frame.path, frame.line, frame.col);
+      }
+    },
+    [handleOpenFile],
+  );
+
   const openPalette = useCallback(
     (mode: PaletteMode) => {
       if (workspace) {
@@ -497,9 +652,33 @@ export function App() {
     [workspace, refreshFileIndex],
   );
 
-  // Global keyboard shortcuts (Ctrl+P, Ctrl+Shift+P, Ctrl+Shift+F)
+  // Global keyboard shortcuts (Ctrl+P, Ctrl+Shift+P, Ctrl+Shift+F, Ctrl+`, F5/F10/F11)
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "F5") {
+        event.preventDefault();
+        if (event.shiftKey) {
+          if (debugSession && (debugSession.status === "running" || debugSession.status === "paused")) {
+            void handleDebugAction("stop");
+          }
+        } else if (debugSession?.status === "paused") {
+          void handleDebugAction("continue");
+        } else if (!debugSession || debugSession.status === "terminated" || debugSession.status === "error") {
+          void handleStartDebug();
+        }
+        return;
+      }
+      if (event.key === "F10" && debugSession?.status === "paused") {
+        event.preventDefault();
+        void handleDebugAction("next");
+        return;
+      }
+      if (event.key === "F11" && debugSession?.status === "paused") {
+        event.preventDefault();
+        void handleDebugAction(event.shiftKey ? "stepOut" : "stepIn");
+        return;
+      }
+
       const mod = event.ctrlKey || event.metaKey;
       if (!mod) return;
       const key = event.key.toLowerCase();
@@ -526,7 +705,7 @@ export function App() {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [openPalette, drawerTab]);
+  }, [openPalette, drawerTab, debugSession, handleDebugAction, handleStartDebug]);
 
   const forgeCommands = useMemo<ForgeCommand[]>(
     () => [
@@ -556,6 +735,28 @@ export function App() {
             return next;
           });
         },
+      },
+      {
+        id: "debug.start",
+        category: "Debug",
+        label: "Start Debugging Active Python File",
+        shortcut: "F5",
+        disabled:
+          !activeTab ||
+          !activeIsPython ||
+          debugSession?.status === "running" ||
+          debugSession?.status === "paused",
+        run: () => void handleStartDebug(),
+      },
+      {
+        id: "debug.stop",
+        category: "Debug",
+        label: "Stop Debugging",
+        shortcut: "Shift+F5",
+        disabled:
+          !debugSession ||
+          (debugSession.status !== "running" && debugSession.status !== "paused"),
+        run: () => void handleDebugAction("stop"),
       },
       {
         id: "run.file",
@@ -652,7 +853,10 @@ export function App() {
       workspace,
       drawerOpen,
       drawerTab,
+      debugSession,
       handleGoToDefinitionCommand,
+      handleStartDebug,
+      handleDebugAction,
       handleFormatActive,
       handleRun,
       handleSave,
@@ -785,6 +989,22 @@ export function App() {
 
           <button
             type="button"
+            disabled={
+              !activeTab ||
+              !activeIsPython ||
+              debugSession?.status === "running" ||
+              debugSession?.status === "paused"
+            }
+            onClick={() => void handleStartDebug()}
+            title="Debug active Python file (F5)"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 disabled:opacity-40 transition-colors"
+          >
+            <Bug className="h-3.5 w-3.5" />
+            Debug
+          </button>
+
+          <button
+            type="button"
             disabled={!activeTab || !activeIsPython}
             onClick={() => activeTab && void handleRun("file", activeTab.path)}
             title="Run active Python file (Ctrl+Enter)"
@@ -838,6 +1058,24 @@ export function App() {
 
           <button
             type="button"
+            title="Visual Python Debugger (F5)"
+            aria-label="Visual Python Debugger"
+            aria-pressed={sidebarView === "debug"}
+            onClick={() => setSidebarView("debug")}
+            className={`relative p-2 rounded-md transition-colors ${
+              sidebarView === "debug"
+                ? "bg-amber-500/15 text-amber-400"
+                : "text-[#6F7B94] hover:text-white hover:bg-[#1C202C]"
+            }`}
+          >
+            <Bug className="h-4 w-4" />
+            {(debugSession?.status === "running" || debugSession?.status === "paused") && (
+              <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-emerald-400" />
+            )}
+          </button>
+
+          <button
+            type="button"
             title="Command Forge (Ctrl+Shift+P)"
             aria-label="Command Forge"
             onClick={() => openPalette("commands")}
@@ -855,11 +1093,24 @@ export function App() {
             onOpenFile={(path) => void handleOpenFile(path)}
             onNotify={notify}
           />
-        ) : (
+        ) : sidebarView === "search" ? (
           <SearchPanel
             workspaceName={workspace?.name ?? null}
             focusSignal={searchFocusSignal}
             onJumpToMatch={(path, line, col) => void handleOpenFile(path, line, col)}
+          />
+        ) : (
+          <DebugPanel
+            activeFilePath={activePath}
+            session={debugSession}
+            frames={debugFrames}
+            selectedFrameId={selectedFrameId}
+            breakpointsByPath={breakpointsByPath}
+            onStartDebug={() => void handleStartDebug()}
+            onAction={(action) => void handleDebugAction(action)}
+            onSelectFrame={handleSelectDebugFrame}
+            onJumpToBreakpoint={(path, line) => void handleOpenFile(path, line, 1)}
+            onRemoveBreakpoint={handleToggleBreakpoint}
           />
         )}
 
@@ -917,8 +1168,19 @@ export function App() {
                 filePath={activeTab.path}
                 value={activeTab.content}
                 diagnostics={activeDiagnostics}
+                breakpoints={breakpointsByPath[activeTab.path] ?? []}
+                activeDebugLine={
+                  debugSession?.status === "paused"
+                    ? (() => {
+                        const frame =
+                          debugFrames.find((f) => f.id === selectedFrameId) ?? debugFrames[0];
+                        return frame && frame.path === activeTab.path ? frame.line : null;
+                      })()
+                    : null
+                }
                 jumpTarget={jumpTarget}
                 lspClient={lspClientRef.current}
+                onToggleBreakpoint={(line) => handleToggleBreakpoint(activeTab.path, line)}
                 onNavigateDefinition={handleNavigateDefinition}
                 onChange={handleContentChange}
                 onSave={() => void handleSave()}

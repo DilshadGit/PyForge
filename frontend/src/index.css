@@ -172,3 +172,47 @@ body,
   border-top: 1px solid #252b3b;
   margin: 2px 0;
 }
+
+/* Visual Python Debugger breakpoint gutter & paused execution line */
+.cm-forge-bp-gutter {
+  width: 18px;
+  cursor: pointer;
+}
+
+.cm-forge-bp-gutter .cm-gutterElement {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 2px;
+}
+
+.cm-forge-bp-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background: #ef4444;
+  box-shadow: 0 0 6px rgba(239, 68, 68, 0.7);
+}
+
+.cm-forge-exec-arrow {
+  color: #f59e0b;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.cm-forge-bp-combined {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: rgba(239, 68, 68, 0.25);
+  border: 1px solid #ef4444;
+}
+
+.cm-forge-debug-active-line {
+  background-color: rgba(245, 158, 11, 0.16) !important;
+  box-shadow: inset 2px 0 0 #f59e0b;
+}

@@ -191,3 +191,69 @@ class TerminalSessionInfo(BaseModel):
     virtual_env: str | None = None
     status: Literal["running", "exited", "closed"]
     exit_code: int | None = None
+
+
+class DebugStartRequest(BaseModel):
+    target: str = Field(..., min_length=1)
+    args: list[str] = Field(default_factory=list)
+    cwd: str | None = None
+    breakpoints: dict[str, list[int]] = Field(default_factory=dict)
+    stop_on_entry: bool = False
+    just_my_code: bool = True
+
+
+class DebugStackFrame(BaseModel):
+    id: int
+    name: str
+    path: str | None = None
+    full_path: str | None = None
+    line: int
+    col: int = 1
+
+
+class DebugScope(BaseModel):
+    name: str
+    variables_reference: int
+    expensive: bool = False
+
+
+class DebugVariable(BaseModel):
+    name: str
+    value: str
+    type: str = ""
+    variables_reference: int = 0
+
+
+class DebugSessionInfo(BaseModel):
+    session_id: str
+    target: str
+    python_path: str
+    status: Literal["starting", "running", "paused", "terminated", "error"]
+    thread_id: int | None = None
+    exit_code: int | None = None
+    top_frame: DebugStackFrame | None = None
+
+
+class DebugActionRequest(BaseModel):
+    action: Literal["continue", "next", "stepIn", "stepOut", "pause", "stop"]
+
+
+class DebugBreakpointsRequest(BaseModel):
+    path: str = Field(..., min_length=1)
+    lines: list[int] = Field(default_factory=list)
+
+
+class DebugBreakpointsResponse(BaseModel):
+    path: str
+    verified_lines: list[int]
+
+
+class DebugEvaluateRequest(BaseModel):
+    expression: str = Field(..., min_length=1)
+    frame_id: int | None = None
+
+
+class DebugEvaluateResponse(BaseModel):
+    result: str
+    type: str = ""
+    variables_reference: int = 0

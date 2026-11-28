@@ -139,3 +139,58 @@ export interface TerminalSessionInfo {
 export type TerminalStreamEvent =
   | { type: "output"; data: string }
   | { type: "exit"; status: string; exit_code: number | null };
+
+export type DebugActionKind = "continue" | "next" | "stepIn" | "stepOut" | "pause" | "stop";
+
+export interface DebugStackFrame {
+  id: intOrNumber;
+  name: string;
+  path: string | null;
+  full_path: string | null;
+  line: number;
+  col: number;
+}
+
+type intOrNumber = number;
+
+export interface DebugScope {
+  name: string;
+  variables_reference: number;
+  expensive: boolean;
+}
+
+export interface DebugVariable {
+  name: string;
+  value: string;
+  type: string;
+  variables_reference: number;
+}
+
+export interface DebugSessionInfo {
+  session_id: string;
+  target: string;
+  python_path: string;
+  status: "starting" | "running" | "paused" | "terminated" | "error";
+  thread_id: number | null;
+  exit_code: number | null;
+  top_frame: DebugStackFrame | null;
+}
+
+export interface DebugEvaluateResponse {
+  result: string;
+  type: string;
+  variables_reference: number;
+}
+
+export type DebugStreamEvent =
+  | {
+      type: "stopped";
+      reason: string;
+      thread_id: number | null;
+      frames: DebugStackFrame[];
+      top_frame: DebugStackFrame | null;
+    }
+  | { type: "continued"; thread_id: number | null }
+  | { type: "output"; stream: "stdout" | "stderr"; data: string }
+  | { type: "terminated"; exit_code: number | null }
+  | { type: "error"; message: string };

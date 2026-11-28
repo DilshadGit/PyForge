@@ -10,7 +10,19 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from pyforge import __version__
-from pyforge.api import envs, files, health, lsp, ruff, runner, search, terminal, workspace, ws
+from pyforge.api import (
+    debug,
+    envs,
+    files,
+    health,
+    lsp,
+    ruff,
+    runner,
+    search,
+    terminal,
+    workspace,
+    ws,
+)
 from pyforge.api.deps import AppState
 from pyforge.config import Settings
 
@@ -50,6 +62,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(search.router)
     app.include_router(lsp.router)
     app.include_router(terminal.router)
+    app.include_router(debug.router)
     app.include_router(ws.router)
 
     return app

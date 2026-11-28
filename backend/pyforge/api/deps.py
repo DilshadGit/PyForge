@@ -10,6 +10,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from pyforge.config import Settings
 from pyforge.db.store import StateStore
+from pyforge.services.dap_manager import DapManager
 from pyforge.services.env_service import EnvironmentService
 from pyforge.services.fs_service import FileSystemService
 from pyforge.services.lsp_manager import LspManager
@@ -37,6 +38,7 @@ class AppState:
         self.search = SearchService()
         self.lsp = LspManager()
         self.pty = PtyService(self.fs)
+        self.dap = DapManager(self.fs)
         self.workspace_root: Path | None = None
         self.active_env: str | None = None
 
@@ -45,6 +47,7 @@ class AppState:
         await self.runner.shutdown()
         await self.lsp.shutdown()
         await self.pty.shutdown()
+        await self.dap.shutdown()
 
 
 def get_state(request: Request) -> AppState:
