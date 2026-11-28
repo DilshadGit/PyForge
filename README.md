@@ -1,4 +1,5 @@
 # PyForge
+# Name: Dilshad Abdulla
 
 An original, Python-first Code Editor & IDE built with a decoupled **Python (FastAPI)** core engine, a **React + TypeScript + CodeMirror 6** frontend, and a lightweight **Tauri v2** desktop shell.
 
