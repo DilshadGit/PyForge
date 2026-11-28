@@ -13,6 +13,7 @@ import type {
   RunMode,
   RunSessionInfo,
   SearchResponse,
+  TerminalSessionInfo,
   WorkspaceInfo,
 } from "./types";
 
@@ -167,4 +168,17 @@ export const pyforgeApi = {
 
   listWorkspaceFiles: (limit = 2000) =>
     request<FileIndexResponse>(`/api/search/files?limit=${limit}`),
+
+  startTerminal: (cols = 100, rows = 24, cwd?: string) =>
+    request<TerminalSessionInfo>("/api/terminal/start", {
+      method: "POST",
+      body: JSON.stringify({ cols, rows, cwd: cwd ?? null }),
+    }),
+
+  listTerminals: () => request<TerminalSessionInfo[]>("/api/terminal/sessions"),
+
+  closeTerminal: (termId: string) =>
+    request<TerminalSessionInfo>(`/api/terminal/close/${encodeURIComponent(termId)}`, {
+      method: "POST",
+    }),
 };

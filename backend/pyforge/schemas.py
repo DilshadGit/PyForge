@@ -175,3 +175,19 @@ class LspStatusResponse(BaseModel):
     running: bool
     root_uri: str | None = None
     python_path: str | None = None
+
+
+class TerminalStartRequest(BaseModel):
+    cols: int = Field(default=100, ge=20, le=400)
+    rows: int = Field(default=24, ge=5, le=200)
+    cwd: str | None = None
+
+
+class TerminalSessionInfo(BaseModel):
+    term_id: str
+    shell: str
+    cwd: str
+    active_env: str | None = None
+    virtual_env: str | None = None
+    status: Literal["running", "exited", "closed"]
+    exit_code: int | None = None

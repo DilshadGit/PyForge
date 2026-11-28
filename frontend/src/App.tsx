@@ -21,8 +21,9 @@ import {
   type ForgeCommand,
   type PaletteMode,
 } from "./features/palette/CommandForge";
-import { type OutputChunk, RunConsole } from "./features/runner/RunConsole";
+import { type OutputChunk } from "./features/runner/RunConsole";
 import { SearchPanel } from "./features/search/SearchPanel";
+import { BottomDrawer, type BottomDrawerTab } from "./features/terminal/BottomDrawer";
 import { WorkspaceModal } from "./features/workspace/WorkspaceModal";
 import { buildWsUrl, pyforgeApi } from "./lib/api";
 import {
@@ -84,7 +85,9 @@ export function App() {
   const [jumpTarget, setJumpTarget] = useState<EditorJumpTarget | null>(null);
   const [sidebarView, setSidebarView] = useState<SidebarView>("explorer");
   const [searchFocusSignal, setSearchFocusSignal] = useState(0);
-  const [consoleOpen, setConsoleOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerTab, setDrawerTab] = useState<BottomDrawerTab>("run");
+  const [terminalRestartSignal, setTerminalRestartSignal] = useState(0);
   const [runSession, setRunSession] = useState<RunSessionInfo | null>(null);
   const [outputChunks, setOutputChunks] = useState<OutputChunk[]>([]);
   const [workspaceModalOpen, setWorkspaceModalOpen] = useState(false);
@@ -435,7 +438,8 @@ export function App() {
       }
 
       runWsRef.current?.close();
-      setConsoleOpen(true);
+      setDrawerTab("run");
+      setDrawerOpen(true);
       setOutputChunks([]);
 
       try {
@@ -510,12 +514,19 @@ export function App() {
         event.preventDefault();
         setSidebarView("search");
         setSearchFocusSignal((n) => n + 1);
+      } else if (event.key === "`" && !event.shiftKey) {
+        event.preventDefault();
+        setDrawerOpen((open) => {
+          if (open && drawerTab === "terminal") return false;
+          setDrawerTab("terminal");
+          return true;
+        });
       }
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [openPalette]);
+  }, [openPalette, drawerTab]);
 
   const forgeCommands = useMemo<ForgeCommand[]>(
     () => [
@@ -588,8 +599,43 @@ export function App() {
       {
         id: "view.console",
         category: "View",
-        label: consoleOpen ? "Hide Run Console" : "Show Run Console",
-        run: () => setConsoleOpen((v) => !v),
+        label: drawerOpen && drawerTab === "run" ? "Hide Run Console" : "Show Run Console",
+        run: () => {
+          if (drawerOpen && drawerTab === "run") {
+            setDrawerOpen(false);
+          } else {
+            setDrawerTab("run");
+            setDrawerOpen(true);
+          }
+        },
+      },
+      {
+        id: "terminal.toggle",
+        category: "Terminal",
+        label:
+          drawerOpen && drawerTab === "terminal"
+            ? "Hide Integrated Terminal"
+            : "Show Integrated Terminal",
+        shortcut: "Ctrl+`",
+        run: () => {
+          if (drawerOpen && drawerTab === "terminal") {
+            setDrawerOpen(false);
+          } else {
+            setDrawerTab("terminal");
+            setDrawerOpen(true);
+          }
+        },
+      },
+      {
+        id: "terminal.restart",
+        category: "Terminal",
+        label: "Restart PTY Shell (Inherit Active Python Env)",
+        disabled: !workspace,
+        run: () => {
+          setDrawerTab("terminal");
+          setDrawerOpen(true);
+          setTerminalRestartSignal((n) => n + 1);
+        },
       },
       {
         id: "workspace.open",
@@ -604,7 +650,8 @@ export function App() {
       lspStatus,
       formatOnSave,
       workspace,
-      consoleOpen,
+      drawerOpen,
+      drawerTab,
       handleGoToDefinitionCommand,
       handleFormatActive,
       handleRun,
@@ -657,9 +704,9 @@ export function App() {
           <div className="flex items-center rounded-md bg-[#0F1115] p-0.5 border border-[#252B3B] text-xs">
             <button
               type="button"
-              onClick={() => setConsoleOpen(false)}
+              onClick={() => setDrawerOpen(false)}
               className={`px-2.5 py-0.5 rounded transition-colors ${
-                !consoleOpen
+                !drawerOpen
                   ? "bg-[#1F2533] text-amber-300 font-medium"
                   : "text-[#8B95AB] hover:text-white"
               }`}
@@ -668,15 +715,34 @@ export function App() {
             </button>
             <button
               type="button"
-              onClick={() => setConsoleOpen(true)}
+              onClick={() => {
+                setDrawerTab("run");
+                setDrawerOpen(true);
+              }}
               className={`px-2.5 py-0.5 rounded transition-colors flex items-center gap-1 ${
-                consoleOpen
+                drawerOpen && drawerTab === "run"
+                  ? "bg-[#1F2533] text-amber-300 font-medium"
+                  : "text-[#8B95AB] hover:text-white"
+              }`}
+            >
+              <Play className="h-3 w-3" />
+              Run
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDrawerTab("terminal");
+                setDrawerOpen(true);
+              }}
+              title="Integrated PTY Terminal (Ctrl+`)"
+              className={`px-2.5 py-0.5 rounded transition-colors flex items-center gap-1 ${
+                drawerOpen && drawerTab === "terminal"
                   ? "bg-[#1F2533] text-amber-300 font-medium"
                   : "text-[#8B95AB] hover:text-white"
               }`}
             >
               <Terminal className="h-3 w-3" />
-              Run
+              Terminal
             </button>
           </div>
         </div>
@@ -921,15 +987,22 @@ export function App() {
             )}
           </div>
 
-          {consoleOpen && (
-            <RunConsole
-              session={runSession}
-              chunks={outputChunks}
-              onStop={() => void handleStopRun()}
-              onClear={() => setOutputChunks([])}
-              onClose={() => setConsoleOpen(false)}
-            />
-          )}
+          <BottomDrawer
+            isOpen={drawerOpen}
+            activeTab={drawerTab}
+            workspacePath={workspace?.path ?? null}
+            terminalRestartSignal={terminalRestartSignal}
+            runSession={runSession}
+            runChunks={outputChunks}
+            onSelectTab={(tab) => {
+              setDrawerTab(tab);
+              setDrawerOpen(true);
+            }}
+            onStopRun={() => void handleStopRun()}
+            onClearRun={() => setOutputChunks([])}
+            onClose={() => setDrawerOpen(false)}
+            onNotify={notify}
+          />
         </main>
       </div>
 

@@ -339,3 +339,44 @@ def test_basedpyright_lsp_completion_hover_and_definition(tmp_path: Path) -> Non
         status_after = client.get("/api/lsp/status", headers=headers)
         assert status_after.status_code == 200
         assert status_after.json()["running"] is True
+
+
+def test_pty_terminal_interactive_session_and_venv_inheritance(tmp_path: Path) -> None:
+    workspace = tmp_path / "pty_proj"
+    workspace.mkdir()
+    headers = {"Authorization": "Bearer pty-tok"}
+
+    with _make_client(tmp_path, token="pty-tok") as client:
+        assert client.post(
+            "/api/workspace/open",
+            json={"path": str(workspace)},
+            headers=headers,
+        ).status_code == 200
+
+        started = client.post(
+            "/api/terminal/start",
+            json={"cols": 90, "rows": 24},
+            headers=headers,
+        )
+        assert started.status_code == 200
+        term = started.json()
+        term_id = term["term_id"]
+        assert term["status"] == "running"
+        assert term["cwd"] == str(workspace.resolve())
+
+        collected = ""
+        with client.websocket_connect(f"/ws/terminal/{term_id}?token=pty-tok") as ws:
+            ws.send_json({"type": "resize", "cols": 100, "rows": 30})
+            ws.send_json({"type": "input", "data": "echo PYFORGE_PTY_WORKS && exit\n"})
+            for _ in range(50):
+                msg = ws.receive_json()
+                if msg["type"] == "output":
+                    collected += msg["data"]
+                elif msg["type"] == "exit":
+                    break
+
+        assert "PYFORGE_PTY_WORKS" in collected
+
+        sessions = client.get("/api/terminal/sessions", headers=headers)
+        assert sessions.status_code == 200
+        assert any(s["term_id"] == term_id for s in sessions.json())

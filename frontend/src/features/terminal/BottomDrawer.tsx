@@ -1,0 +1,182 @@
+import { Play, Square, Terminal, Trash2, X } from "lucide-react";
+import { useEffect, useRef } from "react";
+import type { RunSessionInfo } from "../../lib/types";
+import type { OutputChunk } from "../runner/RunConsole";
+import { PtyTerminal } from "./PtyTerminal";
+
+export type BottomDrawerTab = "run" | "terminal";
+
+interface BottomDrawerProps {
+  isOpen: boolean;
+  activeTab: BottomDrawerTab;
+  workspacePath: string | null;
+  terminalRestartSignal: number;
+  runSession: RunSessionInfo | null;
+  runChunks: OutputChunk[];
+  onSelectTab: (tab: BottomDrawerTab) => void;
+  onStopRun: () => void;
+  onClearRun: () => void;
+  onClose: () => void;
+  onNotify: (message: string, isError?: boolean) => void;
+}
+
+export function BottomDrawer({
+  isOpen,
+  activeTab,
+  workspacePath,
+  terminalRestartSignal,
+  runSession,
+  runChunks,
+  onSelectTab,
+  onStopRun,
+  onClearRun,
+  onClose,
+  onNotify,
+}: BottomDrawerProps) {
+  const runBottomRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (isOpen && activeTab === "run") {
+      runBottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [runChunks.length, isOpen, activeTab]);
+
+  const runStatusBadge = () => {
+    if (!runSession) return null;
+    if (runSession.status === "running") {
+      return (
+        <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/20 text-amber-300">
+          Running
+        </span>
+      );
+    }
+    if (runSession.exit_code === 0) {
+      return (
+        <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/20 text-emerald-300">
+          Exit 0
+        </span>
+      );
+    }
+    return (
+      <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-rose-500/20 text-rose-300">
+        {runSession.status === "stopped" ? "Stopped" : `Exit ${runSession.exit_code ?? "err"}`}
+      </span>
+    );
+  };
+
+  return (
+    <section
+      className={`${
+        isOpen ? "h-64 flex" : "hidden"
+      } shrink-0 border-t border-[#252B3B] bg-[#11141B] flex-col`}
+    >
+      {/* Unified Bottom Drawer Tab Header */}
+      <div className="h-9 px-2 border-b border-[#252B3B] bg-[#151821] flex items-center justify-between gap-3 select-none">
+        <div className="flex items-center gap-1 min-w-0">
+          <button
+            type="button"
+            onClick={() => onSelectTab("run")}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs transition-colors ${
+              activeTab === "run"
+                ? "bg-[#1F2533] text-amber-300 font-medium"
+                : "text-[#8B95AB] hover:text-white hover:bg-[#1B202D]"
+            }`}
+          >
+            <Play className="h-3 w-3" />
+            Run Console
+            {runSession && runStatusBadge()}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectTab("terminal")}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs transition-colors ${
+              activeTab === "terminal"
+                ? "bg-[#1F2533] text-amber-300 font-medium"
+                : "text-[#8B95AB] hover:text-white hover:bg-[#1B202D]"
+            }`}
+          >
+            <Terminal className="h-3 w-3" />
+            Terminal
+          </button>
+
+          {activeTab === "run" && runSession && (
+            <span className="ml-2 text-[11px] text-[#7E8AA3] font-mono-code truncate hidden sm:inline">
+              {runSession.target}
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1 shrink-0">
+          {activeTab === "run" && runSession?.status === "running" && (
+            <button
+              type="button"
+              onClick={onStopRun}
+              className="flex items-center gap-1 px-2 py-1 rounded text-xs bg-rose-500/20 text-rose-300 hover:bg-rose-500/30"
+            >
+              <Square className="h-3 w-3 fill-current" />
+              Stop
+            </button>
+          )}
+          {activeTab === "run" && (
+            <button
+              type="button"
+              title="Clear run output"
+              onClick={onClearRun}
+              className="p-1 rounded hover:bg-[#222838] text-[#8B95AB] hover:text-white"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          )}
+          <button
+            type="button"
+            title="Hide bottom panel"
+            onClick={onClose}
+            className="p-1 rounded hover:bg-[#222838] text-[#8B95AB] hover:text-white"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Run Console Pane */}
+      <div
+        className={`${
+          activeTab === "run" ? "flex-1" : "hidden"
+        } overflow-y-auto px-3 py-2 font-mono-code text-xs leading-5 whitespace-pre-wrap`}
+      >
+        {runChunks.length === 0 ? (
+          <span className="text-[#5F6A82]">
+            Click Run (or press Ctrl+Enter) on any Python file to stream live output here.
+          </span>
+        ) : (
+          runChunks.map((chunk) => (
+            <span
+              key={chunk.id}
+              className={
+                chunk.stream === "stderr"
+                  ? "text-rose-400"
+                  : chunk.stream === "system"
+                    ? "text-amber-300/80"
+                    : "text-[#DDE3F0]"
+              }
+            >
+              {chunk.text}
+            </span>
+          ))
+        )}
+        <div ref={runBottomRef} />
+      </div>
+
+      {/* Persistent xterm.js PTY Terminal Pane */}
+      <div className={activeTab === "terminal" ? "flex-1 min-h-0 flex flex-col" : "hidden"}>
+        <PtyTerminal
+          workspacePath={workspacePath}
+          isVisible={isOpen && activeTab === "terminal"}
+          restartSignal={terminalRestartSignal}
+          onNotify={onNotify}
+        />
+      </div>
+    </section>
+  );
+}

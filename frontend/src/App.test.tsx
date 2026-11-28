@@ -3,6 +3,30 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { pyforgeApi } from "./lib/api";
 
+vi.mock("@xterm/xterm", () => ({
+  Terminal: class {
+    cols = 100;
+    rows = 24;
+    loadAddon() {}
+    open() {}
+    write() {}
+    writeln() {}
+    clear() {}
+    reset() {}
+    focus() {}
+    dispose() {}
+    onData() {
+      return { dispose() {} };
+    }
+  },
+}));
+
+vi.mock("@xterm/addon-fit", () => ({
+  FitAddon: class {
+    fit() {}
+  },
+}));
+
 describe("PyForge Minimal Forge UI", () => {
   beforeEach(() => {
     vi.restoreAllMocks();

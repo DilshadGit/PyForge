@@ -13,6 +13,7 @@ from pyforge.db.store import StateStore
 from pyforge.services.env_service import EnvironmentService
 from pyforge.services.fs_service import FileSystemService
 from pyforge.services.lsp_manager import LspManager
+from pyforge.services.pty_service import PtyService
 from pyforge.services.ruff_service import RuffService
 from pyforge.services.run_service import RunService
 from pyforge.services.search_service import SearchService
@@ -35,6 +36,7 @@ class AppState:
         self.ruff = RuffService(self.fs)
         self.search = SearchService()
         self.lsp = LspManager()
+        self.pty = PtyService(self.fs)
         self.workspace_root: Path | None = None
         self.active_env: str | None = None
 
@@ -42,6 +44,7 @@ class AppState:
         await self.watcher.stop()
         await self.runner.shutdown()
         await self.lsp.shutdown()
+        await self.pty.shutdown()
 
 
 def get_state(request: Request) -> AppState:

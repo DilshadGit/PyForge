@@ -171,3 +171,60 @@ async def ws_lsp_bridge(websocket: WebSocket, language: str) -> None:
             task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await notif_task
+
+
+@router.websocket("/ws/terminal/{term_id}")
+async def ws_terminal_bridge(websocket: WebSocket, term_id: str) -> None:
+    state: AppState = websocket.app.state.pyforge
+    if not verify_ws_token(websocket, state):
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
+
+    try:
+        history, queue, is_done = state.pty.subscribe(term_id)
+    except KeyError:
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
+
+    await websocket.accept()
+    if history:
+        await websocket.send_json({"type": "output", "data": history})
+    if is_done:
+        await websocket.close()
+        return
+
+    async def forward_output() -> None:
+        try:
+            while True:
+                item = await queue.get()
+                if item is None:
+                    with contextlib.suppress(RuntimeError):
+                        await websocket.close()
+                    return
+                await websocket.send_json(item)
+        except (WebSocketDisconnect, asyncio.CancelledError, RuntimeError):
+            return
+
+    out_task = asyncio.create_task(forward_output())
+    try:
+        while True:
+            msg = await websocket.receive_json()
+            if not isinstance(msg, dict):
+                continue
+            msg_type = msg.get("type")
+            if msg_type == "input":
+                data = msg.get("data")
+                if isinstance(data, str):
+                    state.pty.write(term_id, data)
+            elif msg_type == "resize":
+                cols = msg.get("cols")
+                rows = msg.get("rows")
+                if isinstance(cols, int) and isinstance(rows, int):
+                    state.pty.resize(term_id, cols, rows)
+    except (WebSocketDisconnect, asyncio.CancelledError):
+        pass
+    finally:
+        state.pty.unsubscribe(term_id, queue)
+        out_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await out_task

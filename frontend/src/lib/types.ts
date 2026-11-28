@@ -125,3 +125,17 @@ export interface FileIndexResponse {
   files: string[];
   truncated: boolean;
 }
+
+export interface TerminalSessionInfo {
+  term_id: string;
+  shell: string;
+  cwd: string;
+  active_env: string | null;
+  virtual_env: string | null;
+  status: "running" | "exited" | "closed";
+  exit_code: number | null;
+}
+
+export type TerminalStreamEvent =
+  | { type: "output"; data: string }
+  | { type: "exit"; status: string; exit_code: number | null };
