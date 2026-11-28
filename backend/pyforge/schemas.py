@@ -257,3 +257,59 @@ class DebugEvaluateResponse(BaseModel):
     result: str
     type: str = ""
     variables_reference: int = 0
+
+
+class GitFileChange(BaseModel):
+    path: str
+    index_status: str
+    worktree_status: str
+    staged: bool
+    unstaged: bool
+    untracked: bool
+
+
+class GitStatusResponse(BaseModel):
+    is_repo: bool
+    branch: str | None = None
+    ahead: int = 0
+    behind: int = 0
+    changes: list[GitFileChange] = Field(default_factory=list)
+
+
+class GitDiffResponse(BaseModel):
+    path: str
+    staged: bool
+    diff: str
+    is_untracked: bool = False
+
+
+class GitPathsRequest(BaseModel):
+    paths: list[str] = Field(default_factory=list)
+
+
+class GitCommitRequest(BaseModel):
+    message: str = Field(..., min_length=1)
+
+
+class GitCommitResponse(BaseModel):
+    sha: str
+    short_sha: str
+    message: str
+
+
+class GitBranchInfo(BaseModel):
+    name: str
+    is_current: bool
+
+
+class GitCheckoutRequest(BaseModel):
+    branch: str = Field(..., min_length=1)
+    create: bool = False
+
+
+class GitCommitEntry(BaseModel):
+    sha: str
+    short_sha: str
+    subject: str
+    author: str
+    relative_date: str

@@ -1,0 +1,121 @@
+"""Git Workbench REST endpoints (status, diff, stage, unstage, commit, branches, log)."""
+
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+
+from pyforge.api.deps import AppState, get_state, require_workspace, verify_token
+from pyforge.schemas import (
+    GitBranchInfo,
+    GitCheckoutRequest,
+    GitCommitEntry,
+    GitCommitRequest,
+    GitCommitResponse,
+    GitDiffResponse,
+    GitPathsRequest,
+    GitStatusResponse,
+)
+from pyforge.services.fs_service import PathSecurityError
+from pyforge.services.git_service import GitCommandError
+
+router = APIRouter(prefix="/api/git", tags=["git"], dependencies=[Depends(verify_token)])
+
+
+@router.get("/status", response_model=GitStatusResponse)
+async def git_status(
+    workspace: Path = Depends(require_workspace),
+    state: AppState = Depends(get_state),
+) -> GitStatusResponse:
+    try:
+        return await state.git.status(workspace)
+    except GitCommandError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.get("/diff", response_model=GitDiffResponse)
+async def git_diff(
+    path: str = Query(..., min_length=1),
+    staged: bool = Query(default=False),
+    workspace: Path = Depends(require_workspace),
+    state: AppState = Depends(get_state),
+) -> GitDiffResponse:
+    try:
+        return await state.git.diff(workspace, path, staged=staged)
+    except PathSecurityError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+    except GitCommandError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.post("/stage", response_model=GitStatusResponse)
+async def git_stage(
+    body: GitPathsRequest,
+    workspace: Path = Depends(require_workspace),
+    state: AppState = Depends(get_state),
+) -> GitStatusResponse:
+    try:
+        return await state.git.stage(workspace, body.paths)
+    except PathSecurityError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+    except GitCommandError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.post("/unstage", response_model=GitStatusResponse)
+async def git_unstage(
+    body: GitPathsRequest,
+    workspace: Path = Depends(require_workspace),
+    state: AppState = Depends(get_state),
+) -> GitStatusResponse:
+    try:
+        return await state.git.unstage(workspace, body.paths)
+    except PathSecurityError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+    except GitCommandError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.post("/commit", response_model=GitCommitResponse)
+async def git_commit(
+    body: GitCommitRequest,
+    workspace: Path = Depends(require_workspace),
+    state: AppState = Depends(get_state),
+) -> GitCommitResponse:
+    try:
+        return await state.git.commit(workspace, body.message)
+    except GitCommandError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.get("/branches", response_model=list[GitBranchInfo])
+async def git_branches(
+    workspace: Path = Depends(require_workspace),
+    state: AppState = Depends(get_state),
+) -> list[GitBranchInfo]:
+    try:
+        return await state.git.branches(workspace)
+    except GitCommandError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.post("/checkout", response_model=GitStatusResponse)
+async def git_checkout(
+    body: GitCheckoutRequest,
+    workspace: Path = Depends(require_workspace),
+    state: AppState = Depends(get_state),
+) -> GitStatusResponse:
+    try:
+        res = await state.git.checkout(workspace, body.branch, create=body.create)
+        await state.events.publish("git.checkout", {"branch": res.branch})
+        return res
+    except GitCommandError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.get("/log", response_model=list[GitCommitEntry])
+async def git_log(
+    limit: int = Query(default=15, ge=1, le=50),
+    workspace: Path = Depends(require_workspace),
+    state: AppState = Depends(get_state),
+) -> list[GitCommitEntry]:
+    return await state.git.log(workspace, limit=limit)

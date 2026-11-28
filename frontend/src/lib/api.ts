@@ -11,6 +11,11 @@ import type {
   FileOpResponse,
   FileTreeResponse,
   FileWriteResponse,
+  GitBranchInfo,
+  GitCommitEntry,
+  GitCommitResponse,
+  GitDiffResponse,
+  GitStatusResponse,
   HealthResponse,
   PythonEnvInfo,
   RecentWorkspace,
@@ -235,4 +240,39 @@ export const pyforgeApi = {
       method: "POST",
       body: JSON.stringify({ expression, frame_id: frameId ?? null }),
     }),
+
+  gitStatus: () => request<GitStatusResponse>("/api/git/status"),
+
+  gitDiff: (path: string, staged = false) =>
+    request<GitDiffResponse>(
+      `/api/git/diff?path=${encodeURIComponent(path)}&staged=${staged ? "true" : "false"}`,
+    ),
+
+  gitStage: (paths: string[]) =>
+    request<GitStatusResponse>("/api/git/stage", {
+      method: "POST",
+      body: JSON.stringify({ paths }),
+    }),
+
+  gitUnstage: (paths: string[]) =>
+    request<GitStatusResponse>("/api/git/unstage", {
+      method: "POST",
+      body: JSON.stringify({ paths }),
+    }),
+
+  gitCommit: (message: string) =>
+    request<GitCommitResponse>("/api/git/commit", {
+      method: "POST",
+      body: JSON.stringify({ message }),
+    }),
+
+  gitBranches: () => request<GitBranchInfo[]>("/api/git/branches"),
+
+  gitCheckout: (branch: string, create = false) =>
+    request<GitStatusResponse>("/api/git/checkout", {
+      method: "POST",
+      body: JSON.stringify({ branch, create }),
+    }),
+
+  gitLog: (limit = 15) => request<GitCommitEntry[]>(`/api/git/log?limit=${limit}`),
 };

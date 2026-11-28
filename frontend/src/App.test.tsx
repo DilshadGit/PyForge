@@ -90,6 +90,35 @@ describe("PyForge Minimal Forge UI", () => {
         },
       ],
     });
+    vi.spyOn(pyforgeApi, "gitStatus").mockResolvedValue({
+      is_repo: true,
+      branch: "milestone_6_git_workbench",
+      ahead: 0,
+      behind: 0,
+      changes: [
+        {
+          path: "app.py",
+          index_status: ".",
+          worktree_status: "M",
+          staged: false,
+          unstaged: true,
+          untracked: false,
+        },
+      ],
+    });
+    vi.spyOn(pyforgeApi, "gitBranches").mockResolvedValue([
+      { name: "main", is_current: false },
+      { name: "milestone_6_git_workbench", is_current: true },
+    ]);
+    vi.spyOn(pyforgeApi, "gitLog").mockResolvedValue([
+      {
+        sha: "abcdef1234567890",
+        short_sha: "abcdef1",
+        subject: "feat: initial commit",
+        author: "PyForge",
+        relative_date: "1 hour ago",
+      },
+    ]);
   });
 
   it("renders PyForge header, file explorer, and Smart Python Environment Ribbon", async () => {
@@ -133,6 +162,23 @@ describe("PyForge Minimal Forge UI", () => {
       expect(screen.getByText("Call Stack")).toBeInTheDocument();
       expect(screen.getByText("Breakpoints")).toBeInTheDocument();
       expect(screen.getByLabelText("Evaluate Python expression")).toBeInTheDocument();
+    });
+  });
+
+  it("opens Git Workbench sidebar and shows active branch in status bar", async () => {
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText("milestone_6_git_workbench")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByLabelText("Source Control"));
+
+    await waitFor(() => {
+      expect(screen.getByText("Source Control")).toBeInTheDocument();
+      expect(screen.getByLabelText("Git commit message")).toBeInTheDocument();
+      expect(screen.getByText("Changes (1)")).toBeInTheDocument();
+      expect(screen.getByText("feat: initial commit")).toBeInTheDocument();
     });
   });
 });

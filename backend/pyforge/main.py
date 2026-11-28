@@ -14,6 +14,7 @@ from pyforge.api import (
     debug,
     envs,
     files,
+    git,
     health,
     lsp,
     ruff,
@@ -63,6 +64,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(lsp.router)
     app.include_router(terminal.router)
     app.include_router(debug.router)
+    app.include_router(git.router)
     app.include_router(ws.router)
 
     return app

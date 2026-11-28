@@ -194,3 +194,46 @@ export type DebugStreamEvent =
   | { type: "output"; stream: "stdout" | "stderr"; data: string }
   | { type: "terminated"; exit_code: number | null }
   | { type: "error"; message: string };
+
+export interface GitFileChange {
+  path: string;
+  index_status: string;
+  worktree_status: string;
+  staged: boolean;
+  unstaged: boolean;
+  untracked: boolean;
+}
+
+export interface GitStatusResponse {
+  is_repo: boolean;
+  branch: string | null;
+  ahead: number;
+  behind: number;
+  changes: GitFileChange[];
+}
+
+export interface GitDiffResponse {
+  path: string;
+  staged: boolean;
+  diff: string;
+  is_untracked: boolean;
+}
+
+export interface GitCommitResponse {
+  sha: string;
+  short_sha: string;
+  message: string;
+}
+
+export interface GitBranchInfo {
+  name: string;
+  is_current: boolean;
+}
+
+export interface GitCommitEntry {
+  sha: string;
+  short_sha: string;
+  subject: string;
+  author: string;
+  relative_date: string;
+}

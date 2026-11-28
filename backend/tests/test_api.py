@@ -480,3 +480,95 @@ def test_debugpy_breakpoint_variables_stepping_and_evaluate(tmp_path: Path) -> N
             assert cont_res.status_code == 200
             _, output = wait_for_event(ws, "terminated")
             assert "FINAL=42" in output
+
+
+def test_git_workbench_status_diff_stage_commit_and_branch(tmp_path: Path) -> None:
+    import subprocess
+
+    workspace = tmp_path / "git_proj"
+    workspace.mkdir()
+    subprocess.run(["git", "init", "-b", "main"], cwd=workspace, check=True)
+    subprocess.run(["git", "config", "user.name", "PyForge Test"], cwd=workspace, check=True)
+    subprocess.run(["git", "config", "user.email", "test@pyforge.dev"], cwd=workspace, check=True)
+
+    app_py = workspace / "app.py"
+    app_py.write_text("print('v1')\n", encoding="utf-8")
+    subprocess.run(["git", "add", "app.py"], cwd=workspace, check=True)
+    subprocess.run(["git", "commit", "-m", "init"], cwd=workspace, check=True)
+
+    # Modify tracked file and add untracked file
+    app_py.write_text("print('v2')\n", encoding="utf-8")
+    (workspace / "notes.txt").write_text("hello git\n", encoding="utf-8")
+    headers = {"Authorization": "Bearer git-tok"}
+
+    with _make_client(tmp_path, token="git-tok") as client:
+        assert client.post(
+            "/api/workspace/open",
+            json={"path": str(workspace)},
+            headers=headers,
+        ).status_code == 200
+
+        status_res = client.get("/api/git/status", headers=headers)
+        assert status_res.status_code == 200
+        st = status_res.json()
+        assert st["is_repo"] is True
+        assert st["branch"] == "main"
+        by_path = {c["path"]: c for c in st["changes"]}
+        assert by_path["app.py"]["unstaged"] is True
+        assert by_path["notes.txt"]["untracked"] is True
+
+        # Diff on tracked modified file & untracked new file
+        diff_tracked = client.get("/api/git/diff", params={"path": "app.py"}, headers=headers)
+        assert diff_tracked.status_code == 200
+        assert "-print('v1')" in diff_tracked.json()["diff"]
+        assert "+print('v2')" in diff_tracked.json()["diff"]
+
+        diff_untracked = client.get("/api/git/diff", params={"path": "notes.txt"}, headers=headers)
+        assert diff_untracked.status_code == 200
+        assert diff_untracked.json()["is_untracked"] is True
+        assert "+hello git" in diff_untracked.json()["diff"]
+
+        # Stage, verify staged diff, unstage, re-stage and commit
+        staged = client.post("/api/git/stage", json={"paths": ["app.py"]}, headers=headers)
+        assert staged.status_code == 200
+        assert any(c["path"] == "app.py" and c["staged"] for c in staged.json()["changes"])
+
+        staged_diff = client.get(
+            "/api/git/diff",
+            params={"path": "app.py", "staged": True},
+            headers=headers,
+        )
+        assert staged_diff.status_code == 200
+        assert "+print('v2')" in staged_diff.json()["diff"]
+
+        unstaged = client.post("/api/git/unstage", json={"paths": ["app.py"]}, headers=headers)
+        assert unstaged.status_code == 200
+        assert any(c["path"] == "app.py" and not c["staged"] for c in unstaged.json()["changes"])
+
+        assert client.post("/api/git/stage", json={"paths": []}, headers=headers).status_code == 200
+        commit_res = client.post(
+            "/api/git/commit",
+            json={"message": "feat: update app to v2"},
+            headers=headers,
+        )
+        assert commit_res.status_code == 200
+        assert len(commit_res.json()["short_sha"]) == 7
+
+        # Log and branch creation/checkout
+        log_res = client.get("/api/git/log", headers=headers)
+        assert log_res.status_code == 200
+        assert log_res.json()[0]["subject"] == "feat: update app to v2"
+
+        checkout_res = client.post(
+            "/api/git/checkout",
+            json={"branch": "feature/ui", "create": True},
+            headers=headers,
+        )
+        assert checkout_res.status_code == 200
+        assert checkout_res.json()["branch"] == "feature/ui"
+
+        branches = client.get("/api/git/branches", headers=headers)
+        assert branches.status_code == 200
+        branch_names = {b["name"]: b["is_current"] for b in branches.json()}
+        assert branch_names["feature/ui"] is True
+        assert branch_names["main"] is False

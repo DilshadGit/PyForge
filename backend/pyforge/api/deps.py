@@ -13,6 +13,7 @@ from pyforge.db.store import StateStore
 from pyforge.services.dap_manager import DapManager
 from pyforge.services.env_service import EnvironmentService
 from pyforge.services.fs_service import FileSystemService
+from pyforge.services.git_service import GitService
 from pyforge.services.lsp_manager import LspManager
 from pyforge.services.pty_service import PtyService
 from pyforge.services.ruff_service import RuffService
@@ -39,6 +40,7 @@ class AppState:
         self.lsp = LspManager()
         self.pty = PtyService(self.fs)
         self.dap = DapManager(self.fs)
+        self.git = GitService(self.fs)
         self.workspace_root: Path | None = None
         self.active_env: str | None = None
 

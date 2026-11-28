@@ -5,6 +5,7 @@ import {
   Flame,
   FlaskConical,
   FolderOpen,
+  GitBranch,
   Play,
   Save,
   Search,
@@ -17,6 +18,9 @@ import { CodeEditor, type EditorJumpTarget } from "./editor/CodeEditor";
 import { DebugPanel } from "./features/debug/DebugPanel";
 import { EnvRibbon } from "./features/env-ribbon/EnvRibbon";
 import { FileExplorer } from "./features/explorer/FileExplorer";
+import { BranchSwitcher } from "./features/git/BranchSwitcher";
+import { DiffViewer } from "./features/git/DiffViewer";
+import { GitPanel } from "./features/git/GitPanel";
 import { ProblemsPopover } from "./features/lint/ProblemsPopover";
 import {
   CommandForge,
@@ -38,6 +42,10 @@ import type {
   DebugSessionInfo,
   DebugStackFrame,
   DebugStreamEvent,
+  GitBranchInfo,
+  GitCommitEntry,
+  GitDiffResponse,
+  GitStatusResponse,
   JsonRpcNotification,
   LintDiagnostic,
   PythonEnvInfo,
@@ -56,7 +64,7 @@ interface OpenTab {
   mtime: number;
 }
 
-type SidebarView = "explorer" | "search" | "debug";
+type SidebarView = "explorer" | "search" | "git" | "debug";
 
 function basename(path: string): string {
   const parts = path.split("/");
@@ -106,6 +114,11 @@ export function App() {
   const [debugSession, setDebugSession] = useState<DebugSessionInfo | null>(null);
   const [debugFrames, setDebugFrames] = useState<DebugStackFrame[]>([]);
   const [selectedFrameId, setSelectedFrameId] = useState<number | null>(null);
+  const [gitStatus, setGitStatus] = useState<GitStatusResponse | null>(null);
+  const [gitBranches, setGitBranches] = useState<GitBranchInfo[]>([]);
+  const [gitCommits, setGitCommits] = useState<GitCommitEntry[]>([]);
+  const [gitLoading, setGitLoading] = useState(false);
+  const [activeDiff, setActiveDiff] = useState<GitDiffResponse | null>(null);
   const [lspStatus, setLspStatus] = useState<LspConnectionStatus>("disconnected");
   const [refreshSignal, setRefreshSignal] = useState(0);
   const [toast, setToast] = useState<{ text: string; isError: boolean } | null>(null);
@@ -140,6 +153,31 @@ export function App() {
     }
   }, []);
 
+  const refreshGit = useCallback(async () => {
+    setGitLoading(true);
+    try {
+      const status = await pyforgeApi.gitStatus();
+      setGitStatus(status);
+      if (status.is_repo) {
+        const [branches, commits] = await Promise.all([
+          pyforgeApi.gitBranches(),
+          pyforgeApi.gitLog(15),
+        ]);
+        setGitBranches(branches);
+        setGitCommits(commits);
+      } else {
+        setGitBranches([]);
+        setGitCommits([]);
+      }
+    } catch {
+      setGitStatus(null);
+      setGitBranches([]);
+      setGitCommits([]);
+    } finally {
+      setGitLoading(false);
+    }
+  }, []);
+
   const refreshMetadata = useCallback(async () => {
     try {
       const [health, current, recentList, envList] = await Promise.all([
@@ -155,11 +193,12 @@ export function App() {
       setEnvs(envList);
       if (current) {
         void refreshFileIndex();
+        void refreshGit();
       }
     } catch {
       setBackendOnline(false);
     }
-  }, [refreshFileIndex]);
+  }, [refreshFileIndex, refreshGit]);
 
   useEffect(() => {
     void refreshMetadata();
@@ -171,16 +210,21 @@ export function App() {
     ws.onmessage = (event) => {
       try {
         const msg = JSON.parse(event.data as string) as JsonRpcNotification;
-        if (msg.method === "fs.changed" || msg.method === "workspace.opened") {
+        if (
+          msg.method === "fs.changed" ||
+          msg.method === "workspace.opened" ||
+          msg.method === "git.checkout"
+        ) {
           setRefreshSignal((n) => n + 1);
           void refreshFileIndex();
+          void refreshGit();
         }
       } catch {
         // Ignore malformed messages
       }
     };
     return () => ws.close();
-  }, [backendOnline, refreshFileIndex]);
+  }, [backendOnline, refreshFileIndex, refreshGit]);
 
   useEffect(() => {
     return () => {
@@ -261,7 +305,9 @@ export function App() {
       ]);
       setRecent(recentList);
       setEnvs(envList);
+      setActiveDiff(null);
       void refreshFileIndex();
+      void refreshGit();
       notify(`Opened workspace '${opened.name}'`);
     } catch (err) {
       notify(err instanceof Error ? err.message : "Could not open workspace", true);
@@ -271,6 +317,7 @@ export function App() {
 
   const handleOpenFile = useCallback(
     async (path: string, targetLine?: number, targetCol = 1) => {
+      setActiveDiff(null);
       const existing = tabs.find((t) => t.path === path);
       if (existing) {
         setActivePath(path);
@@ -414,12 +461,13 @@ export function App() {
         ),
       );
       notify(formatted ? `Formatted & saved ${activeTab.name}` : `Saved ${activeTab.name}`);
+      void refreshGit();
       return true;
     } catch (err) {
       notify(err instanceof Error ? err.message : "Failed to save file", true);
       return false;
     }
-  }, [activeTab, formatOnSave, notify]);
+  }, [activeTab, formatOnSave, notify, refreshGit]);
 
   const handleSelectEnv = async (executable: string) => {
     try {
@@ -641,6 +689,82 @@ export function App() {
     [handleOpenFile],
   );
 
+  const handleOpenGitDiff = useCallback(
+    async (path: string, staged: boolean) => {
+      try {
+        const diff = await pyforgeApi.gitDiff(path, staged);
+        setActiveDiff(diff);
+      } catch (err) {
+        notify(err instanceof Error ? err.message : "Could not load diff", true);
+      }
+    },
+    [notify],
+  );
+
+  const handleGitStage = useCallback(
+    async (paths: string[]) => {
+      try {
+        const updated = await pyforgeApi.gitStage(paths);
+        setGitStatus(updated);
+        if (activeDiff && (paths.length === 0 || paths.includes(activeDiff.path))) {
+          const refreshed = await pyforgeApi.gitDiff(activeDiff.path, true);
+          setActiveDiff(refreshed.diff ? refreshed : null);
+        }
+      } catch (err) {
+        notify(err instanceof Error ? err.message : "Git stage failed", true);
+      }
+    },
+    [activeDiff, notify],
+  );
+
+  const handleGitUnstage = useCallback(
+    async (paths: string[]) => {
+      try {
+        const updated = await pyforgeApi.gitUnstage(paths);
+        setGitStatus(updated);
+        if (activeDiff && (paths.length === 0 || paths.includes(activeDiff.path))) {
+          const refreshed = await pyforgeApi.gitDiff(activeDiff.path, false);
+          setActiveDiff(refreshed.diff ? refreshed : null);
+        }
+      } catch (err) {
+        notify(err instanceof Error ? err.message : "Git unstage failed", true);
+      }
+    },
+    [activeDiff, notify],
+  );
+
+  const handleGitCommit = useCallback(
+    async (message: string): Promise<boolean> => {
+      try {
+        const res = await pyforgeApi.gitCommit(message);
+        setActiveDiff(null);
+        await refreshGit();
+        notify(`Committed ${res.short_sha}: ${res.message.split("\n")[0]}`);
+        return true;
+      } catch (err) {
+        notify(err instanceof Error ? err.message : "Git commit failed", true);
+        return false;
+      }
+    },
+    [refreshGit, notify],
+  );
+
+  const handleGitCheckout = useCallback(
+    async (branch: string, create = false) => {
+      try {
+        const updated = await pyforgeApi.gitCheckout(branch, create);
+        setGitStatus(updated);
+        setActiveDiff(null);
+        setRefreshSignal((n) => n + 1);
+        await refreshGit();
+        notify(`Switched to branch '${updated.branch ?? branch}'`);
+      } catch (err) {
+        notify(err instanceof Error ? err.message : "Branch switch failed", true);
+      }
+    },
+    [refreshGit, notify],
+  );
+
   const openPalette = useCallback(
     (mode: PaletteMode) => {
       if (workspace) {
@@ -693,6 +817,10 @@ export function App() {
         event.preventDefault();
         setSidebarView("search");
         setSearchFocusSignal((n) => n + 1);
+      } else if (key === "g" && event.shiftKey) {
+        event.preventDefault();
+        setSidebarView("git");
+        void refreshGit();
       } else if (event.key === "`" && !event.shiftKey) {
         event.preventDefault();
         setDrawerOpen((open) => {
@@ -705,7 +833,7 @@ export function App() {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [openPalette, drawerTab, debugSession, handleDebugAction, handleStartDebug]);
+  }, [openPalette, drawerTab, debugSession, handleDebugAction, handleStartDebug, refreshGit]);
 
   const forgeCommands = useMemo<ForgeCommand[]>(
     () => [
@@ -792,6 +920,23 @@ export function App() {
         },
       },
       {
+        id: "git.panel",
+        category: "Git",
+        label: "Show Git Workbench (Source Control)",
+        shortcut: "Ctrl+Shift+G",
+        run: () => {
+          setSidebarView("git");
+          void refreshGit();
+        },
+      },
+      {
+        id: "git.stageAll",
+        category: "Git",
+        label: "Stage All Changes",
+        disabled: !gitStatus?.is_repo || (gitStatus.changes.length === 0),
+        run: () => void handleGitStage([]),
+      },
+      {
         id: "view.explorer",
         category: "View",
         label: "Show File Explorer",
@@ -854,12 +999,15 @@ export function App() {
       drawerOpen,
       drawerTab,
       debugSession,
+      gitStatus,
       handleGoToDefinitionCommand,
       handleStartDebug,
       handleDebugAction,
+      handleGitStage,
       handleFormatActive,
       handleRun,
       handleSave,
+      refreshGit,
       notify,
     ],
   );
@@ -1058,6 +1206,29 @@ export function App() {
 
           <button
             type="button"
+            title="Source Control / Git Workbench (Ctrl+Shift+G)"
+            aria-label="Source Control"
+            aria-pressed={sidebarView === "git"}
+            onClick={() => {
+              setSidebarView("git");
+              void refreshGit();
+            }}
+            className={`relative p-2 rounded-md transition-colors ${
+              sidebarView === "git"
+                ? "bg-amber-500/15 text-amber-400"
+                : "text-[#6F7B94] hover:text-white hover:bg-[#1C202C]"
+            }`}
+          >
+            <GitBranch className="h-4 w-4" />
+            {gitStatus && gitStatus.changes.length > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-amber-500 text-[#0F1115] text-[9px] font-bold flex items-center justify-center">
+                {gitStatus.changes.length > 99 ? "99+" : gitStatus.changes.length}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
             title="Visual Python Debugger (F5)"
             aria-label="Visual Python Debugger"
             aria-pressed={sidebarView === "debug"}
@@ -1099,6 +1270,19 @@ export function App() {
             focusSignal={searchFocusSignal}
             onJumpToMatch={(path, line, col) => void handleOpenFile(path, line, col)}
           />
+        ) : sidebarView === "git" ? (
+          <GitPanel
+            status={gitStatus}
+            commits={gitCommits}
+            activeDiffPath={activeDiff?.path ?? null}
+            loading={gitLoading}
+            onRefresh={() => void refreshGit()}
+            onOpenDiff={(path, staged) => void handleOpenGitDiff(path, staged)}
+            onOpenFile={(path) => void handleOpenFile(path)}
+            onStage={(paths) => void handleGitStage(paths)}
+            onUnstage={(paths) => void handleGitUnstage(paths)}
+            onCommit={handleGitCommit}
+          />
         ) : (
           <DebugPanel
             activeFilePath={activePath}
@@ -1125,7 +1309,10 @@ export function App() {
                 return (
                   <div
                     key={tab.path}
-                    onClick={() => setActivePath(tab.path)}
+                    onClick={() => {
+                      setActiveDiff(null);
+                      setActivePath(tab.path);
+                    }}
                     className={`group h-full px-3 flex items-center gap-2 border-r border-[#252B3B] text-xs cursor-pointer select-none shrink-0 ${
                       isActive
                         ? "bg-[#0F1115] text-white border-t-2 border-t-amber-400"
@@ -1161,9 +1348,18 @@ export function App() {
             </div>
           )}
 
-          {/* Code Canvas or Minimal Forge Welcome */}
+          {/* Code Canvas, Git Diff Viewer, or Minimal Forge Welcome */}
           <div className="flex-1 min-h-0 relative">
-            {activeTab ? (
+            {activeDiff ? (
+              <DiffViewer
+                diffData={activeDiff}
+                onStageToggle={(path, staged) =>
+                  staged ? void handleGitUnstage([path]) : void handleGitStage([path])
+                }
+                onOpenFile={(path) => void handleOpenFile(path)}
+                onClose={() => setActiveDiff(null)}
+              />
+            ) : activeTab ? (
               <CodeEditor
                 filePath={activeTab.path}
                 value={activeTab.content}
@@ -1268,9 +1464,16 @@ export function App() {
         </main>
       </div>
 
-      {/* Bottom Status Bar with Smart Python Environment Ribbon & Ruff Problems */}
+      {/* Bottom Status Bar with Smart Python Environment Ribbon, Git Branch & Ruff Problems */}
       <footer className="h-7 shrink-0 border-t border-[#252B3B] bg-[#151821] px-2.5 flex items-center justify-between text-[11px] text-[#8B95AB] select-none">
         <div className="flex items-center gap-2.5">
+          <BranchSwitcher
+            status={gitStatus}
+            branches={gitBranches}
+            onCheckout={handleGitCheckout}
+            onOpenPopover={() => void refreshGit()}
+          />
+          {gitStatus?.is_repo && <span className="h-3 w-px bg-[#252B3B]" />}
           <EnvRibbon envs={envs} onSelectEnv={(exe) => void handleSelectEnv(exe)} />
           <span className="h-3 w-px bg-[#252B3B]" />
           <ProblemsPopover
