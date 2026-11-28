@@ -28,6 +28,7 @@ async def open_workspace(
 
     state.workspace_root = target
     state.store.record_workspace(target)
+    await state.lsp.reset_workspace()
 
     saved_env = state.store.get_active_env(target)
     discovered = await state.envs.discover(target, active_executable=saved_env)

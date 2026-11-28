@@ -25,6 +25,11 @@ import { type OutputChunk, RunConsole } from "./features/runner/RunConsole";
 import { SearchPanel } from "./features/search/SearchPanel";
 import { WorkspaceModal } from "./features/workspace/WorkspaceModal";
 import { buildWsUrl, pyforgeApi } from "./lib/api";
+import {
+  type LspConnectionStatus,
+  type LspDefinitionTarget,
+  PythonLspClient,
+} from "./lib/lspClient";
 import type {
   JsonRpcNotification,
   LintDiagnostic,
@@ -88,10 +93,12 @@ export function App() {
   const [fileIndex, setFileIndex] = useState<string[]>([]);
   const [formatOnSave, setFormatOnSave] = useState(true);
   const [diagnosticsByPath, setDiagnosticsByPath] = useState<Record<string, LintDiagnostic[]>>({});
+  const [lspStatus, setLspStatus] = useState<LspConnectionStatus>("disconnected");
   const [refreshSignal, setRefreshSignal] = useState(0);
   const [toast, setToast] = useState<{ text: string; isError: boolean } | null>(null);
 
   const runWsRef = useRef<WebSocket | null>(null);
+  const lspClientRef = useRef<PythonLspClient | null>(null);
   const chunkCounterRef = useRef(0);
   const jumpCounterRef = useRef(0);
 
@@ -166,6 +173,40 @@ export function App() {
       runWsRef.current?.close();
     };
   }, []);
+
+  // Connect basedpyright Python LSP whenever a workspace is open
+  useEffect(() => {
+    if (!backendOnline || !workspace?.path) {
+      lspClientRef.current?.disconnect();
+      lspClientRef.current = null;
+      setLspStatus("disconnected");
+      return;
+    }
+
+    const client = new PythonLspClient((nextStatus) => {
+      setLspStatus(nextStatus);
+    });
+    lspClientRef.current = client;
+    client.connect();
+
+    return () => {
+      client.disconnect();
+      if (lspClientRef.current === client) {
+        lspClientRef.current = null;
+      }
+    };
+  }, [backendOnline, workspace?.path]);
+
+  // Keep active Python document synced to basedpyright LSP
+  useEffect(() => {
+    if (!activeTab || !isPythonPath(activeTab.path)) return;
+    const targetPath = activeTab.path;
+    const targetContent = activeTab.content;
+    const timer = window.setTimeout(() => {
+      lspClientRef.current?.syncDocument(targetPath, targetContent);
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [activeTab?.path, activeTab?.content, lspStatus]);
 
   // Debounced live Ruff linting for the active Python file
   useEffect(() => {
@@ -262,7 +303,43 @@ export function App() {
       }
       return next;
     });
+    if (isPythonPath(path)) {
+      lspClientRef.current?.closeDocument(path);
+    }
   };
+
+  const handleNavigateDefinition = useCallback(
+    (target: LspDefinitionTarget) => {
+      if (target.path) {
+        void handleOpenFile(target.path, target.line, target.col);
+      } else {
+        const tail = target.externalUri.split("/").pop() ?? target.externalUri;
+        notify(`Defined externally: ${tail}:${target.line}`);
+      }
+    },
+    [handleOpenFile, notify],
+  );
+
+  const handleGoToDefinitionCommand = useCallback(async () => {
+    if (!activeTab || !isPythonPath(activeTab.path) || !lspClientRef.current?.isReady()) {
+      return;
+    }
+    lspClientRef.current.syncDocument(activeTab.path, activeTab.content);
+    try {
+      const target = await lspClientRef.current.definition(
+        activeTab.path,
+        cursor.line - 1,
+        cursor.col - 1,
+      );
+      if (target) {
+        handleNavigateDefinition(target);
+      } else {
+        notify("No definition found at cursor");
+      }
+    } catch {
+      notify("Could not resolve definition", true);
+    }
+  }, [activeTab, cursor.line, cursor.col, handleNavigateDefinition, notify]);
 
   const handleContentChange = (nextContent: string) => {
     if (!activePath) return;
@@ -443,6 +520,14 @@ export function App() {
   const forgeCommands = useMemo<ForgeCommand[]>(
     () => [
       {
+        id: "lsp.definition",
+        category: "Python LSP",
+        label: "Go to Definition",
+        shortcut: "F12",
+        disabled: !activeTab || !activeIsPython || lspStatus !== "ready",
+        run: () => void handleGoToDefinitionCommand(),
+      },
+      {
         id: "ruff.format",
         category: "Ruff",
         label: "Format Active Python File",
@@ -516,9 +601,11 @@ export function App() {
     [
       activeTab,
       activeIsPython,
+      lspStatus,
       formatOnSave,
       workspace,
       consoleOpen,
+      handleGoToDefinitionCommand,
       handleFormatActive,
       handleRun,
       handleSave,
@@ -765,6 +852,8 @@ export function App() {
                 value={activeTab.content}
                 diagnostics={activeDiagnostics}
                 jumpTarget={jumpTarget}
+                lspClient={lspClientRef.current}
+                onNavigateDefinition={handleNavigateDefinition}
                 onChange={handleContentChange}
                 onSave={() => void handleSave()}
                 onRun={() => {
@@ -868,6 +957,28 @@ export function App() {
             <Sparkles className="h-3 w-3" />
             Fmt: {formatOnSave ? "On" : "Off"}
           </button>
+          <span className="h-3 w-px bg-[#252B3B]" />
+          <span
+            className="hidden md:inline-flex items-center gap-1.5"
+            title="Python Language Server (basedpyright)"
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                lspStatus === "ready"
+                  ? "bg-emerald-400"
+                  : lspStatus === "connecting"
+                    ? "bg-amber-400 animate-pulse"
+                    : "bg-[#525C73]"
+              }`}
+            />
+            {lspStatus === "ready"
+              ? "LSP: basedpyright"
+              : lspStatus === "connecting"
+                ? "LSP: starting..."
+                : lspStatus === "unavailable"
+                  ? "LSP: unavailable"
+                  : "LSP: idle"}
+          </span>
           <span className="h-3 w-px bg-[#252B3B]" />
           <span className="flex items-center gap-1.5">
             <span

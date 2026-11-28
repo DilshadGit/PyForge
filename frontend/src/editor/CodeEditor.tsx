@@ -5,8 +5,10 @@ import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { basicSetup } from "codemirror";
 import { useEffect, useRef } from "react";
+import type { LspDefinitionTarget, PythonLspClient } from "../lib/lspClient";
 import type { LintDiagnostic } from "../lib/types";
 import { minimalForgeTheme } from "./forgeTheme";
+import { createPythonLspExtension } from "./pythonLspExtension";
 import { ruffDiagnosticsExtension, setRuffDiagnosticsEffect } from "./ruffDiagnostics";
 
 export interface EditorJumpTarget {
@@ -20,10 +22,17 @@ interface CodeEditorProps {
   value: string;
   diagnostics?: LintDiagnostic[];
   jumpTarget?: EditorJumpTarget | null;
+  lspClient?: PythonLspClient | null;
+  onNavigateDefinition?: (target: LspDefinitionTarget) => void;
   onChange: (nextValue: string) => void;
   onSave: () => void;
   onRun?: () => void;
   onCursorChange?: (line: number, col: number) => void;
+}
+
+function isPythonFile(path: string): boolean {
+  const lower = path.toLowerCase();
+  return lower.endsWith(".py") || lower.endsWith(".pyi");
 }
 
 function languageForPath(path: string): Extension {
@@ -45,6 +54,8 @@ export function CodeEditor({
   value,
   diagnostics = [],
   jumpTarget = null,
+  lspClient = null,
+  onNavigateDefinition,
   onChange,
   onSave,
   onRun,
@@ -54,8 +65,22 @@ export function CodeEditor({
   const viewRef = useRef<EditorView | null>(null);
   const langCompartmentRef = useRef(new Compartment());
 
-  const callbacksRef = useRef({ onChange, onSave, onRun, onCursorChange });
-  callbacksRef.current = { onChange, onSave, onRun, onCursorChange };
+  const callbacksRef = useRef({
+    onChange,
+    onSave,
+    onRun,
+    onCursorChange,
+    onNavigateDefinition,
+    lspClient,
+  });
+  callbacksRef.current = {
+    onChange,
+    onSave,
+    onRun,
+    onCursorChange,
+    onNavigateDefinition,
+    lspClient,
+  };
 
   useEffect(() => {
     const host = containerRef.current;
@@ -91,16 +116,28 @@ export function CodeEditor({
       }
     });
 
+    const extensions: Extension[] = [
+      basicSetup,
+      minimalForgeTheme,
+      ruffDiagnosticsExtension,
+      langCompartmentRef.current.of(languageForPath(filePath)),
+      shortcuts,
+      updateListener,
+    ];
+
+    if (isPythonFile(filePath)) {
+      extensions.push(
+        createPythonLspExtension({
+          filePath,
+          getLspClient: () => callbacksRef.current.lspClient ?? null,
+          onNavigateDefinition: (target) => callbacksRef.current.onNavigateDefinition?.(target),
+        }),
+      );
+    }
+
     const state = EditorState.create({
       doc: value,
-      extensions: [
-        basicSetup,
-        minimalForgeTheme,
-        ruffDiagnosticsExtension,
-        langCompartmentRef.current.of(languageForPath(filePath)),
-        shortcuts,
-        updateListener,
-      ],
+      extensions,
     });
 
     const view = new EditorView({ state, parent: host });

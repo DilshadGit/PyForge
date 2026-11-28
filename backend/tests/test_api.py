@@ -224,3 +224,118 @@ def test_ruff_check_format_and_project_search(tmp_path: Path) -> None:
         index_res = client.get("/api/search/files", headers=headers)
         assert index_res.status_code == 200
         assert index_res.json()["files"] == ["README.md", "pkg/calc.py"]
+
+
+def test_basedpyright_lsp_completion_hover_and_definition(tmp_path: Path) -> None:
+    workspace = tmp_path / "lsp_proj"
+    workspace.mkdir()
+    helpers_py = workspace / "helpers.py"
+    helpers_py.write_text(
+        'def forge_power(level: int) -> str:\n'
+        '    """Return the forge power badge."""\n'
+        '    return f"Level {level}"\n',
+        encoding="utf-8",
+    )
+    app_py = workspace / "app.py"
+    app_content = (
+        "import helpers\n\n"
+        "badge = helpers.forge_power(7)\n"
+        "label = helpers.\n"
+    )
+    app_py.write_text(app_content, encoding="utf-8")
+    headers = {"Authorization": "Bearer lsp-tok"}
+
+    with _make_client(tmp_path, token="lsp-tok") as client:
+        assert client.post(
+            "/api/workspace/open",
+            json={"path": str(workspace)},
+            headers=headers,
+        ).status_code == 200
+
+        status_before = client.get("/api/lsp/status", headers=headers)
+        assert status_before.status_code == 200
+        assert status_before.json()["available"] is True
+
+        def recv_response(ws: object, expected_id: int) -> dict[str, object]:
+            while True:
+                msg = ws.receive_json()  # type: ignore[attr-defined]
+                if msg.get("id") == expected_id:
+                    return msg  # type: ignore[no-any-return]
+
+        with client.websocket_connect("/ws/lsp/python?token=lsp-tok") as ws:
+            ready = ws.receive_json()
+            assert ready["method"] == "pyforge/lspReady"
+            root_uri = ready["params"]["rootUri"]
+            app_uri = f"{root_uri}/app.py"
+
+            ws.send_json(
+                {
+                    "jsonrpc": "2.0",
+                    "method": "textDocument/didOpen",
+                    "params": {
+                        "textDocument": {
+                            "uri": app_uri,
+                            "languageId": "python",
+                            "version": 1,
+                            "text": app_content,
+                        }
+                    },
+                }
+            )
+
+            # 1. Hover over `forge_power` on line 2 (0-indexed), col 18
+            ws.send_json(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "textDocument/hover",
+                    "params": {
+                        "textDocument": {"uri": app_uri},
+                        "position": {"line": 2, "character": 18},
+                    },
+                }
+            )
+            hover_resp = recv_response(ws, 1)
+            hover_val = str(hover_resp.get("result"))
+            assert "forge_power" in hover_val
+            assert "level: int" in hover_val
+
+            # 2. Go to Definition on `forge_power` -> jumps to helpers.py line 0
+            ws.send_json(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 2,
+                    "method": "textDocument/definition",
+                    "params": {
+                        "textDocument": {"uri": app_uri},
+                        "position": {"line": 2, "character": 18},
+                    },
+                }
+            )
+            def_resp = recv_response(ws, 2)
+            def_result = def_resp.get("result")
+            assert isinstance(def_result, list) and len(def_result) >= 1
+            assert str(def_result[0]["uri"]).endswith("/helpers.py")
+            assert def_result[0]["range"]["start"]["line"] == 0
+
+            # 3. Autocomplete after `helpers.` on line 3, col 16
+            ws.send_json(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 3,
+                    "method": "textDocument/completion",
+                    "params": {
+                        "textDocument": {"uri": app_uri},
+                        "position": {"line": 3, "character": 16},
+                    },
+                }
+            )
+            comp_resp = recv_response(ws, 3)
+            comp_result = comp_resp.get("result")
+            items = comp_result["items"] if isinstance(comp_result, dict) else comp_result
+            labels = [item["label"] for item in items]
+            assert "forge_power" in labels
+
+        status_after = client.get("/api/lsp/status", headers=headers)
+        assert status_after.status_code == 200
+        assert status_after.json()["running"] is True

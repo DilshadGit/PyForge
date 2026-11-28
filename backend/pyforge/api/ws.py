@@ -8,6 +8,7 @@ import contextlib
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
 
 from pyforge.api.deps import AppState, verify_ws_token
+from pyforge.services.lsp_manager import LspServerUnavailableError
 
 router = APIRouter(tags=["websockets"])
 
@@ -63,3 +64,110 @@ async def ws_run_stream(websocket: WebSocket, run_id: str) -> None:
         pass
     finally:
         state.runner.unsubscribe(run_id, queue)
+
+
+@router.websocket("/ws/lsp/{language}")
+async def ws_lsp_bridge(websocket: WebSocket, language: str) -> None:
+    state: AppState = websocket.app.state.pyforge
+    if not verify_ws_token(websocket, state) or state.workspace_root is None:
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
+
+    try:
+        session = await state.lsp.get_or_start(
+            language=language,
+            workspace_root=state.workspace_root,
+            python_path=state.active_env,
+        )
+    except LspServerUnavailableError as exc:
+        await websocket.accept()
+        await websocket.send_json(
+            {
+                "jsonrpc": "2.0",
+                "method": "pyforge/lspError",
+                "params": {"language": language, "message": str(exc)},
+            }
+        )
+        await websocket.close(code=status.WS_1011_INTERNAL_ERROR)
+        return
+
+    await websocket.accept()
+    await websocket.send_json(
+        {
+            "jsonrpc": "2.0",
+            "method": "pyforge/lspReady",
+            "params": {
+                "language": language,
+                "rootUri": session.root_uri,
+                "pythonPath": session.python_path,
+                "server": "basedpyright-langserver",
+            },
+        }
+    )
+
+    notif_queue = session.subscribe()
+    send_lock = asyncio.Lock()
+
+    async def safe_send(payload: dict[str, object]) -> None:
+        async with send_lock:
+            await websocket.send_json(payload)
+
+    async def forward_notifications() -> None:
+        try:
+            while True:
+                notif = await notif_queue.get()
+                await safe_send(notif)
+        except (WebSocketDisconnect, asyncio.CancelledError, RuntimeError):
+            return
+
+    async def handle_request(client_id: object, method: str, params: object) -> None:
+        try:
+            resp = await session.send_request(
+                method,
+                params if isinstance(params, dict) else None,
+            )
+            out: dict[str, object] = {"jsonrpc": "2.0", "id": client_id}
+            if "error" in resp:
+                out["error"] = resp["error"]
+            else:
+                out["result"] = resp.get("result")
+            await safe_send(out)
+        except Exception as exc:
+            with contextlib.suppress(Exception):
+                await safe_send(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": client_id,
+                        "error": {"code": -32603, "message": str(exc)},
+                    }
+                )
+
+    notif_task = asyncio.create_task(forward_notifications())
+    in_flight: set[asyncio.Task[None]] = set()
+    try:
+        while True:
+            raw = await websocket.receive_json()
+            if not isinstance(raw, dict):
+                continue
+            method = raw.get("method")
+            if not isinstance(method, str):
+                continue
+            params = raw.get("params")
+            if "id" in raw:
+                task = asyncio.create_task(handle_request(raw["id"], method, params))
+                in_flight.add(task)
+                task.add_done_callback(in_flight.discard)
+            else:
+                await session.send_notification(
+                    method,
+                    params if isinstance(params, dict) else None,
+                )
+    except (WebSocketDisconnect, asyncio.CancelledError):
+        pass
+    finally:
+        session.unsubscribe(notif_queue)
+        notif_task.cancel()
+        for task in list(in_flight):
+            task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await notif_task

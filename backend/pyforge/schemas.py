@@ -166,3 +166,12 @@ class SearchResponse(BaseModel):
 class FileIndexResponse(BaseModel):
     files: list[str]
     truncated: bool = False
+
+
+class LspStatusResponse(BaseModel):
+    language: str
+    server: str
+    available: bool
+    running: bool
+    root_uri: str | None = None
+    python_path: str | None = None

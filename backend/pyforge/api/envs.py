@@ -41,5 +41,6 @@ async def select_env(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Executable is not a valid Python interpreter: {body.executable}",
         )
+    await state.lsp.notify_python_env_changed(state.active_env)
     await state.events.publish("env.selected", selected.model_dump())
     return selected
