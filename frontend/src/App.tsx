@@ -10,6 +10,7 @@ import {
   Puzzle,
   Save,
   Search,
+  Settings,
   Sparkles,
   Terminal,
   X,
@@ -32,6 +33,7 @@ import { PluginsPanel } from "./features/plugins/PluginsPanel";
 import { type OutputChunk } from "./features/runner/RunConsole";
 import { type ScratchpadEntry } from "./features/scratchpad/ScratchpadPanel";
 import { SearchPanel } from "./features/search/SearchPanel";
+import { SettingsModal } from "./features/settings/SettingsModal";
 import { BottomDrawer, type BottomDrawerTab } from "./features/terminal/BottomDrawer";
 import { WorkspaceModal } from "./features/workspace/WorkspaceModal";
 import { buildWsUrl, pyforgeApi } from "./lib/api";
@@ -59,8 +61,17 @@ import type {
   RunSessionInfo,
   RunStreamEvent,
   ScratchpadVar,
+  UserSettings,
   WorkspaceInfo,
 } from "./lib/types";
+
+const DEFAULT_USER_SETTINGS: UserSettings = {
+  format_on_save: true,
+  auto_save: false,
+  auto_save_delay_ms: 1200,
+  font_size: 13,
+  theme: "minimal-forge-dark",
+};
 
 interface OpenTab {
   path: string;
@@ -111,10 +122,11 @@ export function App() {
   const [runSession, setRunSession] = useState<RunSessionInfo | null>(null);
   const [outputChunks, setOutputChunks] = useState<OutputChunk[]>([]);
   const [workspaceModalOpen, setWorkspaceModalOpen] = useState(false);
+  const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+  const [userSettings, setUserSettings] = useState<UserSettings>(DEFAULT_USER_SETTINGS);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteMode, setPaletteMode] = useState<PaletteMode>("files");
   const [fileIndex, setFileIndex] = useState<string[]>([]);
-  const [formatOnSave, setFormatOnSave] = useState(true);
   const [diagnosticsByPath, setDiagnosticsByPath] = useState<Record<string, LintDiagnostic[]>>({});
   const [breakpointsByPath, setBreakpointsByPath] = useState<Record<string, number[]>>({});
   const [debugSession, setDebugSession] = useState<DebugSessionInfo | null>(null);
@@ -139,8 +151,11 @@ export function App() {
   const runWsRef = useRef<WebSocket | null>(null);
   const debugWsRef = useRef<WebSocket | null>(null);
   const lspClientRef = useRef<PythonLspClient | null>(null);
+  const sessionHydratedForRef = useRef<string | null>(null);
   const chunkCounterRef = useRef(0);
   const jumpCounterRef = useRef(0);
+
+  const formatOnSave = userSettings.format_on_save;
 
   const notify = useCallback((text: string, isError = false) => {
     setToast({ text, isError });
@@ -203,14 +218,80 @@ export function App() {
     }
   }, []);
 
+  const updateUserSettings = useCallback(
+    (next: UserSettings) => {
+      setUserSettings(next);
+      void pyforgeApi.saveSettings(next).catch(() => {
+        notify("Could not save settings", true);
+      });
+    },
+    [notify],
+  );
+
+  // Apply live editor font size and Minimal Forge theme class
+  useEffect(() => {
+    document.documentElement.style.setProperty(
+      "--forge-editor-font-size",
+      `${userSettings.font_size}px`,
+    );
+    document.documentElement.classList.toggle(
+      "theme-light",
+      userSettings.theme === "minimal-forge-light",
+    );
+  }, [userSettings.font_size, userSettings.theme]);
+
+  const restoreWorkspaceSession = useCallback(async (workspacePath: string) => {
+    sessionHydratedForRef.current = null;
+    try {
+      const sess = await pyforgeApi.getWorkspaceSession();
+      setBreakpointsByPath(sess.breakpoints ?? {});
+      setSidebarView(sess.sidebar_view ?? "explorer");
+      setDrawerOpen(Boolean(sess.drawer_open));
+      setDrawerTab(sess.drawer_tab ?? "run");
+
+      if (sess.open_tabs.length > 0) {
+        const loaded = await Promise.allSettled(
+          sess.open_tabs.map((filePath) => pyforgeApi.readFile(filePath)),
+        );
+        const restoredTabs: OpenTab[] = [];
+        for (const result of loaded) {
+          if (result.status === "fulfilled") {
+            const file = result.value;
+            restoredTabs.push({
+              path: file.path,
+              name: basename(file.path),
+              content: file.content,
+              savedContent: file.content,
+              mtime: file.mtime,
+            });
+          }
+        }
+        setTabs(restoredTabs);
+        const preferred =
+          sess.active_tab && restoredTabs.some((t) => t.path === sess.active_tab)
+            ? sess.active_tab
+            : (restoredTabs[0]?.path ?? null);
+        setActivePath(preferred);
+      } else {
+        setTabs([]);
+        setActivePath(null);
+      }
+    } catch {
+      // Fall back to empty session if none saved yet
+    } finally {
+      sessionHydratedForRef.current = workspacePath;
+    }
+  }, []);
+
   const refreshMetadata = useCallback(async () => {
     try {
-      const [health, current, recentList, envList, pluginList] = await Promise.all([
+      const [health, current, recentList, envList, pluginList, loadedSettings] = await Promise.all([
         pyforgeApi.health(),
         pyforgeApi.currentWorkspace(),
         pyforgeApi.recentWorkspaces(),
         pyforgeApi.listEnvs(),
         pyforgeApi.listPlugins(),
+        pyforgeApi.getSettings().catch(() => DEFAULT_USER_SETTINGS),
       ]);
       setBackendOnline(true);
       setBackendVersion(health.version);
@@ -218,14 +299,16 @@ export function App() {
       setRecent(recentList);
       setEnvs(envList);
       setPlugins(pluginList);
+      setUserSettings(loadedSettings);
       if (current) {
         void refreshFileIndex();
         void refreshGit();
+        void restoreWorkspaceSession(current.path);
       }
     } catch {
       setBackendOnline(false);
     }
-  }, [refreshFileIndex, refreshGit]);
+  }, [refreshFileIndex, refreshGit, restoreWorkspaceSession]);
 
   useEffect(() => {
     void refreshMetadata();
@@ -338,6 +421,7 @@ export function App() {
       void refreshFileIndex();
       void refreshGit();
       void refreshPlugins();
+      void restoreWorkspaceSession(opened.path);
       notify(`Opened workspace '${opened.name}'`);
     } catch (err) {
       notify(err instanceof Error ? err.message : "Could not open workspace", true);
@@ -498,6 +582,49 @@ export function App() {
       return false;
     }
   }, [activeTab, formatOnSave, notify, refreshGit]);
+
+  // Auto-Save dirty active tab when enabled in Settings
+  useEffect(() => {
+    if (!userSettings.auto_save || !activeTab || !activeTabDirty) return;
+    const timer = window.setTimeout(() => {
+      void handleSave();
+    }, userSettings.auto_save_delay_ms);
+    return () => window.clearTimeout(timer);
+  }, [
+    userSettings.auto_save,
+    userSettings.auto_save_delay_ms,
+    activeTab?.path,
+    activeTab?.content,
+    activeTabDirty,
+    handleSave,
+  ]);
+
+  // Debounced persistence of per-workspace session state (tabs, breakpoints, layout)
+  useEffect(() => {
+    if (!workspace?.path || sessionHydratedForRef.current !== workspace.path) return;
+    const openTabs = tabs.map((t) => t.path);
+    const timer = window.setTimeout(() => {
+      void pyforgeApi
+        .saveWorkspaceSession({
+          open_tabs: openTabs,
+          active_tab: activePath,
+          breakpoints: breakpointsByPath,
+          sidebar_view: sidebarView,
+          drawer_open: drawerOpen,
+          drawer_tab: drawerTab,
+        })
+        .catch(() => {});
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [
+    workspace?.path,
+    tabs,
+    activePath,
+    breakpointsByPath,
+    sidebarView,
+    drawerOpen,
+    drawerTab,
+  ]);
 
   const handleSelectEnv = async (executable: string) => {
     try {
@@ -939,6 +1066,9 @@ export function App() {
         event.preventDefault();
         setSidebarView("git");
         void refreshGit();
+      } else if (event.key === "," && !event.shiftKey) {
+        event.preventDefault();
+        setSettingsModalOpen((v) => !v);
       } else if (event.key === "`" && !event.shiftKey) {
         event.preventDefault();
         setDrawerOpen((open) => {
@@ -975,12 +1105,17 @@ export function App() {
         category: "Ruff",
         label: `Format on Save: ${formatOnSave ? "Disable" : "Enable"}`,
         run: () => {
-          setFormatOnSave((v) => {
-            const next = !v;
-            notify(`Ruff Format on Save ${next ? "enabled" : "disabled"}`);
-            return next;
-          });
+          const next = !formatOnSave;
+          updateUserSettings({ ...userSettings, format_on_save: next });
+          notify(`Ruff Format on Save ${next ? "enabled" : "disabled"}`);
         },
+      },
+      {
+        id: "settings.open",
+        category: "Settings",
+        label: "Open PyForge Settings",
+        shortcut: "Ctrl+,",
+        run: () => setSettingsModalOpen(true),
       },
       {
         id: "debug.start",
@@ -1162,12 +1297,14 @@ export function App() {
       activeIsPython,
       lspStatus,
       formatOnSave,
+      userSettings,
       workspace,
       drawerOpen,
       drawerTab,
       debugSession,
       gitStatus,
       plugins,
+      updateUserSettings,
       handleGoToDefinitionCommand,
       handleStartDebug,
       handleDebugAction,
@@ -1460,6 +1597,18 @@ export function App() {
           >
             <Command className="h-4 w-4" />
           </button>
+
+          <div className="mt-auto">
+            <button
+              type="button"
+              title="PyForge Settings (Ctrl+,)"
+              aria-label="PyForge Settings"
+              onClick={() => setSettingsModalOpen(true)}
+              className="p-2 rounded-md text-[#6F7B94] hover:text-amber-300 hover:bg-[#1C202C] transition-colors"
+            >
+              <Settings className="h-4 w-4" />
+            </button>
+          </div>
         </nav>
 
         {sidebarView === "explorer" ? (
@@ -1710,7 +1859,9 @@ export function App() {
           />
           <button
             type="button"
-            onClick={() => setFormatOnSave((v) => !v)}
+            onClick={() =>
+              updateUserSettings({ ...userSettings, format_on_save: !formatOnSave })
+            }
             title="Toggle Ruff Format on Save"
             className={`hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-[#222838] transition-colors ${
               formatOnSave ? "text-amber-300/90" : "text-[#6F7B94]"
@@ -1719,6 +1870,9 @@ export function App() {
             <Sparkles className="h-3 w-3" />
             Fmt: {formatOnSave ? "On" : "Off"}
           </button>
+          {userSettings.auto_save && (
+            <span className="hidden xl:inline text-emerald-400/80">Auto-Save</span>
+          )}
           <span className="h-3 w-px bg-[#252B3B]" />
           <span
             className="hidden md:inline-flex items-center gap-1.5"
@@ -1791,6 +1945,13 @@ export function App() {
         commands={forgeCommands}
         onClose={() => setPaletteOpen(false)}
         onSelectFile={(path) => void handleOpenFile(path)}
+      />
+
+      <SettingsModal
+        isOpen={settingsModalOpen}
+        settings={userSettings}
+        onUpdate={updateUserSettings}
+        onClose={() => setSettingsModalOpen(false)}
       />
     </div>
   );

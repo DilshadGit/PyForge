@@ -134,6 +134,23 @@ describe("PyForge Minimal Forge UI", () => {
         commands: [{ id: "scan", title: "Scan Workspace for TODOs", description: "" }],
       },
     ]);
+    vi.spyOn(pyforgeApi, "getSettings").mockResolvedValue({
+      format_on_save: true,
+      auto_save: false,
+      auto_save_delay_ms: 1200,
+      font_size: 13,
+      theme: "minimal-forge-dark",
+    });
+    vi.spyOn(pyforgeApi, "saveSettings").mockImplementation(async (s) => s);
+    vi.spyOn(pyforgeApi, "getWorkspaceSession").mockResolvedValue({
+      open_tabs: [],
+      active_tab: null,
+      breakpoints: {},
+      sidebar_view: "explorer",
+      drawer_open: false,
+      drawer_tab: "run",
+    });
+    vi.spyOn(pyforgeApi, "saveWorkspaceSession").mockImplementation(async (s) => s);
   });
 
   it("renders PyForge header, file explorer, and Smart Python Environment Ribbon", async () => {
@@ -209,6 +226,21 @@ describe("PyForge Minimal Forge UI", () => {
     await waitFor(() => {
       expect(screen.getByText("TODO & FIXME Scanner")).toBeInTheDocument();
       expect(screen.getByText("Scan Workspace for TODOs")).toBeInTheDocument();
+    });
+  });
+
+  it("opens PyForge Settings modal with Ctrl+, and toggles Auto-Save", async () => {
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("PyForge Settings")).toBeInTheDocument();
+    });
+
+    fireEvent.keyDown(window, { key: ",", ctrlKey: true });
+
+    await waitFor(() => {
+      expect(screen.getByText("PyForge Settings")).toBeInTheDocument();
+      expect(screen.getByLabelText("Toggle Auto-Save")).toBeInTheDocument();
     });
   });
 });

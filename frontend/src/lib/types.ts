@@ -295,3 +295,20 @@ export interface PluginCommandResponse {
   items: PluginResultItem[];
   output: string;
 }
+
+export interface UserSettings {
+  format_on_save: boolean;
+  auto_save: boolean;
+  auto_save_delay_ms: number;
+  font_size: number;
+  theme: "minimal-forge-dark" | "minimal-forge-light";
+}
+
+export interface WorkspaceSessionState {
+  open_tabs: string[];
+  active_tab: string | null;
+  breakpoints: Record<string, number[]>;
+  sidebar_view: "explorer" | "search" | "git" | "debug" | "plugins";
+  drawer_open: boolean;
+  drawer_tab: "run" | "scratchpad" | "terminal";
+}

@@ -1,6 +1,6 @@
 # PyForge — Vision, Starting Idea, and Zero-to-Finish Roadmap
 
-> **Status:** Architecture Locked (Pre-Development)  
+> **Status:** Active Development — Phases 0–7 Core Complete (`v0.9` Extensible Beta)  
 > **Project:** PyForge — An original, Python-first Code Editor & IDE (MIT License)  
 > **Architecture Blueprint:** [`architecture.md`](./architecture.md) · **Tech Stack:** [`tech-stack.md`](./tech-stack.md)
 
@@ -8,16 +8,16 @@
 
 ## 1. The Core Idea: What Makes PyForge Unique?
 
-Rather than cloning PyCharm or Visual Studio, **PyForge** should have its own identity, workflow philosophy, and architecture:
+Rather than cloning PyCharm or Visual Studio, **PyForge** has its own identity, workflow philosophy, and architecture:
 
-- **Python-First, Multi-Language Ready:** Deep, zero-configuration support for Python environments (`venv`, `uv`, `poetry`, `conda`), testing (`pytest`), linting/formatting (`ruff`), and interactive execution — while staying open to any language through open protocols (LSP, DAP, Tree-sitter).
+- **Python-First, Multi-Language Ready:** Deep, zero-configuration support for Python environments (`venv`, `uv`, `poetry`, `conda`), testing (`pytest`), linting/formatting (`ruff`), and interactive execution — while staying open to any language through open protocols (LSP, DAP).
 - **Decoupled Backend + Lightweight UI:** A Python-powered **Core Engine (Backend)** manages workspace indexing, language servers, debugging, terminals, Git, and plugins. The UI stays thin, fast, and responsive.
 - **Workbench & Focus Design:** Instead of overwhelming toolbars, PyForge adapts to what you are doing:
   - **Code Mode:** Distraction-free editing with smart inline hints and quick navigation.
-  - **Run & Lab Mode:** Side-by-side live Python scratchpad / inline cell runner (run snippets or selected lines directly inside normal `.py` files).
-  - **Debug Mode:** Focused breakpoints, call stack, variable inspector, and watch pane that appear only when debugging.
-- **Zero-Friction Environment Ribbon:** Automatic detection of virtual environments, installed packages, and Python versions with one-click switching right in the bottom status bar.
-- **Python-Native Plugins:** Python developers can extend PyForge by writing plugins in Python — no need to learn an obscure extension ecosystem just to automate their editor.
+  - **Run & Lab Mode:** Live Python Scratchpad / `# %%` inline cell runner (`Shift+Enter` runs selections or cells directly inside normal `.py` files).
+  - **Debug Mode:** Focused breakpoints, call stack, variable inspector, and watch pane that appear when debugging.
+- **Zero-Friction Environment Ribbon:** Automatic detection of virtual environments and Python versions with one-click switching right in the bottom status bar.
+- **Python-Native Plugins:** Python developers can extend PyForge by writing plugins in pure Python via `plugin.toml` + `pyforge.plugin_sdk`.
 
 ---
 
@@ -25,12 +25,12 @@ Rather than cloning PyCharm or Visual Studio, **PyForge** should have its own id
 
 Building an IDE from scratch can become overwhelming if you try to build every feature at once. The best way to start is a **Vertical Slice (Walking Skeleton)**:
 
-1. **Freeze your architecture choice first** (Hybrid: Python Backend + Web/Tauri UI, *or* Pure Python with PySide6 — see [`tech-stack.md`](./tech-stack.md)).
-2. **Build the smallest usable editor in 2–4 weeks:**
+1. **Freeze your architecture choice first** (Hybrid: Python Backend + Web/Tauri UI — see [`tech-stack.md`](./tech-stack.md) and [`architecture.md`](./architecture.md)).
+2. **Build the smallest usable editor first:**
    - Open a project folder and display a file tree.
    - Open, edit, syntax-highlight, and save a `.py` file.
    - Click **Run** and see live stdout/stderr output in a bottom panel.
-3. **Dogfood PyForge early:** As soon as PyForge can edit and run Python files reliably, start using it on small scripts to discover real UX friction and prioritize what matters next.
+3. **Dogfood PyForge early:** Use PyForge on its own codebase to discover real UX friction and prioritize what matters next.
 
 ---
 
@@ -39,105 +39,112 @@ Building an IDE from scratch can become overwhelming if you try to build every f
 ### Phase 0: Vision, Design & Project Foundation
 *Goal: Define the blueprint before writing application code.*
 
-- [ ] Finalize core architecture choice (Hybrid Python+Tauri/UI vs. Pure Python/PySide6).
-- [ ] Design PyForge's visual identity (logo, color palette, dark/light themes, layout wireframes).
-- [ ] Write a lightweight Architecture Decision Record (ADR) for IPC protocol (JSON-RPC / WebSockets / REST).
-- [ ] Initialize Git repository, monorepo folder structure (`backend/`, `frontend/` or `ui/`, `docs/`, `plugins/`, `tests/`).
-- [ ] Set up developer tooling: `uv` or `venv`, `ruff` (linting/formatting), `pytest`, pre-commit hooks, and CI workflow.
-- [ ] Choose an open-source or commercial license and define coding conventions.
+- [x] Finalize core architecture choice (Hybrid: Python FastAPI backend + React/TypeScript/CodeMirror 6 UI + Tauri v2 target).
+- [x] Design PyForge's visual identity ("Minimal Forge" dark theme, flame emblem, amber accents, layout spec).
+- [x] Write a lightweight Architecture Decision Record (ADR) for IPC protocol (REST + WebSockets / JSON-RPC 2.0 in `docs/architecture.md`).
+- [x] Initialize Git repository, GitHub remote (`DilshadGit/PyForge`), and monorepo layout (`backend/`, `frontend/`, `docs/`, `plugins/`).
+- [x] Set up local developer tooling: `uv`, `pnpm`, `ruff`, `pytest`, and `vitest`.
+- [x] Add GitHub Actions CI workflow (`.github/workflows/ci.yml` running backend Ruff/Pytest and frontend Typecheck/Vitest/Build) *(optional: local pre-commit hooks)*.
+- [x] Choose an open-source license (MIT `LICENSE`) and define coding conventions.
 
 ### Phase 1: Walking Skeleton (Shell + Backend Bridge)
-*Goal: Connect the desktop window to the Python core backend cleanly.*
+*Goal: Connect the UI to the Python core backend cleanly.*
 
-- [ ] Create the Python backend server lifecycle (startup, health check, graceful shutdown).
-- [ ] Establish the IPC / API communication layer between UI and Python backend.
-- [ ] Implement Workspace Manager (open folder, track recent projects, respect `.gitignore`).
-- [ ] Build File System APIs (list directory tree, read/write UTF-8 files, create/rename/delete files & folders).
-- [ ] Add live file-system watching so external file changes reflect immediately in the UI.
-- [ ] Build the base window layout: Sidebar (File Explorer), Center (Editor Tabs), Bottom (Output/Logs), Status Bar.
+- [x] Create the Python backend server lifecycle (FastAPI lifespan startup, `/api/health`, graceful shutdown + `timeout_graceful_shutdown=3`).
+- [x] Establish the API communication layer between UI and Python backend (typed REST + WebSockets + Bearer/WS session token auth).
+- [x] Implement Workspace Manager (open folder, track recent projects in SQLite, skip ignored dirs).
+- [x] Build File System APIs (lazy directory tree, UTF-8 read/write with `mtime` conflict guard, create/rename/delete, path-traversal protection).
+- [x] Add live file-system watching (`watchfiles`) broadcasting `fs.changed` over `/ws/events` so external edits refresh immediately.
+- [x] Build the base window layout: Activity Rail, Sidebar (File Explorer), Center (Editor Tabs), Bottom Drawer, Status Bar.
 
 ### Phase 2: Core Code Editor Experience
 *Goal: Make writing and navigating code feel fast, smooth, and dependable.*
 
-- [ ] Integrate the editor component (CodeMirror 6 / Monaco / QScintilla) with multi-tab support and dirty-file indicators.
-- [ ] Add Tree-sitter syntax highlighting (Python first, then JSON, Markdown, TOML, YAML, HTML/CSS/JS/TS).
-- [ ] Implement essential editor features:
-  - Line numbers, active line highlight, bracket matching, code folding, indentation guides.
-  - Undo/redo stack, multi-cursor editing, comment toggling, auto-closing brackets/quotes.
-  - In-file Find & Replace (with regex and case-sensitivity).
-  - Project-wide fast search & replace (powered by `ripgrep`).
+- [x] Integrate **CodeMirror 6** with multi-tab support, Minimal Forge theme, dirty-file dots, and `Ctrl+S` save.
+- [x] Add syntax highlighting for Python, JSON, and Markdown *(future: expand to TOML, YAML, HTML/CSS/JS/TS or Tree-sitter)*.
+- [x] Implement essential editor features:
+  - [x] Line numbers, active line highlight, bracket matching, code folding, undo/redo, multi-cursor, auto-closing brackets.
+  - [x] In-file Find & Replace (CodeMirror search panel).
+  - [x] Project-wide fast search (`Ctrl+Shift+F`, powered by `ripgrep` with pure-Python fallback, case & regex toggles, jump-to-line).
+  - [ ] Project-wide Search & Replace across multiple files.
 - [ ] Add split views (side-by-side / stacked editor groups).
-- [ ] Implement auto-save, unsaved-change recovery, and user settings persistence (`settings.json` / SQLite).
+- [x] Implement Auto-Save (configurable delay) and persistent user settings (`Ctrl+,` Settings modal backed by SQLite `/api/settings`).
 
 ### Phase 3: Python Intelligence & Language Server Protocol (LSP)
 *Goal: Upgrade from a text editor to a true smart IDE.*
 
-- [ ] Build a generic **LSP Client Manager** in the Python backend (spawn servers, route JSON-RPC messages, handle crashes/restarts).
-- [ ] Connect Python language intelligence (`basedpyright` / `pyright` or `jedi-language-server`):
-  - Intelligent autocomplete & parameter hints.
-  - Hover documentation & type info.
-  - Go to Definition, Find All References, Rename Symbol.
-  - Outline view (classes, functions, methods in current file).
-- [ ] Integrate **Ruff** for real-time linting diagnostics (inline squiggles + Problems panel) and format-on-save.
-- [ ] Add multi-language LSP configuration so users can plug in servers for TypeScript, Rust, Go, C/C++, etc.
+- [x] Build a generic **LSP Client Manager** in the Python backend (`lsp_manager.py`, `/api/lsp/status`, bidirectional `WS /ws/lsp/{language}`).
+- [x] Connect Python language intelligence (**`basedpyright`**):
+  - [x] Type-aware autocomplete (auto-triggered on `.`, public attributes ranked above `__dunder__`).
+  - [x] Hover documentation & type signatures (Minimal Forge hover card).
+  - [x] Go to Definition (`F12`, `Ctrl+Click`, and Command Forge — jumps across workspace files and into `.venv` packages).
+  - [x] AST Outline view of active Python file (via `python-metrics` plugin).
+  - [ ] Find All References & Rename Symbol UI.
+- [x] Integrate **Ruff** for real-time linting diagnostics (live inline wavy squiggles, hover rule tooltips, Ruff Problems popover) and Format-on-Save (`Fmt: On/Off` + manual Format).
+- [ ] Add multi-language LSP configuration UI so users can plug in servers for TypeScript, Rust, Go, C/C++, etc.
 
 ### Phase 4: Execution, Environments & Integrated Terminal
 *Goal: Run code, manage Python environments, and use a real shell inside PyForge.*
 
-- [ ] Build the **Python Environment Detector**: auto-discover system Python, `.venv`, `uv`, `poetry`, and `conda` environments.
-- [ ] Create the Environment Ribbon in the status bar + visual package/dependency viewer.
-- [ ] Implement Run Configurations (run active file, module `python -m`, custom args, `.env` file loading).
-- [ ] Build a cross-platform **Integrated Terminal** using PTY on the backend streamed over WebSockets to the UI.
-- [ ] Add an integrated **Test Runner** (`pytest` discovery, pass/fail tree, re-run failed tests, jump to traceback).
+- [x] Build the **Python Environment Detector**: auto-discover `uv`, `.venv`, `poetry`, `conda`, and system Python interpreters.
+- [x] Create the **Smart Python Environment Ribbon** in the status bar with 1-click interpreter switching *(future: installed package viewer popover)*.
+- [x] Implement Run execution (1-click Run active `.py` file / `Ctrl+Enter`, backend support for `-m` modules & custom args) *(future: saved Run Configurations UI & `.env` loader)*.
+- [x] Build **Integrated PTY Terminal** (Linux `pty` backend with job control, `SIGWINCH` resize, automatic `.venv` activation after `~/.bashrc`, streamed over WebSockets to **`xterm.js`** in persistent bottom drawer, `` Ctrl+` ``) *(future: Windows `pywinpty`)*.
+- [x] Add 1-click **`pytest` Runner** streaming live output in the Run Console *(future: structured pass/fail test tree & jump-to-traceback)*.
 
 ### Phase 5: Interactive Debugging (DAP)
 *Goal: Full visual debugging experience for Python (and extensible to other languages).*
 
-- [ ] Implement a **Debug Adapter Protocol (DAP)** client in the Python backend.
-- [ ] Integrate `debugpy` for Python debugging.
-- [ ] Build debugger UI controls & panels:
-  - Gutter breakpoints, conditional breakpoints, and logpoints.
-  - Step Over, Step Into, Step Out, Continue, Pause, Restart, Stop.
-  - Call Stack viewer, Local/Global Variable inspector, Watch expressions, Debug Console (evaluate expressions live).
+- [x] Implement a **Debug Adapter Protocol (DAP)** client in the Python backend (`dap_manager.py`, `/api/debug/*`, `WS /ws/debug/{session_id}`).
+- [x] Integrate **`debugpy`** for Python debugging using the active Environment Ribbon interpreter.
+- [x] Build debugger UI controls & panels:
+  - [x] Clickable gutter breakpoints (`F9`) + Breakpoints overview panel + amber paused execution-line highlight (`▶`).
+  - [x] Continue (`F5`), Step Over (`F10`), Step Into (`F11`), Step Out (`Shift+F11`), Pause, and Stop (`Shift+F5`).
+  - [x] Call Stack viewer, expandable Locals/Globals Variable inspector, and Watch / Evaluate expression console.
+  - [ ] Conditional breakpoints, logpoints, and Debug Restart shortcut.
 
 ### Phase 6: Developer Workflow & Signature PyForge Features
 *Goal: Polish daily workflow and deliver what makes PyForge stand out.*
 
-- [ ] **Command Forge (Command Palette):** Fuzzy search across files, symbols, settings, and editor actions (`Ctrl+Shift+P` / `Ctrl+P`).
-- [ ] **Git Integration:** Branch switcher, changed files view, side-by-side diff viewer, stage/unstage hunks, commit, pull/push, inline Git blame.
-- [ ] **Live Python Scratchpad / Inline Runner:** Execute highlighted code or `# %%` cells interactively in a persistent Python kernel and inspect results inline.
-- [ ] **Custom Themes & Keymaps:** Theme editor, preset keybindings (PyForge default, VS Code-like, PyCharm-like, Vim mode).
-- [ ] **Workspace State & Session Restore:** Reopen tabs, cursor positions, open terminals, and split layouts automatically.
+- [x] **Command Forge (Command Palette):** Fuzzy search across workspace files (`Ctrl+P`) and editor/Git/Debug/Lab/Plugin actions (`Ctrl+Shift+P` or `>`).
+- [x] **Git Workbench:** Status-bar branch switcher & new-branch creation, Source Control sidebar with changed-file badge, Unified Diff Viewer, per-file/bulk stage & unstage, commit composer, and Recent Commits history *(future: side-by-side diff, hunk staging, pull/push, inline Git blame)*.
+- [x] **Live Python Scratchpad / Inline Cell Runner (`Lab`):** Persistent Python kernel inheriting active interpreter, `Shift+Enter` selection / `# %%` cell execution, Kernel Vars inspector, and Reset Kernel.
+- [x] **Themes & Editor Settings (`Ctrl+,`):** Minimal Forge Dark & Light themes, live font size slider, Format-on-Save & Auto-Save toggles *(future: preset Vim/VS Code/PyCharm keymaps)*.
+- [x] **Workspace State & Session Restore:** Automatically persist and restore open tabs, active tab, breakpoints, sidebar view, and bottom drawer state per workspace via SQLite (`/api/workspace/session`).
 
 ### Phase 7: Plugin System & Extensibility
 *Goal: Let users and contributors extend PyForge cleanly in Python.*
 
-- [ ] Design a versioned **PyForge Plugin API** (commands, panels, editor hooks, status bar widgets, themes, language configs).
-- [ ] Build a plugin loader with lifecycle management (enable/disable/reload) and isolation/error boundaries so a buggy plugin cannot crash the IDE.
-- [ ] Add a plugin manifest format (`plugin.toml`) and local plugin installer.
-- [ ] Build 2–3 official reference plugins (e.g., TODO Highlighter, Database/SQLite Viewer, AI Assistant hook) to validate the API.
+- [x] Design a versioned **PyForge Plugin API** (`pyforge.plugin_sdk` v1.0: `PluginContext`, `PluginItem`, `PluginCommandResult`, dynamic Command Forge command registration) *(future: editor lifecycle hooks, custom themes, status-bar widgets)*.
+- [x] Build a plugin loader (`plugin_service.py`) with lifecycle management (enable/disable persisted in SQLite, reload) and error isolation so a buggy plugin cannot crash PyForge.
+- [x] Add `plugin.toml` manifest format and automatic discovery for built-in (`plugins/`) and workspace-local (`.pyforge/plugins/`) plugins *(future: local archive/URL plugin installer UI)*.
+- [x] Build 3 official reference plugins (`todo-scanner`, `sqlite-inspector`, `python-metrics`) to validate the SDK.
 
 ### Phase 8: Performance, Packaging & Public Release
 *Goal: Make PyForge fast, rock-solid, easy to install, and ready for real users.*
 
+- [ ] **Tauri v2 Native Desktop Shell (`src-tauri/`):** Wrap frontend + managed Python backend sidecar (once Rust/`cargo` + `libwebkit2gtk-4.1-dev` are installed).
 - [ ] **Performance & Stability Audit:**
-  - Startup time optimization (lazy-load non-essential services).
-  - Large-file and large-repository stress testing.
-  - Memory leak profiling on both backend and UI.
+  - [x] Frontend bundle code-splitting (`manualChunks` separating React, CodeMirror, xterm, and Lucide icons).
+  - [ ] Startup time optimization & large-file / large-repository stress testing.
+  - [ ] Memory leak profiling on both backend and UI.
 - [ ] **Cross-Platform Packaging:**
   - Bundle the Python backend sidecar (PyInstaller / Nuitka / standalone Python runtime).
   - Build native installers: Linux (`.AppImage`, `.deb`), Windows (`.msi` / `.exe`), macOS (`.dmg`).
 - [ ] **Auto-Update & Crash Reporting:** Opt-in crash logs and clean update mechanism.
-- [ ] **Documentation & Launch:** User guide, plugin developer docs, demo videos, website/README, v1.0 release.
+- [x] **Core Documentation:** User Guide (`docs/user-guide.md`), Plugin Developer Guide (`docs/plugin-development.md`), and updated `README.md` *(future: demo videos & v1.0 release announcement)*.
 
 ---
 
-## 4. Suggested Milestone Timeline (Solo / Small Team)
+## 4. Milestone Progress Summary
 
-| Milestone | Scope | Target Outcome |
-| :--- | :--- | :--- |
-| **v0.1 — Alpha Skeleton** | Phases 0–2 | Working code editor that opens folders, highlights syntax, edits, and saves files. |
-| **v0.3 — Python Coding** | Phases 3–4 | Autocomplete, Ruff linting, environment detection, integrated terminal, Run & pytest. |
-| **v0.6 — Full Python IDE** | Phases 5–6 | Full `debugpy` debugger, Git UI, Command Palette, Live Scratchpad. |
-| **v0.9 — Extensible Beta** | Phase 7 | Python Plugin API + community testing. |
-| **v1.0 — Public Release** | Phase 8 | Packaged cross-platform installers, polished performance, and docs. |
+| Milestone | Roadmap Phases | Status | Highlights |
+| :--- | :--- | :---: | :--- |
+| **v0.1 — Walking Skeleton** | Phases 0–1, 2 (base), 4 (base) | ✅ Done | FastAPI engine, File Explorer, CodeMirror 6 Minimal Forge UI, Smart Python Env Ribbon, live Run/`pytest` Console. |
+| **Milestone 2 — Editor Productivity** | Phases 2–3 | ✅ Done | Live Ruff inline squiggles & Format-on-Save, Project-Wide Search (`Ctrl+Shift+F`), Command Forge (`Ctrl+P` / `Ctrl+Shift+P`). |
+| **Milestone 3 — Python Intelligence** | Phase 3 | ✅ Done | `basedpyright` LSP autocomplete, hover type cards, cross-file `F12` / `Ctrl+Click` Go to Definition. |
+| **Milestone 4 — Integrated Terminal** | Phase 4 | ✅ Done | Real Linux PTY shell streamed to `xterm.js` in persistent bottom drawer with automatic `.venv` activation. |
+| **Milestone 5 — Visual Debugger** | Phase 5 | ✅ Done | `debugpy` DAP client, clickable breakpoint gutter (`F9`), stepping (`F5`/`F10`/`F11`), Call Stack, Locals/Globals, Watch/Evaluate. |
+| **Milestone 6 — Git Workbench** | Phase 6 | ✅ Done | Source Control sidebar, Unified Diff Viewer, stage/unstage/commit, Recent Commits, status-bar Branch Switcher. |
+| **Milestone 7 — Plugins & Scratchpad** | Phases 6–7 | ✅ Done | Versioned Python Plugin SDK (`plugin.toml`), Plugins sidebar, 3 official plugins, Live Python Scratchpad + `Shift+Enter` `# %%` Cell Runner. |
+| **Milestone 8 — Packaging & v1.0** | Phase 8 + Polish | ⬜ Next | GitHub Actions CI, bundle splitting, settings/session restore, Tauri v2 desktop shell, installers, and user/plugin docs. |

@@ -1,0 +1,57 @@
+name: PyForge CI
+
+on:
+  push:
+    branches: [main, "milestone_*"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend:
+    name: Backend (Python / Ruff / Pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python 3.12
+        run: uv python install 3.12
+
+      - name: Install backend dependencies
+        run: uv sync --directory backend --frozen
+
+      - name: Lint backend and plugins with Ruff
+        run: uv run --directory backend ruff check pyforge tests ../plugins
+
+      - name: Run backend test suite
+        run: uv run --directory backend pytest -v
+
+  frontend:
+    name: Frontend (TypeScript / Vitest / Vite Build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Enable Corepack & pnpm
+        run: corepack enable pnpm
+
+      - name: Install frontend dependencies
+        run: pnpm install --dir frontend --frozen-lockfile
+
+      - name: TypeScript strict typecheck
+        run: pnpm --dir frontend typecheck
+
+      - name: Run Vitest unit tests
+        run: pnpm --dir frontend test
+
+      - name: Production Vite build
+        run: pnpm --dir frontend build

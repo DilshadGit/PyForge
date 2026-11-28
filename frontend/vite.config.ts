@@ -24,6 +24,39 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes("node_modules")) return undefined;
+            if (id.includes("@xterm/")) return "vendor-xterm";
+            if (
+              id.includes("@codemirror/lang-") ||
+              id.includes("@lezer/python") ||
+              id.includes("@lezer/json") ||
+              id.includes("@lezer/markdown") ||
+              id.includes("@lezer/html") ||
+              id.includes("@lezer/css") ||
+              id.includes("@lezer/javascript")
+            ) {
+              return "vendor-codemirror-langs";
+            }
+            if (
+              id.includes("@codemirror/") ||
+              id.includes("@lezer/") ||
+              id.includes("/codemirror/")
+            ) {
+              return "vendor-codemirror-core";
+            }
+            if (id.includes("lucide-react")) return "vendor-icons";
+            if (id.includes("react-dom") || id.includes("/react/") || id.includes("scheduler")) {
+              return "vendor-react";
+            }
+            return "vendor-misc";
+          },
+        },
+      },
+    },
     test: {
       environment: "jsdom",
       setupFiles: "./src/test/setup.ts",

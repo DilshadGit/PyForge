@@ -724,3 +724,75 @@ def test_python_plugin_system_discovery_lifecycle_and_execution(tmp_path: Path) 
         )
         assert reenabled.status_code == 200
         assert reenabled.json()["loaded"] is True
+
+
+def test_user_settings_and_workspace_session_persistence(tmp_path: Path) -> None:
+    workspace = tmp_path / "session_proj"
+    workspace.mkdir()
+    headers = {"Authorization": "Bearer set-tok"}
+
+    with _make_client(tmp_path, token="set-tok") as client:
+        # Defaults
+        default_settings = client.get("/api/settings", headers=headers)
+        assert default_settings.status_code == 200
+        assert default_settings.json()["format_on_save"] is True
+        assert default_settings.json()["auto_save"] is False
+
+        # Update user settings
+        updated = client.put(
+            "/api/settings",
+            json={
+                "format_on_save": True,
+                "auto_save": True,
+                "auto_save_delay_ms": 800,
+                "font_size": 15,
+                "theme": "minimal-forge-light",
+            },
+            headers=headers,
+        )
+        assert updated.status_code == 200
+        assert updated.json()["auto_save"] is True
+        assert updated.json()["font_size"] == 15
+
+        # Open workspace and save session state
+        assert client.post(
+            "/api/workspace/open",
+            json={"path": str(workspace)},
+            headers=headers,
+        ).status_code == 200
+
+        saved_session = client.put(
+            "/api/workspace/session",
+            json={
+                "open_tabs": ["a.py", "b.py"],
+                "active_tab": "b.py",
+                "breakpoints": {"a.py": [3, 12]},
+                "sidebar_view": "git",
+                "drawer_open": True,
+                "drawer_tab": "scratchpad",
+            },
+            headers=headers,
+        )
+        assert saved_session.status_code == 200
+
+    # New app instance backed by the same SQLite store restores both cleanly
+    with _make_client(tmp_path, token="set-tok") as client2:
+        restored_settings = client2.get("/api/settings", headers=headers)
+        assert restored_settings.status_code == 200
+        assert restored_settings.json()["auto_save"] is True
+        assert restored_settings.json()["theme"] == "minimal-forge-light"
+
+        assert client2.post(
+            "/api/workspace/open",
+            json={"path": str(workspace)},
+            headers=headers,
+        ).status_code == 200
+
+        restored_session = client2.get("/api/workspace/session", headers=headers)
+        assert restored_session.status_code == 200
+        data = restored_session.json()
+        assert data["open_tabs"] == ["a.py", "b.py"]
+        assert data["active_tab"] == "b.py"
+        assert data["breakpoints"] == {"a.py": [3, 12]}
+        assert data["sidebar_view"] == "git"
+        assert data["drawer_tab"] == "scratchpad"

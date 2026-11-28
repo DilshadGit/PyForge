@@ -385,3 +385,20 @@ class PluginCommandResponse(BaseModel):
     summary: str
     items: list[PluginResultItem] = Field(default_factory=list)
     output: str = ""
+
+
+class UserSettings(BaseModel):
+    format_on_save: bool = True
+    auto_save: bool = False
+    auto_save_delay_ms: int = Field(default=1200, ge=300, le=10000)
+    font_size: int = Field(default=13, ge=11, le=22)
+    theme: Literal["minimal-forge-dark", "minimal-forge-light"] = "minimal-forge-dark"
+
+
+class WorkspaceSessionState(BaseModel):
+    open_tabs: list[str] = Field(default_factory=list)
+    active_tab: str | None = None
+    breakpoints: dict[str, list[int]] = Field(default_factory=dict)
+    sidebar_view: Literal["explorer", "search", "git", "debug", "plugins"] = "explorer"
+    drawer_open: bool = False
+    drawer_tab: Literal["run", "scratchpad", "terminal"] = "run"

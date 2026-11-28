@@ -29,7 +29,9 @@ import type {
   ScratchpadStatusResponse,
   SearchResponse,
   TerminalSessionInfo,
+  UserSettings,
   WorkspaceInfo,
+  WorkspaceSessionState,
 } from "./types";
 
 interface ConnectionConfig {
@@ -322,4 +324,20 @@ export const pyforgeApi = {
         }),
       },
     ),
+
+  getSettings: () => request<UserSettings>("/api/settings"),
+
+  saveSettings: (settings: UserSettings) =>
+    request<UserSettings>("/api/settings", {
+      method: "PUT",
+      body: JSON.stringify(settings),
+    }),
+
+  getWorkspaceSession: () => request<WorkspaceSessionState>("/api/workspace/session"),
+
+  saveWorkspaceSession: (session: WorkspaceSessionState) =>
+    request<WorkspaceSessionState>("/api/workspace/session", {
+      method: "PUT",
+      body: JSON.stringify(session),
+    }),
 };

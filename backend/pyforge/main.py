@@ -26,6 +26,7 @@ from pyforge.api import (
     workspace,
     ws,
 )
+from pyforge.api import settings as settings_api
 from pyforge.api.deps import AppState
 from pyforge.config import Settings
 
@@ -69,6 +70,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(git.router)
     app.include_router(scratchpad.router)
     app.include_router(plugins.router)
+    app.include_router(settings_api.router)
     app.include_router(ws.router)
 
     return app

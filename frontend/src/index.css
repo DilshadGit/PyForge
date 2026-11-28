@@ -9,6 +9,16 @@
   --forge-muted: #8b95ab;
   --forge-accent: #f59e0b;
   --forge-accent-soft: rgba(245, 158, 11, 0.14);
+  --forge-editor-font-size: 13.5px;
+}
+
+html.theme-light {
+  filter: invert(0.92) hue-rotate(180deg);
+}
+
+html.theme-light img,
+html.theme-light video {
+  filter: invert(1) hue-rotate(180deg);
 }
 
 html,
@@ -75,7 +85,7 @@ body,
     Monaco,
     Consolas,
     monospace;
-  font-size: 13.5px;
+  font-size: var(--forge-editor-font-size, 13.5px);
   line-height: 1.6;
 }
 
