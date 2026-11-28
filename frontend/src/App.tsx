@@ -1,21 +1,33 @@
 import {
+  Command,
+  Files,
   Flame,
   FlaskConical,
   FolderOpen,
   Play,
   Save,
+  Search,
+  Sparkles,
   Terminal,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { CodeEditor } from "./editor/CodeEditor";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CodeEditor, type EditorJumpTarget } from "./editor/CodeEditor";
 import { EnvRibbon } from "./features/env-ribbon/EnvRibbon";
 import { FileExplorer } from "./features/explorer/FileExplorer";
+import { ProblemsPopover } from "./features/lint/ProblemsPopover";
+import {
+  CommandForge,
+  type ForgeCommand,
+  type PaletteMode,
+} from "./features/palette/CommandForge";
 import { type OutputChunk, RunConsole } from "./features/runner/RunConsole";
+import { SearchPanel } from "./features/search/SearchPanel";
 import { WorkspaceModal } from "./features/workspace/WorkspaceModal";
 import { buildWsUrl, pyforgeApi } from "./lib/api";
 import type {
   JsonRpcNotification,
+  LintDiagnostic,
   PythonEnvInfo,
   RecentWorkspace,
   RunMode,
@@ -32,9 +44,17 @@ interface OpenTab {
   mtime: number;
 }
 
+type SidebarView = "explorer" | "search";
+
 function basename(path: string): string {
   const parts = path.split("/");
   return parts[parts.length - 1] || path;
+}
+
+function isPythonPath(path: string | null): boolean {
+  if (!path) return false;
+  const lower = path.toLowerCase();
+  return lower.endsWith(".py") || lower.endsWith(".pyi");
 }
 
 function languageLabel(path: string | null): string {
@@ -42,7 +62,7 @@ function languageLabel(path: string | null): string {
   const lower = path.toLowerCase();
   if (lower.endsWith(".py") || lower.endsWith(".pyi")) return "Python";
   if (lower.endsWith(".json")) return "JSON";
-  if (lower.endsWith(".md")) return "Markdown";
+  if (lower.endsWith(".md") || lower.endsWith(".markdown")) return "Markdown";
   if (lower.endsWith(".toml")) return "TOML";
   return "Text";
 }
@@ -56,15 +76,24 @@ export function App() {
   const [tabs, setTabs] = useState<OpenTab[]>([]);
   const [activePath, setActivePath] = useState<string | null>(null);
   const [cursor, setCursor] = useState({ line: 1, col: 1 });
+  const [jumpTarget, setJumpTarget] = useState<EditorJumpTarget | null>(null);
+  const [sidebarView, setSidebarView] = useState<SidebarView>("explorer");
+  const [searchFocusSignal, setSearchFocusSignal] = useState(0);
   const [consoleOpen, setConsoleOpen] = useState(false);
   const [runSession, setRunSession] = useState<RunSessionInfo | null>(null);
   const [outputChunks, setOutputChunks] = useState<OutputChunk[]>([]);
   const [workspaceModalOpen, setWorkspaceModalOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteMode, setPaletteMode] = useState<PaletteMode>("files");
+  const [fileIndex, setFileIndex] = useState<string[]>([]);
+  const [formatOnSave, setFormatOnSave] = useState(true);
+  const [diagnosticsByPath, setDiagnosticsByPath] = useState<Record<string, LintDiagnostic[]>>({});
   const [refreshSignal, setRefreshSignal] = useState(0);
   const [toast, setToast] = useState<{ text: string; isError: boolean } | null>(null);
 
   const runWsRef = useRef<WebSocket | null>(null);
   const chunkCounterRef = useRef(0);
+  const jumpCounterRef = useRef(0);
 
   const notify = useCallback((text: string, isError = false) => {
     setToast({ text, isError });
@@ -78,6 +107,17 @@ export function App() {
 
   const activeTab = tabs.find((t) => t.path === activePath) ?? null;
   const activeTabDirty = activeTab ? activeTab.content !== activeTab.savedContent : false;
+  const activeIsPython = isPythonPath(activePath);
+  const activeDiagnostics = activePath ? (diagnosticsByPath[activePath] ?? []) : [];
+
+  const refreshFileIndex = useCallback(async () => {
+    try {
+      const idx = await pyforgeApi.listWorkspaceFiles();
+      setFileIndex(idx.files);
+    } catch {
+      setFileIndex([]);
+    }
+  }, []);
 
   const refreshMetadata = useCallback(async () => {
     try {
@@ -92,10 +132,13 @@ export function App() {
       setWorkspace(current);
       setRecent(recentList);
       setEnvs(envList);
+      if (current) {
+        void refreshFileIndex();
+      }
     } catch {
       setBackendOnline(false);
     }
-  }, []);
+  }, [refreshFileIndex]);
 
   useEffect(() => {
     void refreshMetadata();
@@ -109,13 +152,14 @@ export function App() {
         const msg = JSON.parse(event.data as string) as JsonRpcNotification;
         if (msg.method === "fs.changed" || msg.method === "workspace.opened") {
           setRefreshSignal((n) => n + 1);
+          void refreshFileIndex();
         }
       } catch {
         // Ignore malformed messages
       }
     };
     return () => ws.close();
-  }, [backendOnline]);
+  }, [backendOnline, refreshFileIndex]);
 
   useEffect(() => {
     return () => {
@@ -123,12 +167,37 @@ export function App() {
     };
   }, []);
 
+  // Debounced live Ruff linting for the active Python file
+  useEffect(() => {
+    if (!workspace || !activeTab || !isPythonPath(activeTab.path)) return;
+    const targetPath = activeTab.path;
+    const targetContent = activeTab.content;
+
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await pyforgeApi.ruffCheck(targetPath, targetContent);
+        if (!cancelled) {
+          setDiagnosticsByPath((prev) => ({ ...prev, [targetPath]: res.diagnostics }));
+        }
+      } catch {
+        // Silently ignore transient lint errors
+      }
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [workspace, activeTab?.path, activeTab?.content]);
+
   const handleOpenWorkspace = async (path: string) => {
     try {
       const opened = await pyforgeApi.openWorkspace(path);
       setWorkspace(opened);
       setTabs([]);
       setActivePath(null);
+      setDiagnosticsByPath({});
       setRefreshSignal((n) => n + 1);
       const [recentList, envList] = await Promise.all([
         pyforgeApi.recentWorkspaces(),
@@ -136,6 +205,7 @@ export function App() {
       ]);
       setRecent(recentList);
       setEnvs(envList);
+      void refreshFileIndex();
       notify(`Opened workspace '${opened.name}'`);
     } catch (err) {
       notify(err instanceof Error ? err.message : "Could not open workspace", true);
@@ -143,29 +213,38 @@ export function App() {
     }
   };
 
-  const handleOpenFile = async (path: string) => {
-    const existing = tabs.find((t) => t.path === path);
-    if (existing) {
-      setActivePath(path);
-      return;
-    }
-    try {
-      const file = await pyforgeApi.readFile(path);
-      setTabs((prev) => [
-        ...prev,
-        {
-          path: file.path,
-          name: basename(file.path),
-          content: file.content,
-          savedContent: file.content,
-          mtime: file.mtime,
-        },
-      ]);
-      setActivePath(file.path);
-    } catch (err) {
-      notify(err instanceof Error ? err.message : "Could not read file", true);
-    }
-  };
+  const handleOpenFile = useCallback(
+    async (path: string, targetLine?: number, targetCol = 1) => {
+      const existing = tabs.find((t) => t.path === path);
+      if (existing) {
+        setActivePath(path);
+      } else {
+        try {
+          const file = await pyforgeApi.readFile(path);
+          setTabs((prev) => [
+            ...prev,
+            {
+              path: file.path,
+              name: basename(file.path),
+              content: file.content,
+              savedContent: file.content,
+              mtime: file.mtime,
+            },
+          ]);
+          setActivePath(file.path);
+        } catch (err) {
+          notify(err instanceof Error ? err.message : "Could not read file", true);
+          return;
+        }
+      }
+
+      if (targetLine !== undefined) {
+        jumpCounterRef.current += 1;
+        setJumpTarget({ line: targetLine, col: targetCol, seq: jumpCounterRef.current });
+      }
+    },
+    [tabs, notify],
+  );
 
   const handleCloseTab = (path: string) => {
     const target = tabs.find((t) => t.path === path);
@@ -192,24 +271,63 @@ export function App() {
     );
   };
 
+  const handleFormatActive = useCallback(async () => {
+    if (!activeTab || !isPythonPath(activeTab.path)) return;
+    try {
+      const res = await pyforgeApi.ruffFormat(activeTab.path, activeTab.content);
+      if (res.changed) {
+        setTabs((prev) =>
+          prev.map((tab) =>
+            tab.path === activeTab.path ? { ...tab, content: res.content } : tab,
+          ),
+        );
+        notify(`Formatted ${activeTab.name} with Ruff`);
+      } else {
+        notify(`${activeTab.name} is already formatted`);
+      }
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Ruff format failed", true);
+    }
+  }, [activeTab, notify]);
+
   const handleSave = useCallback(async (): Promise<boolean> => {
     if (!activeTab) return false;
     try {
-      const saved = await pyforgeApi.writeFile(activeTab.path, activeTab.content, activeTab.mtime);
+      let contentToSave = activeTab.content;
+      let formatted = false;
+
+      if (formatOnSave && isPythonPath(activeTab.path)) {
+        try {
+          const fmt = await pyforgeApi.ruffFormat(activeTab.path, contentToSave);
+          if (fmt.available && fmt.changed) {
+            contentToSave = fmt.content;
+            formatted = true;
+          }
+        } catch {
+          // Keep saving even if formatting fails
+        }
+      }
+
+      const saved = await pyforgeApi.writeFile(activeTab.path, contentToSave, activeTab.mtime);
       setTabs((prev) =>
         prev.map((tab) =>
           tab.path === activeTab.path
-            ? { ...tab, savedContent: activeTab.content, mtime: saved.mtime }
+            ? {
+                ...tab,
+                content: contentToSave,
+                savedContent: contentToSave,
+                mtime: saved.mtime,
+              }
             : tab,
         ),
       );
-      notify(`Saved ${activeTab.name}`);
+      notify(formatted ? `Formatted & saved ${activeTab.name}` : `Saved ${activeTab.name}`);
       return true;
     } catch (err) {
       notify(err instanceof Error ? err.message : "Failed to save file", true);
       return false;
     }
-  }, [activeTab, notify]);
+  }, [activeTab, formatOnSave, notify]);
 
   const handleSelectEnv = async (executable: string) => {
     try {
@@ -228,51 +346,54 @@ export function App() {
     setOutputChunks((prev) => [...prev, { id, stream, text }]);
   };
 
-  const handleRun = async (mode: RunMode, target: string) => {
-    if (!workspace) {
-      notify("Open a workspace first", true);
-      return;
-    }
-    if (activeTab && activeTab.path === target && activeTab.content !== activeTab.savedContent) {
-      const ok = await handleSave();
-      if (!ok) return;
-    }
+  const handleRun = useCallback(
+    async (mode: RunMode, target: string) => {
+      if (!workspace) {
+        notify("Open a workspace first", true);
+        return;
+      }
+      if (activeTab && activeTab.path === target && activeTab.content !== activeTab.savedContent) {
+        const ok = await handleSave();
+        if (!ok) return;
+      }
 
-    runWsRef.current?.close();
-    setConsoleOpen(true);
-    setOutputChunks([]);
+      runWsRef.current?.close();
+      setConsoleOpen(true);
+      setOutputChunks([]);
 
-    try {
-      const session = await pyforgeApi.startRun(mode, target);
-      setRunSession(session);
-      appendChunk("system", `$ ${session.command.join(" ")}\n`);
+      try {
+        const session = await pyforgeApi.startRun(mode, target);
+        setRunSession(session);
+        appendChunk("system", `$ ${session.command.join(" ")}\n`);
 
-      const ws = new WebSocket(buildWsUrl(`/ws/run/${session.run_id}`));
-      runWsRef.current = ws;
-      ws.onmessage = (event) => {
-        const payload = JSON.parse(event.data as string) as RunStreamEvent;
-        if (payload.type === "output") {
-          appendChunk(payload.stream, payload.data);
-        } else if (payload.type === "exit") {
-          setRunSession((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  status: payload.status as RunSessionInfo["status"],
-                  exit_code: payload.exit_code,
-                }
-              : prev,
-          );
-          appendChunk("system", `\n[Process ${payload.status} with code ${payload.exit_code}]\n`);
-        } else if (payload.type === "error") {
-          setRunSession((prev) => (prev ? { ...prev, status: "error" } : prev));
-          appendChunk("stderr", `\n[Error: ${payload.message}]\n`);
-        }
-      };
-    } catch (err) {
-      notify(err instanceof Error ? err.message : "Failed to start run", true);
-    }
-  };
+        const ws = new WebSocket(buildWsUrl(`/ws/run/${session.run_id}`));
+        runWsRef.current = ws;
+        ws.onmessage = (event) => {
+          const payload = JSON.parse(event.data as string) as RunStreamEvent;
+          if (payload.type === "output") {
+            appendChunk(payload.stream, payload.data);
+          } else if (payload.type === "exit") {
+            setRunSession((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    status: payload.status as RunSessionInfo["status"],
+                    exit_code: payload.exit_code,
+                  }
+                : prev,
+            );
+            appendChunk("system", `\n[Process ${payload.status} with code ${payload.exit_code}]\n`);
+          } else if (payload.type === "error") {
+            setRunSession((prev) => (prev ? { ...prev, status: "error" } : prev));
+            appendChunk("stderr", `\n[Error: ${payload.message}]\n`);
+          }
+        };
+      } catch (err) {
+        notify(err instanceof Error ? err.message : "Failed to start run", true);
+      }
+    },
+    [workspace, activeTab, handleSave, notify],
+  );
 
   const handleStopRun = async () => {
     if (!runSession) return;
@@ -283,6 +404,127 @@ export function App() {
       notify(err instanceof Error ? err.message : "Could not stop run", true);
     }
   };
+
+  const openPalette = useCallback(
+    (mode: PaletteMode) => {
+      if (workspace) {
+        void refreshFileIndex();
+      }
+      setPaletteMode(mode);
+      setPaletteOpen(true);
+    },
+    [workspace, refreshFileIndex],
+  );
+
+  // Global keyboard shortcuts (Ctrl+P, Ctrl+Shift+P, Ctrl+Shift+F)
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const mod = event.ctrlKey || event.metaKey;
+      if (!mod) return;
+      const key = event.key.toLowerCase();
+
+      if (key === "p" && event.shiftKey) {
+        event.preventDefault();
+        openPalette("commands");
+      } else if (key === "p" && !event.shiftKey) {
+        event.preventDefault();
+        openPalette("files");
+      } else if (key === "f" && event.shiftKey) {
+        event.preventDefault();
+        setSidebarView("search");
+        setSearchFocusSignal((n) => n + 1);
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [openPalette]);
+
+  const forgeCommands = useMemo<ForgeCommand[]>(
+    () => [
+      {
+        id: "ruff.format",
+        category: "Ruff",
+        label: "Format Active Python File",
+        disabled: !activeTab || !activeIsPython,
+        run: () => void handleFormatActive(),
+      },
+      {
+        id: "ruff.toggleFormatOnSave",
+        category: "Ruff",
+        label: `Format on Save: ${formatOnSave ? "Disable" : "Enable"}`,
+        run: () => {
+          setFormatOnSave((v) => {
+            const next = !v;
+            notify(`Ruff Format on Save ${next ? "enabled" : "disabled"}`);
+            return next;
+          });
+        },
+      },
+      {
+        id: "run.file",
+        category: "Run",
+        label: "Run Active Python File",
+        shortcut: "Ctrl+Enter",
+        disabled: !activeTab || !activeIsPython,
+        run: () => activeTab && void handleRun("file", activeTab.path),
+      },
+      {
+        id: "run.pytest",
+        category: "Run",
+        label: "Run pytest in Workspace",
+        disabled: !workspace,
+        run: () => void handleRun("pytest", "."),
+      },
+      {
+        id: "file.save",
+        category: "File",
+        label: "Save Active File",
+        shortcut: "Ctrl+S",
+        disabled: !activeTab,
+        run: () => void handleSave(),
+      },
+      {
+        id: "search.project",
+        category: "Search",
+        label: "Search Across Project",
+        shortcut: "Ctrl+Shift+F",
+        run: () => {
+          setSidebarView("search");
+          setSearchFocusSignal((n) => n + 1);
+        },
+      },
+      {
+        id: "view.explorer",
+        category: "View",
+        label: "Show File Explorer",
+        run: () => setSidebarView("explorer"),
+      },
+      {
+        id: "view.console",
+        category: "View",
+        label: consoleOpen ? "Hide Run Console" : "Show Run Console",
+        run: () => setConsoleOpen((v) => !v),
+      },
+      {
+        id: "workspace.open",
+        category: "Workspace",
+        label: "Open Project Folder...",
+        run: () => setWorkspaceModalOpen(true),
+      },
+    ],
+    [
+      activeTab,
+      activeIsPython,
+      formatOnSave,
+      workspace,
+      consoleOpen,
+      handleFormatActive,
+      handleRun,
+      handleSave,
+      notify,
+    ],
+  );
 
   return (
     <div className="h-screen w-screen flex flex-col bg-[#0F1115] text-[#E6E9F0] overflow-hidden">
@@ -301,38 +543,71 @@ export function App() {
           <button
             type="button"
             onClick={() => setWorkspaceModalOpen(true)}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs bg-[#1C202C] border border-[#2B3347] hover:border-amber-500/60 text-[#D5DCEB] transition-colors max-w-xs truncate"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs bg-[#1C202C] border border-[#2B3347] hover:border-amber-500/60 text-[#D5DCEB] transition-colors max-w-44 truncate"
           >
             <FolderOpen className="h-3.5 w-3.5 text-amber-400 shrink-0" />
             <span className="truncate">{workspace ? workspace.name : "Open Folder..."}</span>
           </button>
         </div>
 
-        {/* Center Adaptive Mode Switcher */}
-        <div className="hidden md:flex items-center rounded-md bg-[#0F1115] p-0.5 border border-[#252B3B] text-xs">
+        {/* Center Command Forge Trigger + Mode Switcher */}
+        <div className="hidden md:flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setConsoleOpen(false)}
-            className={`px-3 py-1 rounded transition-colors ${
-              !consoleOpen ? "bg-[#1F2533] text-amber-300 font-medium" : "text-[#8B95AB] hover:text-white"
-            }`}
+            onClick={() => openPalette("files")}
+            className="flex items-center gap-2 px-3 py-1 rounded-md bg-[#0F1115] border border-[#252B3B] hover:border-amber-500/50 text-xs text-[#8B95AB] hover:text-[#E6E9F0] transition-colors w-64 justify-between"
+            title="Open Command Forge (Ctrl+P / Ctrl+Shift+P)"
           >
-            Code
+            <span className="flex items-center gap-1.5 truncate">
+              <Command className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+              <span className="truncate">Command Forge...</span>
+            </span>
+            <kbd className="text-[10px] font-mono-code text-[#6F7B94] bg-[#171B25] px-1.5 py-0.2 rounded border border-[#252B3B]">
+              Ctrl+P
+            </kbd>
           </button>
-          <button
-            type="button"
-            onClick={() => setConsoleOpen(true)}
-            className={`px-3 py-1 rounded transition-colors flex items-center gap-1 ${
-              consoleOpen ? "bg-[#1F2533] text-amber-300 font-medium" : "text-[#8B95AB] hover:text-white"
-            }`}
-          >
-            <Terminal className="h-3 w-3" />
-            Run
-          </button>
+
+          <div className="flex items-center rounded-md bg-[#0F1115] p-0.5 border border-[#252B3B] text-xs">
+            <button
+              type="button"
+              onClick={() => setConsoleOpen(false)}
+              className={`px-2.5 py-0.5 rounded transition-colors ${
+                !consoleOpen
+                  ? "bg-[#1F2533] text-amber-300 font-medium"
+                  : "text-[#8B95AB] hover:text-white"
+              }`}
+            >
+              Code
+            </button>
+            <button
+              type="button"
+              onClick={() => setConsoleOpen(true)}
+              className={`px-2.5 py-0.5 rounded transition-colors flex items-center gap-1 ${
+                consoleOpen
+                  ? "bg-[#1F2533] text-amber-300 font-medium"
+                  : "text-[#8B95AB] hover:text-white"
+              }`}
+            >
+              <Terminal className="h-3 w-3" />
+              Run
+            </button>
+          </div>
         </div>
 
         {/* Right Quick Actions */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
+          {activeIsPython && (
+            <button
+              type="button"
+              onClick={() => void handleFormatActive()}
+              title="Format with Ruff"
+              className="flex items-center gap-1 px-2 py-1 rounded-md text-xs border border-[#2B3347] bg-[#1C202C] hover:border-amber-500/50 text-amber-200"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+              <span className="hidden lg:inline">Format</span>
+            </button>
+          )}
+
           <button
             type="button"
             disabled={!activeTab || !activeTabDirty}
@@ -357,7 +632,7 @@ export function App() {
 
           <button
             type="button"
-            disabled={!activeTab || !activeTab.path.endsWith(".py")}
+            disabled={!activeTab || !activeIsPython}
             onClick={() => activeTab && void handleRun("file", activeTab.path)}
             title="Run active Python file (Ctrl+Enter)"
             className="flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold bg-amber-500 text-[#0F1115] hover:bg-amber-400 disabled:opacity-40 transition-colors"
@@ -370,13 +645,70 @@ export function App() {
 
       {/* Main Workbench */}
       <div className="flex-1 flex min-h-0">
-        <FileExplorer
-          workspaceName={workspace?.name ?? null}
-          activeFilePath={activePath}
-          refreshSignal={refreshSignal}
-          onOpenFile={(path) => void handleOpenFile(path)}
-          onNotify={notify}
-        />
+        {/* Slim Left Activity Rail */}
+        <nav
+          aria-label="Workspace tools"
+          className="w-11 shrink-0 border-r border-[#252B3B] bg-[#11141B] py-2 flex flex-col items-center gap-1.5 select-none"
+        >
+          <button
+            type="button"
+            title="File Explorer"
+            aria-label="File Explorer"
+            aria-pressed={sidebarView === "explorer"}
+            onClick={() => setSidebarView("explorer")}
+            className={`p-2 rounded-md transition-colors ${
+              sidebarView === "explorer"
+                ? "bg-amber-500/15 text-amber-400"
+                : "text-[#6F7B94] hover:text-white hover:bg-[#1C202C]"
+            }`}
+          >
+            <Files className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
+            title="Search in Project (Ctrl+Shift+F)"
+            aria-label="Search in Project"
+            aria-pressed={sidebarView === "search"}
+            onClick={() => {
+              setSidebarView("search");
+              setSearchFocusSignal((n) => n + 1);
+            }}
+            className={`p-2 rounded-md transition-colors ${
+              sidebarView === "search"
+                ? "bg-amber-500/15 text-amber-400"
+                : "text-[#6F7B94] hover:text-white hover:bg-[#1C202C]"
+            }`}
+          >
+            <Search className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
+            title="Command Forge (Ctrl+Shift+P)"
+            aria-label="Command Forge"
+            onClick={() => openPalette("commands")}
+            className="p-2 rounded-md text-[#6F7B94] hover:text-amber-300 hover:bg-[#1C202C] transition-colors"
+          >
+            <Command className="h-4 w-4" />
+          </button>
+        </nav>
+
+        {sidebarView === "explorer" ? (
+          <FileExplorer
+            workspaceName={workspace?.name ?? null}
+            activeFilePath={activePath}
+            refreshSignal={refreshSignal}
+            onOpenFile={(path) => void handleOpenFile(path)}
+            onNotify={notify}
+          />
+        ) : (
+          <SearchPanel
+            workspaceName={workspace?.name ?? null}
+            focusSignal={searchFocusSignal}
+            onJumpToMatch={(path, line, col) => void handleOpenFile(path, line, col)}
+          />
+        )}
 
         <main className="flex-1 flex flex-col min-w-0 bg-[#0F1115]">
           {/* Editor Tabs */}
@@ -385,6 +717,7 @@ export function App() {
               {tabs.map((tab) => {
                 const isActive = tab.path === activePath;
                 const isDirty = tab.content !== tab.savedContent;
+                const diagCount = (diagnosticsByPath[tab.path] ?? []).length;
                 return (
                   <div
                     key={tab.path}
@@ -396,6 +729,11 @@ export function App() {
                     }`}
                   >
                     <span className="truncate max-w-44">{tab.name}</span>
+                    {diagCount > 0 && (
+                      <span className="px-1 rounded text-[10px] font-mono-code bg-amber-500/20 text-amber-300">
+                        {diagCount}
+                      </span>
+                    )}
                     {isDirty && (
                       <span
                         title="Unsaved changes"
@@ -404,6 +742,7 @@ export function App() {
                     )}
                     <button
                       type="button"
+                      aria-label={`Close ${tab.name}`}
                       onClick={(e) => {
                         e.stopPropagation();
                         handleCloseTab(tab.path);
@@ -424,10 +763,12 @@ export function App() {
               <CodeEditor
                 filePath={activeTab.path}
                 value={activeTab.content}
+                diagnostics={activeDiagnostics}
+                jumpTarget={jumpTarget}
                 onChange={handleContentChange}
                 onSave={() => void handleSave()}
                 onRun={() => {
-                  if (activeTab.path.endsWith(".py")) {
+                  if (activeIsPython) {
                     void handleRun("file", activeTab.path);
                   }
                 }}
@@ -441,10 +782,10 @@ export function App() {
                 <h1 className="text-xl font-semibold tracking-tight text-white">PyForge</h1>
                 <p className="mt-1.5 text-xs text-[#8B95AB] max-w-sm leading-relaxed">
                   A Python-first workbench built for fast editing, effortless virtual environments,
-                  and instant execution.
+                  Ruff intelligence, and instant execution.
                 </p>
 
-                <div className="mt-6 flex items-center gap-3">
+                <div className="mt-6 flex items-center gap-2.5">
                   <button
                     type="button"
                     onClick={() => setWorkspaceModalOpen(true)}
@@ -452,6 +793,15 @@ export function App() {
                   >
                     Open Project Folder
                   </button>
+                  {workspace && (
+                    <button
+                      type="button"
+                      onClick={() => openPalette("files")}
+                      className="px-4 py-2 rounded-md border border-[#2B3347] bg-[#181C26] text-[#D5DCEB] text-xs hover:border-amber-500/50 transition-colors"
+                    >
+                      Quick Open (Ctrl+P)
+                    </button>
+                  )}
                 </div>
 
                 {backendOnline === false && (
@@ -494,18 +844,46 @@ export function App() {
         </main>
       </div>
 
-      {/* Bottom Status Bar with Smart Python Environment Ribbon */}
+      {/* Bottom Status Bar with Smart Python Environment Ribbon & Ruff Problems */}
       <footer className="h-7 shrink-0 border-t border-[#252B3B] bg-[#151821] px-2.5 flex items-center justify-between text-[11px] text-[#8B95AB] select-none">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           <EnvRibbon envs={envs} onSelectEnv={(exe) => void handleSelectEnv(exe)} />
+          <span className="h-3 w-px bg-[#252B3B]" />
+          <ProblemsPopover
+            diagnostics={activeDiagnostics}
+            isPythonFile={activeIsPython}
+            onJumpToDiagnostic={(line, col) => {
+              jumpCounterRef.current += 1;
+              setJumpTarget({ line, col, seq: jumpCounterRef.current });
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => setFormatOnSave((v) => !v)}
+            title="Toggle Ruff Format on Save"
+            className={`hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-[#222838] transition-colors ${
+              formatOnSave ? "text-amber-300/90" : "text-[#6F7B94]"
+            }`}
+          >
+            <Sparkles className="h-3 w-3" />
+            Fmt: {formatOnSave ? "On" : "Off"}
+          </button>
           <span className="h-3 w-px bg-[#252B3B]" />
           <span className="flex items-center gap-1.5">
             <span
               className={`h-1.5 w-1.5 rounded-full ${
-                backendOnline ? "bg-emerald-400" : backendOnline === false ? "bg-rose-400" : "bg-amber-400"
+                backendOnline
+                  ? "bg-emerald-400"
+                  : backendOnline === false
+                    ? "bg-rose-400"
+                    : "bg-amber-400"
               }`}
             />
-            {backendOnline ? `Engine v${backendVersion}` : backendOnline === false ? "Engine Offline" : "Connecting..."}
+            {backendOnline
+              ? `Engine v${backendVersion}`
+              : backendOnline === false
+                ? "Engine Offline"
+                : "Connecting..."}
           </span>
         </div>
 
@@ -519,7 +897,9 @@ export function App() {
               <span>UTF-8</span>
             </>
           )}
-          <span className="hidden sm:inline text-[#5F6A82]">Ctrl+S Save · Ctrl+Enter Run</span>
+          <span className="hidden lg:inline text-[#5F6A82]">
+            Ctrl+P Open · Ctrl+Shift+F Search · Ctrl+S Save
+          </span>
         </div>
       </footer>
 
@@ -529,6 +909,15 @@ export function App() {
         currentPath={workspace?.path ?? null}
         onClose={() => setWorkspaceModalOpen(false)}
         onOpenPath={handleOpenWorkspace}
+      />
+
+      <CommandForge
+        isOpen={paletteOpen}
+        mode={paletteMode}
+        files={fileIndex}
+        commands={forgeCommands}
+        onClose={() => setPaletteOpen(false)}
+        onSelectFile={(path) => void handleOpenFile(path)}
       />
     </div>
   );

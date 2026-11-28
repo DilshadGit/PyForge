@@ -1,5 +1,6 @@
 import type {
   FileContentResponse,
+  FileIndexResponse,
   FileOpKind,
   FileOpResponse,
   FileTreeResponse,
@@ -7,8 +8,11 @@ import type {
   HealthResponse,
   PythonEnvInfo,
   RecentWorkspace,
+  RuffCheckResponse,
+  RuffFormatResponse,
   RunMode,
   RunSessionInfo,
+  SearchResponse,
   WorkspaceInfo,
 } from "./types";
 
@@ -137,4 +141,30 @@ export const pyforgeApi = {
     request<RunSessionInfo>(`/api/run/stop/${encodeURIComponent(runId)}`, {
       method: "POST",
     }),
+
+  ruffCheck: (path: string, content: string) =>
+    request<RuffCheckResponse>("/api/ruff/check", {
+      method: "POST",
+      body: JSON.stringify({ path, content }),
+    }),
+
+  ruffFormat: (path: string, content: string) =>
+    request<RuffFormatResponse>("/api/ruff/format", {
+      method: "POST",
+      body: JSON.stringify({ path, content }),
+    }),
+
+  searchWorkspace: (query: string, caseSensitive = false, isRegex = false, maxResults = 200) =>
+    request<SearchResponse>("/api/search", {
+      method: "POST",
+      body: JSON.stringify({
+        query,
+        case_sensitive: caseSensitive,
+        is_regex: isRegex,
+        max_results: maxResults,
+      }),
+    }),
+
+  listWorkspaceFiles: (limit = 2000) =>
+    request<FileIndexResponse>(`/api/search/files?limit=${limit}`),
 };

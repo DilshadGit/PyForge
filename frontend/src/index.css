@@ -78,3 +78,54 @@ body,
   font-size: 13.5px;
   line-height: 1.6;
 }
+
+/* Inline Ruff lint squiggles & tooltips */
+.cm-forge-diag-warning {
+  text-decoration: underline wavy #f59e0b;
+  text-underline-offset: 3px;
+  background-color: rgba(245, 158, 11, 0.08);
+}
+
+.cm-forge-diag-error {
+  text-decoration: underline wavy #f87171;
+  text-underline-offset: 3px;
+  background-color: rgba(248, 113, 113, 0.12);
+}
+
+.cm-forge-diag-tooltip {
+  padding: 6px 8px;
+  max-width: 420px;
+  font-size: 12px;
+  line-height: 1.4;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cm-forge-diag-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.cm-forge-diag-badge-warn {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  font-weight: 600;
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.16);
+  padding: 1px 5px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.cm-forge-diag-badge-err {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  font-weight: 600;
+  color: #fca5a5;
+  background: rgba(248, 113, 113, 0.2);
+  padding: 1px 5px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}

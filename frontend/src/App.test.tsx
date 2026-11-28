@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { pyforgeApi } from "./lib/api";
@@ -40,6 +40,32 @@ describe("PyForge Minimal Forge UI", () => {
         },
       ],
     });
+    vi.spyOn(pyforgeApi, "listWorkspaceFiles").mockResolvedValue({
+      files: ["app.py", "utils/math_ops.py"],
+      truncated: false,
+    });
+    vi.spyOn(pyforgeApi, "readFile").mockResolvedValue({
+      path: "app.py",
+      content: "import os\n\nprint('hi')\n",
+      mtime: 1000,
+      size: 24,
+    });
+    vi.spyOn(pyforgeApi, "ruffCheck").mockResolvedValue({
+      path: "app.py",
+      available: true,
+      diagnostics: [
+        {
+          code: "F401",
+          message: "`os` imported but unused",
+          severity: "warning",
+          line: 1,
+          col: 8,
+          end_line: 1,
+          end_col: 10,
+          fixable: true,
+        },
+      ],
+    });
   });
 
   it("renders PyForge header, file explorer, and Smart Python Environment Ribbon", async () => {
@@ -51,6 +77,21 @@ describe("PyForge Minimal Forge UI", () => {
       expect(screen.getByText("app.py")).toBeInTheDocument();
       expect(screen.getByText("Python 3.14.3")).toBeInTheDocument();
       expect(screen.getByText("Engine v0.1.0")).toBeInTheDocument();
+    });
+  });
+
+  it("opens Command Forge with Ctrl+P and lists workspace files", async () => {
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText("app.py")).toBeInTheDocument();
+    });
+
+    fireEvent.keyDown(window, { key: "p", ctrlKey: true });
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Command Forge quick open and commands")).toBeInTheDocument();
+      expect(screen.getByText("utils/math_ops.py")).toBeInTheDocument();
     });
   });
 });

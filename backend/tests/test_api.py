@@ -160,3 +160,67 @@ def test_env_discovery_and_live_python_run_stream(tmp_path: Path) -> None:
         assert "Hello from PyForge Runner!" in output_text
         exit_event = next(e for e in events if e["type"] == "exit")
         assert exit_event["exit_code"] == 0
+
+
+def test_ruff_check_format_and_project_search(tmp_path: Path) -> None:
+    workspace = tmp_path / "smart_proj"
+    (workspace / "pkg").mkdir(parents=True)
+    (workspace / "pkg" / "calc.py").write_text(
+        "def add(a: int, b: int) -> int:\n    return a + b\n",
+        encoding="utf-8",
+    )
+    (workspace / "README.md").write_text("# PyForge Demo\nHello Calc\n", encoding="utf-8")
+    headers = {"Authorization": "Bearer m2-tok"}
+
+    with _make_client(tmp_path, token="m2-tok") as client:
+        assert client.post(
+            "/api/workspace/open",
+            json={"path": str(workspace)},
+            headers=headers,
+        ).status_code == 200
+
+        # Ruff check catches unused import (F401)
+        check = client.post(
+            "/api/ruff/check",
+            json={"path": "pkg/calc.py", "content": "import os\n\nx = 1\n"},
+            headers=headers,
+        )
+        assert check.status_code == 200
+        check_data = check.json()
+        assert check_data["available"] is True
+        assert any(d["code"] == "F401" for d in check_data["diagnostics"])
+
+        # Ruff format fixes spacing cleanly
+        fmt = client.post(
+            "/api/ruff/format",
+            json={"path": "pkg/calc.py", "content": "x=1+2\n"},
+            headers=headers,
+        )
+        assert fmt.status_code == 200
+        assert fmt.json()["changed"] is True
+        assert fmt.json()["content"] == "x = 1 + 2\n"
+
+        # Project search finds matches across files
+        search_res = client.post(
+            "/api/search",
+            json={"query": "def add", "case_sensitive": True, "is_regex": False},
+            headers=headers,
+        )
+        assert search_res.status_code == 200
+        matches = search_res.json()["matches"]
+        assert len(matches) == 1
+        assert matches[0]["path"] == "pkg/calc.py"
+        assert matches[0]["line"] == 1
+
+        # Invalid regex returns 422
+        bad_regex = client.post(
+            "/api/search",
+            json={"query": "[unclosed", "is_regex": True},
+            headers=headers,
+        )
+        assert bad_regex.status_code == 422
+
+        # File index for Command Forge Ctrl+P
+        index_res = client.get("/api/search/files", headers=headers)
+        assert index_res.status_code == 200
+        assert index_res.json()["files"] == ["README.md", "pkg/calc.py"]

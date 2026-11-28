@@ -5,11 +5,21 @@ import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { basicSetup } from "codemirror";
 import { useEffect, useRef } from "react";
+import type { LintDiagnostic } from "../lib/types";
 import { minimalForgeTheme } from "./forgeTheme";
+import { ruffDiagnosticsExtension, setRuffDiagnosticsEffect } from "./ruffDiagnostics";
+
+export interface EditorJumpTarget {
+  line: number;
+  col: number;
+  seq: number;
+}
 
 interface CodeEditorProps {
   filePath: string;
   value: string;
+  diagnostics?: LintDiagnostic[];
+  jumpTarget?: EditorJumpTarget | null;
   onChange: (nextValue: string) => void;
   onSave: () => void;
   onRun?: () => void;
@@ -33,6 +43,8 @@ function languageForPath(path: string): Extension {
 export function CodeEditor({
   filePath,
   value,
+  diagnostics = [],
+  jumpTarget = null,
   onChange,
   onSave,
   onRun,
@@ -84,6 +96,7 @@ export function CodeEditor({
       extensions: [
         basicSetup,
         minimalForgeTheme,
+        ruffDiagnosticsExtension,
         langCompartmentRef.current.of(languageForPath(filePath)),
         shortcuts,
         updateListener,
@@ -92,6 +105,10 @@ export function CodeEditor({
 
     const view = new EditorView({ state, parent: host });
     viewRef.current = view;
+
+    if (diagnostics.length > 0) {
+      view.dispatch({ effects: setRuffDiagnosticsEffect.of(diagnostics) });
+    }
 
     return () => {
       view.destroy();
@@ -111,6 +128,27 @@ export function CodeEditor({
       });
     }
   }, [value]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({
+      effects: setRuffDiagnosticsEffect.of(diagnostics),
+    });
+  }, [diagnostics, filePath]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view || !jumpTarget) return;
+    const lineNum = Math.min(Math.max(1, jumpTarget.line), view.state.doc.lines);
+    const lineInfo = view.state.doc.line(lineNum);
+    const anchor = Math.min(lineInfo.from + Math.max(0, jumpTarget.col - 1), lineInfo.to);
+    view.dispatch({
+      selection: { anchor },
+      effects: EditorView.scrollIntoView(anchor, { y: "center" }),
+    });
+    view.focus();
+  }, [jumpTarget, filePath]);
 
   useEffect(() => {
     const view = viewRef.current;

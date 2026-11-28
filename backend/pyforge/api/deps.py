@@ -12,7 +12,9 @@ from pyforge.config import Settings
 from pyforge.db.store import StateStore
 from pyforge.services.env_service import EnvironmentService
 from pyforge.services.fs_service import FileSystemService
+from pyforge.services.ruff_service import RuffService
 from pyforge.services.run_service import RunService
+from pyforge.services.search_service import SearchService
 from pyforge.services.watcher import EventHub, WorkspaceWatcher
 
 _bearer = HTTPBearer(auto_error=False)
@@ -29,6 +31,8 @@ class AppState:
         self.watcher = WorkspaceWatcher(self.events)
         self.envs = EnvironmentService()
         self.runner = RunService(self.fs)
+        self.ruff = RuffService(self.fs)
+        self.search = SearchService()
         self.workspace_root: Path | None = None
         self.active_env: str | None = None
 

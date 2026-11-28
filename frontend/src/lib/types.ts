@@ -82,3 +82,46 @@ export interface JsonRpcNotification {
   method: string;
   params: Record<string, unknown>;
 }
+
+export interface LintDiagnostic {
+  code: string;
+  message: string;
+  severity: "error" | "warning";
+  line: number;
+  col: number;
+  end_line: number;
+  end_col: number;
+  fixable: boolean;
+}
+
+export interface RuffCheckResponse {
+  path: string;
+  diagnostics: LintDiagnostic[];
+  available: boolean;
+}
+
+export interface RuffFormatResponse {
+  path: string;
+  content: string;
+  changed: boolean;
+  available: boolean;
+}
+
+export interface SearchMatch {
+  path: string;
+  line: number;
+  col: number;
+  text: string;
+}
+
+export interface SearchResponse {
+  query: string;
+  matches: SearchMatch[];
+  truncated: boolean;
+  engine: "ripgrep" | "python";
+}
+
+export interface FileIndexResponse {
+  files: string[];
+  truncated: boolean;
+}

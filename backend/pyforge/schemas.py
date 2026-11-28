@@ -106,3 +106,63 @@ class JsonRpcNotification(BaseModel):
     jsonrpc: Literal["2.0"] = "2.0"
     method: str
     params: dict[str, Any] = Field(default_factory=dict)
+
+
+class LintDiagnostic(BaseModel):
+    code: str
+    message: str
+    severity: Literal["error", "warning"] = "warning"
+    line: int
+    col: int
+    end_line: int
+    end_col: int
+    fixable: bool = False
+
+
+class RuffCheckRequest(BaseModel):
+    path: str = Field(..., min_length=1)
+    content: str
+
+
+class RuffCheckResponse(BaseModel):
+    path: str
+    diagnostics: list[LintDiagnostic]
+    available: bool = True
+
+
+class RuffFormatRequest(BaseModel):
+    path: str = Field(..., min_length=1)
+    content: str
+
+
+class RuffFormatResponse(BaseModel):
+    path: str
+    content: str
+    changed: bool
+    available: bool = True
+
+
+class SearchRequest(BaseModel):
+    query: str = Field(..., min_length=1)
+    case_sensitive: bool = False
+    is_regex: bool = False
+    max_results: int = Field(default=200, ge=1, le=1000)
+
+
+class SearchMatch(BaseModel):
+    path: str
+    line: int
+    col: int
+    text: str
+
+
+class SearchResponse(BaseModel):
+    query: str
+    matches: list[SearchMatch]
+    truncated: bool = False
+    engine: Literal["ripgrep", "python"]
+
+
+class FileIndexResponse(BaseModel):
+    files: list[str]
+    truncated: bool = False
