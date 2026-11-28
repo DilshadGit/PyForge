@@ -1,0 +1,69 @@
+"""FastAPI application factory and CLI entrypoint for PyForge Backend."""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+import uvicorn
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from pyforge import __version__
+from pyforge.api import envs, files, health, runner, workspace, ws
+from pyforge.api.deps import AppState
+from pyforge.config import Settings
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    cfg = settings or Settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        state = AppState(cfg)
+        app.state.pyforge = state
+        try:
+            yield
+        finally:
+            await state.shutdown()
+
+    app = FastAPI(
+        title="PyForge Core Engine",
+        version=__version__,
+        lifespan=lifespan,
+    )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=cfg.allowed_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    app.include_router(health.router)
+    app.include_router(workspace.router)
+    app.include_router(files.router)
+    app.include_router(envs.router)
+    app.include_router(runner.router)
+    app.include_router(ws.router)
+
+    return app
+
+
+app = create_app()
+
+
+def run_cli() -> None:
+    cfg = Settings()
+    uvicorn.run(
+        "pyforge.main:app",
+        host=cfg.host,
+        port=cfg.port,
+        reload=cfg.dev_mode,
+        log_level="info",
+    )
+
+
+if __name__ == "__main__":
+    run_cli()

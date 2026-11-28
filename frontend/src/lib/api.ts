@@ -1,0 +1,140 @@
+import type {
+  FileContentResponse,
+  FileOpKind,
+  FileOpResponse,
+  FileTreeResponse,
+  FileWriteResponse,
+  HealthResponse,
+  PythonEnvInfo,
+  RecentWorkspace,
+  RunMode,
+  RunSessionInfo,
+  WorkspaceInfo,
+} from "./types";
+
+interface ConnectionConfig {
+  httpBase: string;
+  wsBase: string;
+  token: string;
+}
+
+const config: ConnectionConfig = {
+  httpBase: (import.meta.env.VITE_PYFORGE_API_BASE as string | undefined) ?? "",
+  wsBase: (import.meta.env.VITE_PYFORGE_WS_BASE as string | undefined) ?? "",
+  token: (import.meta.env.VITE_PYFORGE_TOKEN as string | undefined) ?? "",
+};
+
+export function configureBackend(partial: Partial<ConnectionConfig>): void {
+  Object.assign(config, partial);
+}
+
+export class ApiError extends Error {
+  status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers = new Headers(init?.headers);
+  if (init?.body && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+  if (config.token) {
+    headers.set("Authorization", `Bearer ${config.token}`);
+  }
+
+  const response = await fetch(`${config.httpBase}${path}`, {
+    ...init,
+    headers,
+  });
+
+  if (!response.ok) {
+    let detail = response.statusText;
+    try {
+      const parsed = (await response.json()) as { detail?: string };
+      if (parsed.detail) {
+        detail = parsed.detail;
+      }
+    } catch {
+      // Ignore JSON parsing errors for plain-text error responses
+    }
+    throw new ApiError(response.status, detail);
+  }
+
+  return (await response.json()) as T;
+}
+
+export function buildWsUrl(path: string): string {
+  const base =
+    config.wsBase ||
+    `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}`;
+  const url = new URL(`${base}${path}`);
+  if (config.token) {
+    url.searchParams.set("token", config.token);
+  }
+  return url.toString();
+}
+
+export const pyforgeApi = {
+  health: () => request<HealthResponse>("/api/health"),
+
+  openWorkspace: (path: string) =>
+    request<WorkspaceInfo>("/api/workspace/open", {
+      method: "POST",
+      body: JSON.stringify({ path }),
+    }),
+
+  currentWorkspace: () => request<WorkspaceInfo | null>("/api/workspace/current"),
+
+  recentWorkspaces: () => request<RecentWorkspace[]>("/api/workspace/recent"),
+
+  getFileTree: (path = "", includeHidden = false) => {
+    const params = new URLSearchParams();
+    if (path) params.set("path", path);
+    if (includeHidden) params.set("include_hidden", "true");
+    const qs = params.toString();
+    return request<FileTreeResponse>(`/api/files/tree${qs ? `?${qs}` : ""}`);
+  },
+
+  readFile: (path: string) =>
+    request<FileContentResponse>(`/api/files/content?path=${encodeURIComponent(path)}`),
+
+  writeFile: (path: string, content: string, expectedMtime?: number) =>
+    request<FileWriteResponse>("/api/files/content", {
+      method: "PUT",
+      body: JSON.stringify({
+        path,
+        content,
+        expected_mtime: expectedMtime ?? null,
+      }),
+    }),
+
+  fileOp: (op: FileOpKind, path: string, newPath?: string) =>
+    request<FileOpResponse>("/api/files/ops", {
+      method: "POST",
+      body: JSON.stringify({ op, path, new_path: newPath ?? null }),
+    }),
+
+  listEnvs: () => request<PythonEnvInfo[]>("/api/envs"),
+
+  selectEnv: (executable: string) =>
+    request<PythonEnvInfo>("/api/envs/select", {
+      method: "POST",
+      body: JSON.stringify({ executable }),
+    }),
+
+  startRun: (mode: RunMode, target: string, args: string[] = []) =>
+    request<RunSessionInfo>("/api/run/start", {
+      method: "POST",
+      body: JSON.stringify({ mode, target, args }),
+    }),
+
+  stopRun: (runId: string) =>
+    request<RunSessionInfo>(`/api/run/stop/${encodeURIComponent(runId)}`, {
+      method: "POST",
+    }),
+};

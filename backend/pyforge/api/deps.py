@@ -1,0 +1,72 @@
+"""Application state container and local session authentication."""
+
+from __future__ import annotations
+
+import secrets
+from pathlib import Path
+
+from fastapi import Depends, HTTPException, Request, WebSocket, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
+from pyforge.config import Settings
+from pyforge.db.store import StateStore
+from pyforge.services.env_service import EnvironmentService
+from pyforge.services.fs_service import FileSystemService
+from pyforge.services.run_service import RunService
+from pyforge.services.watcher import EventHub, WorkspaceWatcher
+
+_bearer = HTTPBearer(auto_error=False)
+
+
+class AppState:
+    """Holds singleton service instances bound to a FastAPI app instance."""
+
+    def __init__(self, settings: Settings) -> None:
+        self.settings = settings
+        self.store = StateStore(settings.data_dir / "pyforge.sqlite3")
+        self.fs = FileSystemService()
+        self.events = EventHub()
+        self.watcher = WorkspaceWatcher(self.events)
+        self.envs = EnvironmentService()
+        self.runner = RunService(self.fs)
+        self.workspace_root: Path | None = None
+        self.active_env: str | None = None
+
+    async def shutdown(self) -> None:
+        await self.watcher.stop()
+        await self.runner.shutdown()
+
+
+def get_state(request: Request) -> AppState:
+    return request.app.state.pyforge  # type: ignore[no-any-return]
+
+
+def require_workspace(state: AppState = Depends(get_state)) -> Path:
+    if state.workspace_root is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No workspace is currently open",
+        )
+    return state.workspace_root
+
+
+def verify_token(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+) -> None:
+    expected = get_state(request).settings.token
+    if not expected:
+        return
+    if credentials is None or not secrets.compare_digest(credentials.credentials, expected):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or missing session token",
+        )
+
+
+def verify_ws_token(websocket: WebSocket, state: AppState) -> bool:
+    expected = state.settings.token
+    if not expected:
+        return True
+    provided = websocket.query_params.get("token", "")
+    return bool(provided) and secrets.compare_digest(provided, expected)
