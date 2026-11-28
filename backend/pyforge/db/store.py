@@ -35,6 +35,10 @@ class StateStore:
                     workspace_path TEXT PRIMARY KEY,
                     active_env TEXT
                 );
+                CREATE TABLE IF NOT EXISTS plugin_states (
+                    plugin_id TEXT PRIMARY KEY,
+                    enabled INTEGER NOT NULL
+                );
                 """
             )
 
@@ -91,3 +95,19 @@ class StateStore:
                 (str(workspace_path),),
             ).fetchone()
         return str(row["active_env"]) if row and row["active_env"] else None
+
+    def set_plugin_enabled(self, plugin_id: str, enabled: bool) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO plugin_states (plugin_id, enabled)
+                VALUES (?, ?)
+                ON CONFLICT(plugin_id) DO UPDATE SET enabled = excluded.enabled
+                """,
+                (plugin_id, 1 if enabled else 0),
+            )
+
+    def get_plugin_states(self) -> dict[str, bool]:
+        with self._connect() as conn:
+            rows = conn.execute("SELECT plugin_id, enabled FROM plugin_states").fetchall()
+        return {str(row["plugin_id"]): bool(row["enabled"]) for row in rows}

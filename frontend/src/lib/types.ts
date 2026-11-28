@@ -237,3 +237,61 @@ export interface GitCommitEntry {
   author: string;
   relative_date: string;
 }
+
+export interface ScratchpadVar {
+  name: string;
+  type: string;
+  repr: string;
+}
+
+export interface ScratchpadExecResponse {
+  exec_count: number;
+  stdout: string;
+  stderr: string;
+  result: string | null;
+  error: string | null;
+  duration_ms: number;
+  variables: ScratchpadVar[];
+}
+
+export interface ScratchpadStatusResponse {
+  running: boolean;
+  python_path: string | null;
+  exec_count: number;
+  variables: ScratchpadVar[];
+}
+
+export interface PluginCommandInfo {
+  id: string;
+  title: string;
+  description: string;
+}
+
+export interface PluginInfo {
+  id: string;
+  name: string;
+  version: string;
+  api_version: string;
+  description: string;
+  author: string;
+  source: "builtin" | "workspace";
+  enabled: boolean;
+  loaded: boolean;
+  error: string | null;
+  commands: PluginCommandInfo[];
+}
+
+export interface PluginResultItem {
+  title: string;
+  subtitle: string;
+  path: string | null;
+  line: number | null;
+}
+
+export interface PluginCommandResponse {
+  plugin_id: string;
+  command_id: string;
+  summary: string;
+  items: PluginResultItem[];
+  output: string;
+}

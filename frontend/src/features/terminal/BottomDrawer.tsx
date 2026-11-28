@@ -1,10 +1,11 @@
-import { Play, Square, Terminal, Trash2, X } from "lucide-react";
+import { Play, Sparkles, Square, Terminal, Trash2, X } from "lucide-react";
 import { useEffect, useRef } from "react";
-import type { RunSessionInfo } from "../../lib/types";
+import type { RunSessionInfo, ScratchpadVar } from "../../lib/types";
 import type { OutputChunk } from "../runner/RunConsole";
+import { type ScratchpadEntry, ScratchpadPanel } from "../scratchpad/ScratchpadPanel";
 import { PtyTerminal } from "./PtyTerminal";
 
-export type BottomDrawerTab = "run" | "terminal";
+export type BottomDrawerTab = "run" | "scratchpad" | "terminal";
 
 interface BottomDrawerProps {
   isOpen: boolean;
@@ -13,9 +14,15 @@ interface BottomDrawerProps {
   terminalRestartSignal: number;
   runSession: RunSessionInfo | null;
   runChunks: OutputChunk[];
+  scratchpadEntries: ScratchpadEntry[];
+  scratchpadVars: ScratchpadVar[];
+  scratchpadExecuting: boolean;
   onSelectTab: (tab: BottomDrawerTab) => void;
   onStopRun: () => void;
   onClearRun: () => void;
+  onScratchpadExec: (code: string, label?: string) => Promise<void>;
+  onScratchpadReset: () => void;
+  onScratchpadClear: () => void;
   onClose: () => void;
   onNotify: (message: string, isError?: boolean) => void;
 }
@@ -27,9 +34,15 @@ export function BottomDrawer({
   terminalRestartSignal,
   runSession,
   runChunks,
+  scratchpadEntries,
+  scratchpadVars,
+  scratchpadExecuting,
   onSelectTab,
   onStopRun,
   onClearRun,
+  onScratchpadExec,
+  onScratchpadReset,
+  onScratchpadClear,
   onClose,
   onNotify,
 }: BottomDrawerProps) {
@@ -85,6 +98,24 @@ export function BottomDrawer({
             <Play className="h-3 w-3" />
             Run Console
             {runSession && runStatusBadge()}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectTab("scratchpad")}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs transition-colors ${
+              activeTab === "scratchpad"
+                ? "bg-[#1F2533] text-amber-300 font-medium"
+                : "text-[#8B95AB] hover:text-white hover:bg-[#1B202D]"
+            }`}
+          >
+            <Sparkles className="h-3 w-3" />
+            Scratchpad
+            {scratchpadVars.length > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-amber-500/15 text-amber-300">
+                {scratchpadVars.length}
+              </span>
+            )}
           </button>
 
           <button
@@ -166,6 +197,19 @@ export function BottomDrawer({
           ))
         )}
         <div ref={runBottomRef} />
+      </div>
+
+      {/* Live Python Scratchpad Pane */}
+      <div className={activeTab === "scratchpad" ? "flex-1 min-h-0 flex flex-col" : "hidden"}>
+        <ScratchpadPanel
+          workspacePath={workspacePath}
+          entries={scratchpadEntries}
+          variables={scratchpadVars}
+          executing={scratchpadExecuting}
+          onExecute={onScratchpadExec}
+          onResetKernel={onScratchpadReset}
+          onClearEntries={onScratchpadClear}
+        />
       </div>
 
       {/* Persistent xterm.js PTY Terminal Pane */}

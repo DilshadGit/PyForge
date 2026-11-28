@@ -17,12 +17,16 @@ import type {
   GitDiffResponse,
   GitStatusResponse,
   HealthResponse,
+  PluginCommandResponse,
+  PluginInfo,
   PythonEnvInfo,
   RecentWorkspace,
   RuffCheckResponse,
   RuffFormatResponse,
   RunMode,
   RunSessionInfo,
+  ScratchpadExecResponse,
+  ScratchpadStatusResponse,
   SearchResponse,
   TerminalSessionInfo,
   WorkspaceInfo,
@@ -275,4 +279,47 @@ export const pyforgeApi = {
     }),
 
   gitLog: (limit = 15) => request<GitCommitEntry[]>(`/api/git/log?limit=${limit}`),
+
+  scratchpadStatus: () => request<ScratchpadStatusResponse>("/api/scratchpad/status"),
+
+  scratchpadExec: (code: string, label?: string) =>
+    request<ScratchpadExecResponse>("/api/scratchpad/exec", {
+      method: "POST",
+      body: JSON.stringify({ code, label: label ?? null }),
+    }),
+
+  scratchpadReset: () =>
+    request<ScratchpadStatusResponse>("/api/scratchpad/reset", {
+      method: "POST",
+    }),
+
+  listPlugins: () => request<PluginInfo[]>("/api/plugins"),
+
+  reloadPlugins: () =>
+    request<PluginInfo[]>("/api/plugins/reload", {
+      method: "POST",
+    }),
+
+  togglePlugin: (pluginId: string, enabled: boolean) =>
+    request<PluginInfo>(`/api/plugins/${encodeURIComponent(pluginId)}/toggle`, {
+      method: "POST",
+      body: JSON.stringify({ enabled }),
+    }),
+
+  runPluginCommand: (
+    pluginId: string,
+    commandId: string,
+    activeFile?: string | null,
+    activeContent?: string | null,
+  ) =>
+    request<PluginCommandResponse>(
+      `/api/plugins/${encodeURIComponent(pluginId)}/commands/${encodeURIComponent(commandId)}/run`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          active_file: activeFile ?? null,
+          active_content: activeContent ?? null,
+        }),
+      },
+    ),
 };

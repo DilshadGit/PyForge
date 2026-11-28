@@ -1,0 +1,20 @@
+[plugin]
+id = "python-metrics"
+name = "Python AST Code Metrics"
+version = "0.1.0"
+api_version = "1.0"
+description = "Analyzes Python files via the AST to summarize classes, functions, async defs, and lines."
+author = "PyForge Official"
+entry = "main.py"
+
+[[commands]]
+id = "workspace_metrics"
+title = "Analyze Workspace Python Metrics"
+description = "Count Python modules, classes, functions, and lines across the workspace"
+handler = "analyze_workspace"
+
+[[commands]]
+id = "file_outline"
+title = "AST Outline of Active Python File"
+description = "List all top-level classes and functions in the active Python file"
+handler = "outline_active_file"

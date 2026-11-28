@@ -17,8 +17,10 @@ from pyforge.api import (
     git,
     health,
     lsp,
+    plugins,
     ruff,
     runner,
+    scratchpad,
     search,
     terminal,
     workspace,
@@ -65,6 +67,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(terminal.router)
     app.include_router(debug.router)
     app.include_router(git.router)
+    app.include_router(scratchpad.router)
+    app.include_router(plugins.router)
     app.include_router(ws.router)
 
     return app

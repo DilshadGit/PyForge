@@ -1,0 +1,14 @@
+[plugin]
+id = "sqlite-inspector"
+name = "SQLite Database Inspector"
+version = "0.1.0"
+api_version = "1.0"
+description = "Discovers SQLite databases in the workspace and reports tables, schemas, and row counts."
+author = "PyForge Official"
+entry = "main.py"
+
+[[commands]]
+id = "inspect"
+title = "Inspect Workspace SQLite Databases"
+description = "List tables, columns, and row counts for .sqlite/.sqlite3/.db files"
+handler = "inspect_databases"

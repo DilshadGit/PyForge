@@ -313,3 +313,75 @@ class GitCommitEntry(BaseModel):
     subject: str
     author: str
     relative_date: str
+
+
+class ScratchpadExecRequest(BaseModel):
+    code: str = Field(..., min_length=1)
+    label: str | None = None
+
+
+class ScratchpadVar(BaseModel):
+    name: str
+    type: str
+    repr: str
+
+
+class ScratchpadExecResponse(BaseModel):
+    exec_count: int
+    stdout: str = ""
+    stderr: str = ""
+    result: str | None = None
+    error: str | None = None
+    duration_ms: float = 0.0
+    variables: list[ScratchpadVar] = Field(default_factory=list)
+
+
+class ScratchpadStatusResponse(BaseModel):
+    running: bool
+    python_path: str | None = None
+    exec_count: int = 0
+    variables: list[ScratchpadVar] = Field(default_factory=list)
+
+
+class PluginCommandInfo(BaseModel):
+    id: str
+    title: str
+    description: str = ""
+
+
+class PluginInfo(BaseModel):
+    id: str
+    name: str
+    version: str
+    api_version: str = "1.0"
+    description: str = ""
+    author: str = ""
+    source: Literal["builtin", "workspace"] = "builtin"
+    enabled: bool = True
+    loaded: bool = False
+    error: str | None = None
+    commands: list[PluginCommandInfo] = Field(default_factory=list)
+
+
+class PluginToggleRequest(BaseModel):
+    enabled: bool
+
+
+class PluginRunRequest(BaseModel):
+    active_file: str | None = None
+    active_content: str | None = None
+
+
+class PluginResultItem(BaseModel):
+    title: str
+    subtitle: str = ""
+    path: str | None = None
+    line: int | None = None
+
+
+class PluginCommandResponse(BaseModel):
+    plugin_id: str
+    command_id: str
+    summary: str
+    items: list[PluginResultItem] = Field(default_factory=list)
+    output: str = ""

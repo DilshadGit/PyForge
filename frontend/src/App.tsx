@@ -7,6 +7,7 @@ import {
   FolderOpen,
   GitBranch,
   Play,
+  Puzzle,
   Save,
   Search,
   Sparkles,
@@ -27,7 +28,9 @@ import {
   type ForgeCommand,
   type PaletteMode,
 } from "./features/palette/CommandForge";
+import { PluginsPanel } from "./features/plugins/PluginsPanel";
 import { type OutputChunk } from "./features/runner/RunConsole";
+import { type ScratchpadEntry } from "./features/scratchpad/ScratchpadPanel";
 import { SearchPanel } from "./features/search/SearchPanel";
 import { BottomDrawer, type BottomDrawerTab } from "./features/terminal/BottomDrawer";
 import { WorkspaceModal } from "./features/workspace/WorkspaceModal";
@@ -48,11 +51,14 @@ import type {
   GitStatusResponse,
   JsonRpcNotification,
   LintDiagnostic,
+  PluginCommandResponse,
+  PluginInfo,
   PythonEnvInfo,
   RecentWorkspace,
   RunMode,
   RunSessionInfo,
   RunStreamEvent,
+  ScratchpadVar,
   WorkspaceInfo,
 } from "./lib/types";
 
@@ -64,7 +70,7 @@ interface OpenTab {
   mtime: number;
 }
 
-type SidebarView = "explorer" | "search" | "git" | "debug";
+type SidebarView = "explorer" | "search" | "git" | "debug" | "plugins";
 
 function basename(path: string): string {
   const parts = path.split("/");
@@ -119,6 +125,13 @@ export function App() {
   const [gitCommits, setGitCommits] = useState<GitCommitEntry[]>([]);
   const [gitLoading, setGitLoading] = useState(false);
   const [activeDiff, setActiveDiff] = useState<GitDiffResponse | null>(null);
+  const [plugins, setPlugins] = useState<PluginInfo[]>([]);
+  const [pluginsLoading, setPluginsLoading] = useState(false);
+  const [pluginRunningKey, setPluginRunningKey] = useState<string | null>(null);
+  const [lastPluginResult, setLastPluginResult] = useState<PluginCommandResponse | null>(null);
+  const [scratchpadEntries, setScratchpadEntries] = useState<ScratchpadEntry[]>([]);
+  const [scratchpadVars, setScratchpadVars] = useState<ScratchpadVar[]>([]);
+  const [scratchpadExecuting, setScratchpadExecuting] = useState(false);
   const [lspStatus, setLspStatus] = useState<LspConnectionStatus>("disconnected");
   const [refreshSignal, setRefreshSignal] = useState(0);
   const [toast, setToast] = useState<{ text: string; isError: boolean } | null>(null);
@@ -178,19 +191,33 @@ export function App() {
     }
   }, []);
 
+  const refreshPlugins = useCallback(async () => {
+    setPluginsLoading(true);
+    try {
+      const list = await pyforgeApi.listPlugins();
+      setPlugins(list);
+    } catch {
+      setPlugins([]);
+    } finally {
+      setPluginsLoading(false);
+    }
+  }, []);
+
   const refreshMetadata = useCallback(async () => {
     try {
-      const [health, current, recentList, envList] = await Promise.all([
+      const [health, current, recentList, envList, pluginList] = await Promise.all([
         pyforgeApi.health(),
         pyforgeApi.currentWorkspace(),
         pyforgeApi.recentWorkspaces(),
         pyforgeApi.listEnvs(),
+        pyforgeApi.listPlugins(),
       ]);
       setBackendOnline(true);
       setBackendVersion(health.version);
       setWorkspace(current);
       setRecent(recentList);
       setEnvs(envList);
+      setPlugins(pluginList);
       if (current) {
         void refreshFileIndex();
         void refreshGit();
@@ -306,8 +333,11 @@ export function App() {
       setRecent(recentList);
       setEnvs(envList);
       setActiveDiff(null);
+      setScratchpadEntries([]);
+      setScratchpadVars([]);
       void refreshFileIndex();
       void refreshGit();
+      void refreshPlugins();
       notify(`Opened workspace '${opened.name}'`);
     } catch (err) {
       notify(err instanceof Error ? err.message : "Could not open workspace", true);
@@ -765,6 +795,94 @@ export function App() {
     [refreshGit, notify],
   );
 
+  const handleScratchpadExec = useCallback(
+    async (code: string, label = "Scratchpad") => {
+      if (!workspace) {
+        notify("Open a workspace first", true);
+        return;
+      }
+      setDrawerTab("scratchpad");
+      setDrawerOpen(true);
+      setScratchpadExecuting(true);
+      try {
+        const res = await pyforgeApi.scratchpadExec(code, label);
+        setScratchpadVars(res.variables);
+        setScratchpadEntries((prev) => [
+          ...prev,
+          { id: Date.now() + Math.random(), label, code, response: res },
+        ]);
+      } catch (err) {
+        notify(err instanceof Error ? err.message : "Scratchpad execution failed", true);
+      } finally {
+        setScratchpadExecuting(false);
+      }
+    },
+    [workspace, notify],
+  );
+
+  const handleScratchpadReset = useCallback(async () => {
+    try {
+      await pyforgeApi.scratchpadReset();
+      setScratchpadVars([]);
+      notify("Scratchpad Python kernel reset");
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Could not reset kernel", true);
+    }
+  }, [notify]);
+
+  const handleReloadPlugins = useCallback(async () => {
+    setPluginsLoading(true);
+    try {
+      const reloaded = await pyforgeApi.reloadPlugins();
+      setPlugins(reloaded);
+      notify(`Reloaded ${reloaded.length} plugin(s)`);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Failed to reload plugins", true);
+    } finally {
+      setPluginsLoading(false);
+    }
+  }, [notify]);
+
+  const handleTogglePlugin = useCallback(
+    async (pluginId: string, enabled: boolean) => {
+      try {
+        const updated = await pyforgeApi.togglePlugin(pluginId, enabled);
+        setPlugins((prev) => prev.map((p) => (p.id === pluginId ? updated : p)));
+        notify(`${updated.name} ${enabled ? "enabled" : "disabled"}`);
+      } catch (err) {
+        notify(err instanceof Error ? err.message : "Could not toggle plugin", true);
+      }
+    },
+    [notify],
+  );
+
+  const handleRunPluginCommand = useCallback(
+    async (pluginId: string, commandId: string) => {
+      if (!workspace) {
+        notify("Open a workspace first", true);
+        return;
+      }
+      const key = `${pluginId}:${commandId}`;
+      setPluginRunningKey(key);
+      setSidebarView("plugins");
+      try {
+        const res = await pyforgeApi.runPluginCommand(
+          pluginId,
+          commandId,
+          activeTab?.path ?? null,
+          activeTab?.content ?? null,
+        );
+        setLastPluginResult(res);
+        notify(res.summary);
+      } catch (err) {
+        notify(err instanceof Error ? err.message : "Plugin command failed", true);
+      } finally {
+        setPluginRunningKey(null);
+      }
+    },
+    [workspace, activeTab, notify],
+  );
+
   const openPalette = useCallback(
     (mode: PaletteMode) => {
       if (workspace) {
@@ -984,6 +1102,55 @@ export function App() {
         },
       },
       {
+        id: "scratchpad.toggle",
+        category: "Lab",
+        label:
+          drawerOpen && drawerTab === "scratchpad"
+            ? "Hide Live Python Scratchpad"
+            : "Show Live Python Scratchpad",
+        run: () => {
+          if (drawerOpen && drawerTab === "scratchpad") {
+            setDrawerOpen(false);
+          } else {
+            setDrawerTab("scratchpad");
+            setDrawerOpen(true);
+          }
+        },
+      },
+      {
+        id: "scratchpad.reset",
+        category: "Lab",
+        label: "Reset Scratchpad Python Kernel",
+        disabled: !workspace,
+        run: () => void handleScratchpadReset(),
+      },
+      {
+        id: "plugins.panel",
+        category: "Plugins",
+        label: "Show Python Plugins",
+        run: () => {
+          setSidebarView("plugins");
+          void refreshPlugins();
+        },
+      },
+      {
+        id: "plugins.reload",
+        category: "Plugins",
+        label: "Reload Python Plugins",
+        run: () => void handleReloadPlugins(),
+      },
+      ...plugins
+        .filter((plugin) => plugin.enabled && plugin.loaded)
+        .flatMap((plugin) =>
+          plugin.commands.map((cmd) => ({
+            id: `plugin:${plugin.id}:${cmd.id}`,
+            category: `Plugin: ${plugin.name}`,
+            label: cmd.title,
+            disabled: !workspace,
+            run: () => void handleRunPluginCommand(plugin.id, cmd.id),
+          })),
+        ),
+      {
         id: "workspace.open",
         category: "Workspace",
         label: "Open Project Folder...",
@@ -1000,14 +1167,19 @@ export function App() {
       drawerTab,
       debugSession,
       gitStatus,
+      plugins,
       handleGoToDefinitionCommand,
       handleStartDebug,
       handleDebugAction,
       handleGitStage,
+      handleScratchpadReset,
+      handleReloadPlugins,
+      handleRunPluginCommand,
       handleFormatActive,
       handleRun,
       handleSave,
       refreshGit,
+      refreshPlugins,
       notify,
     ],
   );
@@ -1079,6 +1251,22 @@ export function App() {
             >
               <Play className="h-3 w-3" />
               Run
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDrawerTab("scratchpad");
+                setDrawerOpen(true);
+              }}
+              title="Live Python Scratchpad & # %% Cell Runner"
+              className={`px-2.5 py-0.5 rounded transition-colors flex items-center gap-1 ${
+                drawerOpen && drawerTab === "scratchpad"
+                  ? "bg-[#1F2533] text-amber-300 font-medium"
+                  : "text-[#8B95AB] hover:text-white"
+              }`}
+            >
+              <Sparkles className="h-3 w-3" />
+              Lab
             </button>
             <button
               type="button"
@@ -1247,6 +1435,24 @@ export function App() {
 
           <button
             type="button"
+            title="Python Plugins"
+            aria-label="Python Plugins"
+            aria-pressed={sidebarView === "plugins"}
+            onClick={() => {
+              setSidebarView("plugins");
+              void refreshPlugins();
+            }}
+            className={`p-2 rounded-md transition-colors ${
+              sidebarView === "plugins"
+                ? "bg-amber-500/15 text-amber-400"
+                : "text-[#6F7B94] hover:text-white hover:bg-[#1C202C]"
+            }`}
+          >
+            <Puzzle className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
             title="Command Forge (Ctrl+Shift+P)"
             aria-label="Command Forge"
             onClick={() => openPalette("commands")}
@@ -1283,7 +1489,7 @@ export function App() {
             onUnstage={(paths) => void handleGitUnstage(paths)}
             onCommit={handleGitCommit}
           />
-        ) : (
+        ) : sidebarView === "debug" ? (
           <DebugPanel
             activeFilePath={activePath}
             session={debugSession}
@@ -1295,6 +1501,17 @@ export function App() {
             onSelectFrame={handleSelectDebugFrame}
             onJumpToBreakpoint={(path, line) => void handleOpenFile(path, line, 1)}
             onRemoveBreakpoint={handleToggleBreakpoint}
+          />
+        ) : (
+          <PluginsPanel
+            plugins={plugins}
+            lastResult={lastPluginResult}
+            runningKey={pluginRunningKey}
+            loading={pluginsLoading}
+            onReload={() => void handleReloadPlugins()}
+            onToggle={(id, enabled) => void handleTogglePlugin(id, enabled)}
+            onRunCommand={(pid, cid) => void handleRunPluginCommand(pid, cid)}
+            onJumpToLocation={(path, line) => void handleOpenFile(path, line, 1)}
           />
         )}
 
@@ -1378,6 +1595,7 @@ export function App() {
                 lspClient={lspClientRef.current}
                 onToggleBreakpoint={(line) => handleToggleBreakpoint(activeTab.path, line)}
                 onNavigateDefinition={handleNavigateDefinition}
+                onRunSelectionOrCell={(code, label) => void handleScratchpadExec(code, label)}
                 onChange={handleContentChange}
                 onSave={() => void handleSave()}
                 onRun={() => {
@@ -1452,12 +1670,18 @@ export function App() {
             terminalRestartSignal={terminalRestartSignal}
             runSession={runSession}
             runChunks={outputChunks}
+            scratchpadEntries={scratchpadEntries}
+            scratchpadVars={scratchpadVars}
+            scratchpadExecuting={scratchpadExecuting}
             onSelectTab={(tab) => {
               setDrawerTab(tab);
               setDrawerOpen(true);
             }}
             onStopRun={() => void handleStopRun()}
             onClearRun={() => setOutputChunks([])}
+            onScratchpadExec={handleScratchpadExec}
+            onScratchpadReset={() => void handleScratchpadReset()}
+            onScratchpadClear={() => setScratchpadEntries([])}
             onClose={() => setDrawerOpen(false)}
             onNotify={notify}
           />

@@ -119,6 +119,21 @@ describe("PyForge Minimal Forge UI", () => {
         relative_date: "1 hour ago",
       },
     ]);
+    vi.spyOn(pyforgeApi, "listPlugins").mockResolvedValue([
+      {
+        id: "todo-scanner",
+        name: "TODO & FIXME Scanner",
+        version: "0.1.0",
+        api_version: "1.0",
+        description: "Scans workspace for TODO markers",
+        author: "PyForge Official",
+        source: "builtin",
+        enabled: true,
+        loaded: true,
+        error: null,
+        commands: [{ id: "scan", title: "Scan Workspace for TODOs", description: "" }],
+      },
+    ]);
   });
 
   it("renders PyForge header, file explorer, and Smart Python Environment Ribbon", async () => {
@@ -179,6 +194,21 @@ describe("PyForge Minimal Forge UI", () => {
       expect(screen.getByLabelText("Git commit message")).toBeInTheDocument();
       expect(screen.getByText("Changes (1)")).toBeInTheDocument();
       expect(screen.getByText("feat: initial commit")).toBeInTheDocument();
+    });
+  });
+
+  it("opens Python Plugins sidebar and renders discovered plugins", async () => {
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Python Plugins")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByLabelText("Python Plugins"));
+
+    await waitFor(() => {
+      expect(screen.getByText("TODO & FIXME Scanner")).toBeInTheDocument();
+      expect(screen.getByText("Scan Workspace for TODOs")).toBeInTheDocument();
     });
   });
 });

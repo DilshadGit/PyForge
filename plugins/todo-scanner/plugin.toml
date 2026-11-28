@@ -1,0 +1,20 @@
+[plugin]
+id = "todo-scanner"
+name = "TODO & FIXME Scanner"
+version = "0.1.0"
+api_version = "1.0"
+description = "Scans workspace source files for TODO, FIXME, and HACK notes with click-to-jump."
+author = "PyForge Official"
+entry = "main.py"
+
+[[commands]]
+id = "scan"
+title = "Scan Workspace for TODOs"
+description = "Find all TODO, FIXME, and HACK comments across the project"
+handler = "scan_workspace"
+
+[[commands]]
+id = "scan_active"
+title = "Scan Active File for TODOs"
+description = "Find TODO, FIXME, and HACK comments in the currently open file"
+handler = "scan_active_file"

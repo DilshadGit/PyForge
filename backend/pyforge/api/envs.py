@@ -42,5 +42,6 @@ async def select_env(
             detail=f"Executable is not a valid Python interpreter: {body.executable}",
         )
     await state.lsp.notify_python_env_changed(state.active_env)
+    await state.scratchpad.reset()
     await state.events.publish("env.selected", selected.model_dump())
     return selected

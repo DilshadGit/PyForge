@@ -15,9 +15,11 @@ from pyforge.services.env_service import EnvironmentService
 from pyforge.services.fs_service import FileSystemService
 from pyforge.services.git_service import GitService
 from pyforge.services.lsp_manager import LspManager
+from pyforge.services.plugin_service import PluginService
 from pyforge.services.pty_service import PtyService
 from pyforge.services.ruff_service import RuffService
 from pyforge.services.run_service import RunService
+from pyforge.services.scratchpad_service import ScratchpadService
 from pyforge.services.search_service import SearchService
 from pyforge.services.watcher import EventHub, WorkspaceWatcher
 
@@ -41,6 +43,9 @@ class AppState:
         self.pty = PtyService(self.fs)
         self.dap = DapManager(self.fs)
         self.git = GitService(self.fs)
+        self.scratchpad = ScratchpadService()
+        self.plugins = PluginService(self.store)
+        self.plugins.reload()
         self.workspace_root: Path | None = None
         self.active_env: str | None = None
 
@@ -50,6 +55,7 @@ class AppState:
         await self.lsp.shutdown()
         await self.pty.shutdown()
         await self.dap.shutdown()
+        await self.scratchpad.shutdown()
 
 
 def get_state(request: Request) -> AppState:

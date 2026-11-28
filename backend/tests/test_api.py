@@ -572,3 +572,155 @@ def test_git_workbench_status_diff_stage_commit_and_branch(tmp_path: Path) -> No
         branch_names = {b["name"]: b["is_current"] for b in branches.json()}
         assert branch_names["feature/ui"] is True
         assert branch_names["main"] is False
+
+
+def test_live_python_scratchpad_persistent_kernel_and_reset(tmp_path: Path) -> None:
+    workspace = tmp_path / "lab_proj"
+    workspace.mkdir()
+    headers = {"Authorization": "Bearer lab-tok"}
+
+    with _make_client(tmp_path, token="lab-tok") as client:
+        assert client.post(
+            "/api/workspace/open",
+            json={"path": str(workspace)},
+            headers=headers,
+        ).status_code == 200
+
+        r1 = client.post(
+            "/api/scratchpad/exec",
+            json={"code": "x = 10\nprint('hello lab')"},
+            headers=headers,
+        )
+        assert r1.status_code == 200
+        d1 = r1.json()
+        assert d1["exec_count"] == 1
+        assert "hello lab" in d1["stdout"]
+        assert any(v["name"] == "x" and v["repr"] == "10" for v in d1["variables"])
+
+        # Persistent variable across cells + final expression evaluation
+        r2 = client.post(
+            "/api/scratchpad/exec",
+            json={"code": "x * 4 + 2"},
+            headers=headers,
+        )
+        assert r2.status_code == 200
+        d2 = r2.json()
+        assert d2["exec_count"] == 2
+        assert d2["result"] == "42"
+
+        # Runtime error stays isolated and kernel survives
+        r3 = client.post(
+            "/api/scratchpad/exec",
+            json={"code": "1 / 0"},
+            headers=headers,
+        )
+        assert r3.status_code == 200
+        assert "ZeroDivisionError" in (r3.json()["error"] or "")
+
+        reset_res = client.post("/api/scratchpad/reset", headers=headers)
+        assert reset_res.status_code == 200
+        assert reset_res.json()["running"] is False
+        assert reset_res.json()["exec_count"] == 0
+
+
+def test_python_plugin_system_discovery_lifecycle_and_execution(tmp_path: Path) -> None:
+    import sqlite3
+
+    workspace = tmp_path / "plug_proj"
+    workspace.mkdir()
+    (workspace / "worker.py").write_text(
+        "# TODO: optimize worker queue\n"
+        "def run_job(x: int) -> int:\n"
+        "    return x + 1\n",
+        encoding="utf-8",
+    )
+
+    # Add a workspace SQLite DB to test sqlite-inspector
+    db_file = workspace / "sample.sqlite3"
+    conn = sqlite3.connect(db_file)
+    conn.execute("CREATE TABLE tasks (id INTEGER PRIMARY KEY, title TEXT)")
+    conn.execute("INSERT INTO tasks (title) VALUES ('Ship PyForge')")
+    conn.commit()
+    conn.close()
+
+    # Add a workspace-local plugin under .pyforge/plugins/
+    local_plugin = workspace / ".pyforge" / "plugins" / "custom-hello"
+    local_plugin.mkdir(parents=True)
+    (local_plugin / "plugin.toml").write_text(
+        '[plugin]\nid = "custom-hello"\nname = "Custom Hello"\nversion = "0.1.0"\n'
+        'entry = "main.py"\n\n[[commands]]\nid = "greet"\ntitle = "Greet"\nhandler = "greet"\n',
+        encoding="utf-8",
+    )
+    (local_plugin / "main.py").write_text(
+        "def greet(ctx):\n"
+        '    return {"summary": f"Hi from {ctx.workspace_root.name}", "items": []}\n',
+        encoding="utf-8",
+    )
+
+    headers = {"Authorization": "Bearer plug-tok"}
+
+    with _make_client(tmp_path, token="plug-tok") as client:
+        assert client.post(
+            "/api/workspace/open",
+            json={"path": str(workspace)},
+            headers=headers,
+        ).status_code == 200
+
+        listed = client.get("/api/plugins", headers=headers)
+        assert listed.status_code == 200
+        plugin_ids = {p["id"] for p in listed.json()}
+        assert {"todo-scanner", "sqlite-inspector", "python-metrics", "custom-hello"} <= plugin_ids
+
+        # Run built-in todo-scanner
+        todo_run = client.post(
+            "/api/plugins/todo-scanner/commands/scan/run",
+            json={},
+            headers=headers,
+        )
+        assert todo_run.status_code == 200
+        assert any(
+            item["path"] == "worker.py" and item["line"] == 1
+            for item in todo_run.json()["items"]
+        )
+
+        # Run built-in sqlite-inspector
+        sql_run = client.post(
+            "/api/plugins/sqlite-inspector/commands/inspect/run",
+            json={},
+            headers=headers,
+        )
+        assert sql_run.status_code == 200
+        assert any("tasks (1 rows)" in item["title"] for item in sql_run.json()["items"])
+
+        # Run workspace-local plugin
+        custom_run = client.post(
+            "/api/plugins/custom-hello/commands/greet/run",
+            json={},
+            headers=headers,
+        )
+        assert custom_run.status_code == 200
+        assert "Hi from plug_proj" in custom_run.json()["summary"]
+
+        # Disable & verify disabled error, then re-enable
+        disabled = client.post(
+            "/api/plugins/todo-scanner/toggle",
+            json={"enabled": False},
+            headers=headers,
+        )
+        assert disabled.status_code == 200
+        assert disabled.json()["enabled"] is False
+
+        blocked = client.post(
+            "/api/plugins/todo-scanner/commands/scan/run",
+            json={},
+            headers=headers,
+        )
+        assert blocked.status_code == 400
+
+        reenabled = client.post(
+            "/api/plugins/todo-scanner/toggle",
+            json={"enabled": True},
+            headers=headers,
+        )
+        assert reenabled.status_code == 200
+        assert reenabled.json()["loaded"] is True

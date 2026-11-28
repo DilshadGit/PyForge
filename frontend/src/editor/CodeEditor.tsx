@@ -32,10 +32,54 @@ interface CodeEditorProps {
   lspClient?: PythonLspClient | null;
   onToggleBreakpoint?: (line: number) => void;
   onNavigateDefinition?: (target: LspDefinitionTarget) => void;
+  onRunSelectionOrCell?: (code: string, label: string) => void;
   onChange: (nextValue: string) => void;
   onSave: () => void;
   onRun?: () => void;
   onCursorChange?: (line: number, col: number) => void;
+}
+
+function extractSelectionOrCell(view: EditorView, filePath: string): { code: string; label: string } | null {
+  const { from, to, head } = view.state.selection.main;
+  if (from !== to) {
+    const selected = view.state.sliceDoc(from, to).trim();
+    if (selected) {
+      return { code: selected, label: `${filePath} (selection)` };
+    }
+  }
+
+  const doc = view.state.doc;
+  const cursorLine = doc.lineAt(head).number;
+  const lines: string[] = [];
+  for (let i = 1; i <= doc.lines; i += 1) {
+    lines.push(doc.line(i).text);
+  }
+
+  const isCellMarker = (line: string) => /^\s*#\s*%%/.test(line);
+  const hasCells = lines.some(isCellMarker);
+  if (hasCells) {
+    let start = 0;
+    for (let i = cursorLine - 1; i >= 0; i -= 1) {
+      if (isCellMarker(lines[i])) {
+        start = i + 1;
+        break;
+      }
+    }
+    let end = lines.length;
+    for (let i = cursorLine; i < lines.length; i += 1) {
+      if (isCellMarker(lines[i])) {
+        end = i;
+        break;
+      }
+    }
+    const cellCode = lines.slice(start, end).join("\n").trim();
+    if (cellCode) {
+      return { code: cellCode, label: `${filePath} (# %% cell L${start + 1})` };
+    }
+  }
+
+  const single = doc.line(cursorLine).text.trim();
+  return single ? { code: single, label: `${filePath}:${cursorLine}` } : null;
 }
 
 function isPythonFile(path: string): boolean {
@@ -67,6 +111,7 @@ export function CodeEditor({
   lspClient = null,
   onToggleBreakpoint,
   onNavigateDefinition,
+  onRunSelectionOrCell,
   onChange,
   onSave,
   onRun,
@@ -83,6 +128,7 @@ export function CodeEditor({
     onCursorChange,
     onNavigateDefinition,
     onToggleBreakpoint,
+    onRunSelectionOrCell,
     lspClient,
   });
   callbacksRef.current = {
@@ -92,6 +138,7 @@ export function CodeEditor({
     onCursorChange,
     onNavigateDefinition,
     onToggleBreakpoint,
+    onRunSelectionOrCell,
     lspClient,
   };
 
@@ -114,6 +161,19 @@ export function CodeEditor({
         run: () => {
           callbacksRef.current.onRun?.();
           return true;
+        },
+      },
+      {
+        key: "Shift-Enter",
+        preventDefault: true,
+        run: (view) => {
+          if (!isPythonFile(filePath)) return false;
+          const extracted = extractSelectionOrCell(view, filePath);
+          if (extracted) {
+            callbacksRef.current.onRunSelectionOrCell?.(extracted.code, extracted.label);
+            return true;
+          }
+          return false;
         },
       },
     ]);

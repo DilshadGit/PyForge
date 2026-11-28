@@ -1,0 +1,37 @@
+"""Versioned Python SDK for authoring PyForge plugins."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+
+PLUGIN_API_VERSION = "1.0"
+
+
+@dataclass(frozen=True)
+class PluginContext:
+    """Context passed to every PyForge plugin command handler."""
+
+    workspace_root: Path
+    active_file: str | None = None
+    active_content: str | None = None
+    python_executable: str | None = None
+
+
+@dataclass
+class PluginItem:
+    """A single structured result entry (optionally clickable to open path:line)."""
+
+    title: str
+    subtitle: str = ""
+    path: str | None = None
+    line: int | None = None
+
+
+@dataclass
+class PluginCommandResult:
+    """Structured response returned by a plugin command handler."""
+
+    summary: str
+    items: list[PluginItem] = field(default_factory=list)
+    output: str = ""
