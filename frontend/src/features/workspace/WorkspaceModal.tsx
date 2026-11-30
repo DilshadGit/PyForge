@@ -1,5 +1,6 @@
-import { Clock, FolderOpen, X } from "lucide-react";
+import { Clock, FolderOpen, FolderSearch, X } from "lucide-react";
 import { useState } from "react";
+import { isTauriRuntime, pickFolderNative } from "../../lib/tauriBridge";
 import type { RecentWorkspace } from "../../lib/types";
 
 interface WorkspaceModalProps {
@@ -20,6 +21,7 @@ export function WorkspaceModal({
   const [pathInput, setPathInput] = useState(currentPath ?? "");
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const desktopMode = isTauriRuntime();
 
   if (!isOpen) return null;
 
@@ -35,6 +37,18 @@ export function WorkspaceModal({
       setErrorMessage(err instanceof Error ? err.message : "Could not open workspace");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const browseNative = async () => {
+    try {
+      const picked = await pickFolderNative();
+      if (picked) {
+        setPathInput(picked);
+        await submit(picked);
+      }
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : "Folder picker failed");
     }
   };
 
@@ -76,6 +90,17 @@ export function WorkspaceModal({
               placeholder="/home/user/projects/my-python-app"
               className="flex-1 rounded-md border border-[#2B3347] bg-[#0F1115] px-3 py-2 text-xs font-mono-code text-[#E6E9F0] placeholder:text-[#525C73] focus:border-amber-400 focus:outline-none"
             />
+            {desktopMode && (
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => void browseNative()}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-md border border-[#2B3347] bg-[#1C202C] hover:border-amber-500/60 text-[#D5DCEB] text-xs font-medium disabled:opacity-40"
+              >
+                <FolderSearch className="h-3.5 w-3.5 text-amber-400" />
+                Browse
+              </button>
+            )}
             <button
               type="submit"
               disabled={submitting || !pathInput.trim()}

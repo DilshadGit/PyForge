@@ -42,6 +42,7 @@ import {
   type LspDefinitionTarget,
   PythonLspClient,
 } from "./lib/lspClient";
+import { bootstrapTauriBackend, isTauriRuntime } from "./lib/tauriBridge";
 import type {
   DebugActionKind,
   DebugSessionInfo,
@@ -311,7 +312,10 @@ export function App() {
   }, [refreshFileIndex, refreshGit, restoreWorkspaceSession]);
 
   useEffect(() => {
-    void refreshMetadata();
+    void (async () => {
+      await bootstrapTauriBackend();
+      await refreshMetadata();
+    })();
   }, [refreshMetadata]);
 
   useEffect(() => {
@@ -1907,7 +1911,7 @@ export function App() {
               }`}
             />
             {backendOnline
-              ? `Engine v${backendVersion}`
+              ? `${isTauriRuntime() ? "Desktop" : "Engine"} v${backendVersion}`
               : backendOnline === false
                 ? "Engine Offline"
                 : "Connecting..."}

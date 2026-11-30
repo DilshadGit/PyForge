@@ -15,6 +15,7 @@ An original, Python-first Code Editor & IDE built with a decoupled **Python (Fas
 ## Documentation
 
 - [User Guide](docs/user-guide.md) — Quick start, keyboard shortcuts, and workflows
+- [Desktop Build Guide (Tauri v2)](docs/desktop-build.md) — Installing Rust/WebKitGTK and building native Linux `.deb` & `.AppImage` apps
 - [Plugin Developer Guide](docs/plugin-development.md) — Authoring Python plugins with `plugin.toml` & `pyforge.plugin_sdk`
 - [Roadmap & Progress](docs/roadmap.md) — Phase 0–8 checklist and milestone history
 - [Architecture Blueprint (ADR)](docs/architecture.md) — Stack decisions, monorepo layout, and API contract
