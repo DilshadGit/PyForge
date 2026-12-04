@@ -24,6 +24,7 @@ import { BranchSwitcher } from "./features/git/BranchSwitcher";
 import { DiffViewer } from "./features/git/DiffViewer";
 import { GitPanel } from "./features/git/GitPanel";
 import { ProblemsPopover } from "./features/lint/ProblemsPopover";
+import { RenameSymbolModal } from "./features/lsp/RenameSymbolModal";
 import {
   CommandForge,
   type ForgeCommand,
@@ -38,8 +39,10 @@ import { BottomDrawer, type BottomDrawerTab } from "./features/terminal/BottomDr
 import { WorkspaceModal } from "./features/workspace/WorkspaceModal";
 import { buildWsUrl, pyforgeApi } from "./lib/api";
 import {
+  applyLspTextEdits,
   type LspConnectionStatus,
   type LspDefinitionTarget,
+  type LspReferenceLocation,
   PythonLspClient,
 } from "./lib/lspClient";
 import { bootstrapTauriBackend, isTauriRuntime } from "./lib/tauriBridge";
@@ -146,6 +149,16 @@ export function App() {
   const [scratchpadVars, setScratchpadVars] = useState<ScratchpadVar[]>([]);
   const [scratchpadExecuting, setScratchpadExecuting] = useState(false);
   const [lspStatus, setLspStatus] = useState<LspConnectionStatus>("disconnected");
+  const [referencesLabel, setReferencesLabel] = useState("");
+  const [referencesLocations, setReferencesLocations] = useState<LspReferenceLocation[]>([]);
+  const [referencesLoading, setReferencesLoading] = useState(false);
+  const [renameTarget, setRenameTarget] = useState<{
+    path: string;
+    line: number;
+    col: number;
+    initialName: string;
+  } | null>(null);
+  const [renameSubmitting, setRenameSubmitting] = useState(false);
   const [refreshSignal, setRefreshSignal] = useState(0);
   const [toast, setToast] = useState<{ text: string; isError: boolean } | null>(null);
 
@@ -521,6 +534,132 @@ export function App() {
     }
   }, [activeTab, cursor.line, cursor.col, handleNavigateDefinition, notify]);
 
+  const handleFindReferences = useCallback(
+    async (line = cursor.line, col = cursor.col) => {
+      if (!activeTab || !isPythonPath(activeTab.path) || !lspClientRef.current?.isReady()) {
+        return;
+      }
+      lspClientRef.current.syncDocument(activeTab.path, activeTab.content);
+      setReferencesLabel(`${activeTab.name}:${line}:${col}`);
+      setReferencesLoading(true);
+      setDrawerTab("references");
+      setDrawerOpen(true);
+      try {
+        const locs = await lspClientRef.current.references(
+          activeTab.path,
+          line - 1,
+          col - 1,
+          true,
+        );
+        setReferencesLocations(locs);
+      } catch {
+        setReferencesLocations([]);
+        notify("Could not find references", true);
+      } finally {
+        setReferencesLoading(false);
+      }
+    },
+    [activeTab, cursor.line, cursor.col, notify],
+  );
+
+  const handleOpenRenameSymbol = useCallback(
+    async (line = cursor.line, col = cursor.col, symbolHint = "") => {
+      if (!activeTab || !isPythonPath(activeTab.path) || !lspClientRef.current?.isReady()) {
+        return;
+      }
+      lspClientRef.current.syncDocument(activeTab.path, activeTab.content);
+      try {
+        const prep = await lspClientRef.current.prepareRename(
+          activeTab.path,
+          line - 1,
+          col - 1,
+        );
+        if (!prep) {
+          notify("Cannot rename symbol at cursor");
+          return;
+        }
+        const fallbackLine = activeTab.content.split("\n")[line - 1] ?? "";
+        const before = fallbackLine.slice(0, Math.max(0, col - 1)).match(/[A-Za-z0-9_]*$/)?.[0] ?? "";
+        const after = fallbackLine.slice(Math.max(0, col - 1)).match(/^[A-Za-z0-9_]*/)?.[0] ?? "";
+        const inferredWord = symbolHint || `${before}${after}`;
+        setRenameTarget({
+          path: activeTab.path,
+          line,
+          col,
+          initialName: prep.placeholder || inferredWord,
+        });
+      } catch (err) {
+        notify(err instanceof Error ? err.message : "Cannot rename symbol at cursor", true);
+      }
+    },
+    [activeTab, cursor.line, cursor.col, notify],
+  );
+
+  const handleExecuteRename = useCallback(
+    async (newName: string) => {
+      if (!renameTarget || !lspClientRef.current?.isReady()) return;
+      setRenameSubmitting(true);
+      try {
+        const groups = await lspClientRef.current.rename(
+          renameTarget.path,
+          renameTarget.line - 1,
+          renameTarget.col - 1,
+          newName,
+        );
+        const workspaceGroups = groups.filter((g) => g.path !== null && g.edits.length > 0);
+        if (workspaceGroups.length === 0) {
+          notify("No rename edits returned");
+          setRenameTarget(null);
+          return;
+        }
+
+        const openPaths = new Set(tabs.map((t) => t.path));
+        const openEditsByPath = new Map<string, typeof workspaceGroups[number]["edits"]>();
+        const diskEdits: typeof workspaceGroups = [];
+
+        for (const group of workspaceGroups) {
+          if (!group.path) continue;
+          if (openPaths.has(group.path)) {
+            openEditsByPath.set(group.path, group.edits);
+          } else {
+            diskEdits.push(group);
+          }
+        }
+
+        if (openEditsByPath.size > 0) {
+          setTabs((prev) =>
+            prev.map((tab) => {
+              const edits = openEditsByPath.get(tab.path);
+              if (!edits) return tab;
+              const nextContent = applyLspTextEdits(tab.content, edits);
+              lspClientRef.current?.syncDocument(tab.path, nextContent);
+              return { ...tab, content: nextContent };
+            }),
+          );
+        }
+
+        for (const group of diskEdits) {
+          if (!group.path) continue;
+          const file = await pyforgeApi.readFile(group.path);
+          const nextContent = applyLspTextEdits(file.content, group.edits);
+          await pyforgeApi.writeFile(group.path, nextContent, file.mtime);
+        }
+
+        notify(
+          `Renamed to "${newName}" across ${workspaceGroups.length} ${
+            workspaceGroups.length === 1 ? "file" : "files"
+          }`,
+        );
+        setRenameTarget(null);
+      } catch (err) {
+        notify(err instanceof Error ? err.message : "Rename failed", true);
+      } finally {
+        setRenameSubmitting(false);
+      }
+    },
+    [renameTarget, tabs, notify],
+  );
+
   const handleContentChange = (nextContent: string) => {
     if (!activePath) return;
     setTabs((prev) =>
@@ -615,7 +754,7 @@ export function App() {
           breakpoints: breakpointsByPath,
           sidebar_view: sidebarView,
           drawer_open: drawerOpen,
-          drawer_tab: drawerTab,
+          drawer_tab: drawerTab === "references" ? "run" : drawerTab,
         })
         .catch(() => {});
     }, 450);
@@ -1098,6 +1237,22 @@ export function App() {
         run: () => void handleGoToDefinitionCommand(),
       },
       {
+        id: "lsp.references",
+        category: "Python LSP",
+        label: "Find All References",
+        shortcut: "Shift+F12",
+        disabled: !activeTab || !activeIsPython || lspStatus !== "ready",
+        run: () => void handleFindReferences(),
+      },
+      {
+        id: "lsp.rename",
+        category: "Python LSP",
+        label: "Rename Symbol",
+        shortcut: "F2",
+        disabled: !activeTab || !activeIsPython || lspStatus !== "ready",
+        run: () => void handleOpenRenameSymbol(),
+      },
+      {
         id: "ruff.format",
         category: "Ruff",
         label: "Format Active Python File",
@@ -1310,6 +1465,8 @@ export function App() {
       plugins,
       updateUserSettings,
       handleGoToDefinitionCommand,
+      handleFindReferences,
+      handleOpenRenameSymbol,
       handleStartDebug,
       handleDebugAction,
       handleGitStage,
@@ -1748,6 +1905,8 @@ export function App() {
                 lspClient={lspClientRef.current}
                 onToggleBreakpoint={(line) => handleToggleBreakpoint(activeTab.path, line)}
                 onNavigateDefinition={handleNavigateDefinition}
+                onFindReferences={(line, col) => void handleFindReferences(line, col)}
+                onRenameSymbol={(line, col, hint) => void handleOpenRenameSymbol(line, col, hint)}
                 onRunSelectionOrCell={(code, label) => void handleScratchpadExec(code, label)}
                 onChange={handleContentChange}
                 onSave={() => void handleSave()}
@@ -1826,10 +1985,14 @@ export function App() {
             scratchpadEntries={scratchpadEntries}
             scratchpadVars={scratchpadVars}
             scratchpadExecuting={scratchpadExecuting}
+            referencesLabel={referencesLabel}
+            referencesLocations={referencesLocations}
+            referencesLoading={referencesLoading}
             onSelectTab={(tab) => {
               setDrawerTab(tab);
               setDrawerOpen(true);
             }}
+            onNavigateReference={(loc) => handleNavigateDefinition(loc)}
             onStopRun={() => void handleStopRun()}
             onClearRun={() => setOutputChunks([])}
             onScratchpadExec={handleScratchpadExec}
@@ -1956,6 +2119,19 @@ export function App() {
         settings={userSettings}
         onUpdate={updateUserSettings}
         onClose={() => setSettingsModalOpen(false)}
+      />
+
+      <RenameSymbolModal
+        isOpen={renameTarget !== null}
+        initialName={renameTarget?.initialName ?? ""}
+        filePath={renameTarget?.path ?? ""}
+        line={renameTarget?.line ?? 1}
+        col={renameTarget?.col ?? 1}
+        submitting={renameSubmitting}
+        onSubmit={(newName) => void handleExecuteRename(newName)}
+        onClose={() => {
+          if (!renameSubmitting) setRenameTarget(null);
+        }}
       />
     </div>
   );

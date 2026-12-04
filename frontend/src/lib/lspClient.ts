@@ -22,6 +22,79 @@ export interface LspDefinitionTarget {
   col: number;
 }
 
+export interface LspReferenceLocation {
+  path: string | null;
+  externalUri: string;
+  line: number;
+  col: number;
+  endLine: number;
+  endCol: number;
+}
+
+export interface LspTextEdit {
+  startLine: number;
+  startCol: number;
+  endLine: number;
+  endCol: number;
+  newText: string;
+}
+
+export interface LspFileEditGroup {
+  path: string | null;
+  uri: string;
+  edits: LspTextEdit[];
+}
+
+export interface LspPrepareRenameResult {
+  placeholder?: string;
+  line: number;
+  col: number;
+}
+
+interface RawLspRange {
+  start: { line: number; character: number };
+  end: { line: number; character: number };
+}
+
+interface RawLspTextEdit {
+  range: RawLspRange;
+  newText: string;
+}
+
+export function applyLspTextEdits(content: string, edits: LspTextEdit[]): string {
+  if (edits.length === 0) return content;
+
+  const lineStarts: number[] = [0];
+  for (let i = 0; i < content.length; i += 1) {
+    if (content[i] === "\n") {
+      lineStarts.push(i + 1);
+    }
+  }
+
+  const toOffset = (line0: number, col0: number): number => {
+    if (line0 < 0) return 0;
+    if (line0 >= lineStarts.length) return content.length;
+    const lineStart = lineStarts[line0];
+    const nextLineStart =
+      line0 + 1 < lineStarts.length ? lineStarts[line0 + 1] - 1 : content.length;
+    return Math.min(lineStart + Math.max(0, col0), nextLineStart);
+  };
+
+  const indexed = edits
+    .map((edit) => ({
+      from: toOffset(edit.startLine, edit.startCol),
+      to: toOffset(edit.endLine, edit.endCol),
+      newText: edit.newText,
+    }))
+    .sort((a, b) => (b.from !== a.from ? b.from - a.from : b.to - a.to));
+
+  let next = content;
+  for (const edit of indexed) {
+    next = next.slice(0, edit.from) + edit.newText + next.slice(edit.to);
+  }
+  return next;
+}
+
 interface PendingRequest {
   resolve: (result: unknown) => void;
   reject: (reason: Error) => void;
@@ -313,5 +386,130 @@ export class PythonLspClient {
       line: first.range.start.line + 1,
       col: first.range.start.character + 1,
     };
+  }
+
+  async references(
+    relPath: string,
+    line0: number,
+    char0: number,
+    includeDeclaration = true,
+  ): Promise<LspReferenceLocation[]> {
+    const uri = this.toUri(relPath);
+    if (!uri || !this.isReady()) return [];
+    const result = await this.sendRequest<Array<{ uri: string; range: RawLspRange }> | null>(
+      "textDocument/references",
+      {
+        textDocument: { uri },
+        position: { line: line0, character: char0 },
+        context: { includeDeclaration },
+      },
+    );
+    if (!Array.isArray(result)) return [];
+    return result
+      .filter((loc) => Boolean(loc?.uri && loc?.range?.start && loc?.range?.end))
+      .map((loc) => ({
+        path: this.fromUri(loc.uri),
+        externalUri: loc.uri,
+        line: loc.range.start.line + 1,
+        col: loc.range.start.character + 1,
+        endLine: loc.range.end.line + 1,
+        endCol: loc.range.end.character + 1,
+      }));
+  }
+
+  async prepareRename(
+    relPath: string,
+    line0: number,
+    char0: number,
+  ): Promise<LspPrepareRenameResult | null> {
+    const uri = this.toUri(relPath);
+    if (!uri || !this.isReady()) return null;
+    const result = await this.sendRequest<
+      | { range: RawLspRange; placeholder?: string }
+      | RawLspRange
+      | { defaultBehavior?: boolean }
+      | null
+    >("textDocument/prepareRename", {
+      textDocument: { uri },
+      position: { line: line0, character: char0 },
+    });
+    if (!result) return null;
+    if ("range" in result && result.range?.start) {
+      return {
+        placeholder: result.placeholder,
+        line: result.range.start.line + 1,
+        col: result.range.start.character + 1,
+      };
+    }
+    if ("start" in result && result.start) {
+      return {
+        line: result.start.line + 1,
+        col: result.start.character + 1,
+      };
+    }
+    if ("defaultBehavior" in result && result.defaultBehavior) {
+      return { line: line0 + 1, col: char0 + 1 };
+    }
+    return null;
+  }
+
+  async rename(
+    relPath: string,
+    line0: number,
+    char0: number,
+    newName: string,
+  ): Promise<LspFileEditGroup[]> {
+    const uri = this.toUri(relPath);
+    if (!uri || !this.isReady()) return [];
+    const result = await this.sendRequest<{
+      changes?: Record<string, RawLspTextEdit[]>;
+      documentChanges?: Array<{
+        textDocument?: { uri?: string };
+        edits?: RawLspTextEdit[];
+      }>;
+    } | null>("textDocument/rename", {
+      textDocument: { uri },
+      position: { line: line0, character: char0 },
+      newName,
+    });
+    if (!result) return [];
+
+    const byUri = new Map<string, LspTextEdit[]>();
+    const appendEdits = (targetUri: string, rawEdits: RawLspTextEdit[]) => {
+      const list = byUri.get(targetUri) ?? [];
+      for (const edit of rawEdits) {
+        if (!edit?.range?.start || !edit?.range?.end) continue;
+        list.push({
+          startLine: edit.range.start.line,
+          startCol: edit.range.start.character,
+          endLine: edit.range.end.line,
+          endCol: edit.range.end.character,
+          newText: edit.newText ?? "",
+        });
+      }
+      byUri.set(targetUri, list);
+    };
+
+    if (result.changes) {
+      for (const [targetUri, edits] of Object.entries(result.changes)) {
+        if (Array.isArray(edits)) {
+          appendEdits(targetUri, edits);
+        }
+      }
+    }
+    if (Array.isArray(result.documentChanges)) {
+      for (const change of result.documentChanges) {
+        const targetUri = change.textDocument?.uri;
+        if (targetUri && Array.isArray(change.edits)) {
+          appendEdits(targetUri, change.edits);
+        }
+      }
+    }
+
+    return Array.from(byUri.entries()).map(([targetUri, edits]) => ({
+      path: this.fromUri(targetUri),
+      uri: targetUri,
+      edits,
+    }));
   }
 }

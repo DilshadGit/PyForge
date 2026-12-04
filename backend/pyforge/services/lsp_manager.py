@@ -106,6 +106,8 @@ class LspSession:
                     },
                     "hover": {"contentFormat": ["markdown", "plaintext"]},
                     "definition": {"linkSupport": False},
+                    "references": {"dynamicRegistration": False},
+                    "rename": {"dynamicRegistration": False, "prepareSupport": True},
                     "publishDiagnostics": {},
                 },
             },

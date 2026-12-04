@@ -1,11 +1,13 @@
-import { Play, Sparkles, Square, Terminal, Trash2, X } from "lucide-react";
+import { MapPin, Play, Sparkles, Square, Terminal, Trash2, X } from "lucide-react";
 import { useEffect, useRef } from "react";
+import type { LspReferenceLocation } from "../../lib/lspClient";
 import type { RunSessionInfo, ScratchpadVar } from "../../lib/types";
+import { ReferencesPanel } from "../lsp/ReferencesPanel";
 import type { OutputChunk } from "../runner/RunConsole";
 import { type ScratchpadEntry, ScratchpadPanel } from "../scratchpad/ScratchpadPanel";
 import { PtyTerminal } from "./PtyTerminal";
 
-export type BottomDrawerTab = "run" | "scratchpad" | "terminal";
+export type BottomDrawerTab = "run" | "scratchpad" | "terminal" | "references";
 
 interface BottomDrawerProps {
   isOpen: boolean;
@@ -17,7 +19,11 @@ interface BottomDrawerProps {
   scratchpadEntries: ScratchpadEntry[];
   scratchpadVars: ScratchpadVar[];
   scratchpadExecuting: boolean;
+  referencesLabel: string;
+  referencesLocations: LspReferenceLocation[];
+  referencesLoading: boolean;
   onSelectTab: (tab: BottomDrawerTab) => void;
+  onNavigateReference: (loc: LspReferenceLocation) => void;
   onStopRun: () => void;
   onClearRun: () => void;
   onScratchpadExec: (code: string, label?: string) => Promise<void>;
@@ -37,7 +43,11 @@ export function BottomDrawer({
   scratchpadEntries,
   scratchpadVars,
   scratchpadExecuting,
+  referencesLabel,
+  referencesLocations,
+  referencesLoading,
   onSelectTab,
+  onNavigateReference,
   onStopRun,
   onClearRun,
   onScratchpadExec,
@@ -131,6 +141,24 @@ export function BottomDrawer({
             Terminal
           </button>
 
+          <button
+            type="button"
+            onClick={() => onSelectTab("references")}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs transition-colors ${
+              activeTab === "references"
+                ? "bg-[#1F2533] text-amber-300 font-medium"
+                : "text-[#8B95AB] hover:text-white hover:bg-[#1B202D]"
+            }`}
+          >
+            <MapPin className="h-3 w-3" />
+            References
+            {referencesLocations.length > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-amber-500/15 text-amber-300">
+                {referencesLocations.length}
+              </span>
+            )}
+          </button>
+
           {activeTab === "run" && runSession && (
             <span className="ml-2 text-[11px] text-[#7E8AA3] font-mono-code truncate hidden sm:inline">
               {runSession.target}
@@ -219,6 +247,16 @@ export function BottomDrawer({
           isVisible={isOpen && activeTab === "terminal"}
           restartSignal={terminalRestartSignal}
           onNotify={onNotify}
+        />
+      </div>
+
+      {/* LSP Find All References Pane */}
+      <div className={activeTab === "references" ? "flex-1 min-h-0 flex flex-col" : "hidden"}>
+        <ReferencesPanel
+          label={referencesLabel}
+          locations={referencesLocations}
+          loading={referencesLoading}
+          onNavigate={onNavigateReference}
         />
       </div>
     </section>

@@ -32,6 +32,8 @@ interface CodeEditorProps {
   lspClient?: PythonLspClient | null;
   onToggleBreakpoint?: (line: number) => void;
   onNavigateDefinition?: (target: LspDefinitionTarget) => void;
+  onFindReferences?: (line: number, col: number) => void;
+  onRenameSymbol?: (line: number, col: number, symbolHint: string) => void;
   onRunSelectionOrCell?: (code: string, label: string) => void;
   onChange: (nextValue: string) => void;
   onSave: () => void;
@@ -111,6 +113,8 @@ export function CodeEditor({
   lspClient = null,
   onToggleBreakpoint,
   onNavigateDefinition,
+  onFindReferences,
+  onRenameSymbol,
   onRunSelectionOrCell,
   onChange,
   onSave,
@@ -127,6 +131,8 @@ export function CodeEditor({
     onRun,
     onCursorChange,
     onNavigateDefinition,
+    onFindReferences,
+    onRenameSymbol,
     onToggleBreakpoint,
     onRunSelectionOrCell,
     lspClient,
@@ -137,6 +143,8 @@ export function CodeEditor({
     onRun,
     onCursorChange,
     onNavigateDefinition,
+    onFindReferences,
+    onRenameSymbol,
     onToggleBreakpoint,
     onRunSelectionOrCell,
     lspClient,
@@ -211,6 +219,9 @@ export function CodeEditor({
           filePath,
           getLspClient: () => callbacksRef.current.lspClient ?? null,
           onNavigateDefinition: (target) => callbacksRef.current.onNavigateDefinition?.(target),
+          onFindReferences: (line, col) => callbacksRef.current.onFindReferences?.(line, col),
+          onRenameSymbol: (line, col, symbolHint) =>
+            callbacksRef.current.onRenameSymbol?.(line, col, symbolHint),
         }),
       );
     }

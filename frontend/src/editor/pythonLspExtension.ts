@@ -12,6 +12,8 @@ interface PythonLspExtensionOptions {
   filePath: string;
   getLspClient: () => PythonLspClient | null;
   onNavigateDefinition: (target: LspDefinitionTarget) => void;
+  onFindReferences?: (line: number, col: number) => void;
+  onRenameSymbol?: (line: number, col: number, symbolHint: string) => void;
 }
 
 function mapLspKindToType(kind?: number): string {
@@ -101,6 +103,8 @@ export function createPythonLspExtension({
   filePath,
   getLspClient,
   onNavigateDefinition,
+  onFindReferences,
+  onRenameSymbol,
 }: PythonLspExtensionOptions): Extension {
   const completionSource = async (
     context: CompletionContext,
@@ -219,12 +223,34 @@ export function createPythonLspExtension({
     }
   });
 
-  const definitionKeymap = keymap.of([
+  const lspKeymap = keymap.of([
     {
       key: "F12",
       preventDefault: true,
       run: (view) => {
         void triggerDefinitionAtPos(view, view.state.selection.main.head);
+        return true;
+      },
+    },
+    {
+      key: "Shift-F12",
+      preventDefault: true,
+      run: (view) => {
+        const pos = view.state.selection.main.head;
+        const line = view.state.doc.lineAt(pos);
+        onFindReferences?.(line.number, pos - line.from + 1);
+        return true;
+      },
+    },
+    {
+      key: "F2",
+      preventDefault: true,
+      run: (view) => {
+        const pos = view.state.selection.main.head;
+        const line = view.state.doc.lineAt(pos);
+        const wordRange = view.state.wordAt(pos);
+        const symbolHint = wordRange ? view.state.sliceDoc(wordRange.from, wordRange.to) : "";
+        onRenameSymbol?.(line.number, pos - line.from + 1, symbolHint);
         return true;
       },
     },
@@ -245,7 +271,7 @@ export function createPythonLspExtension({
     EditorState.languageData.of(() => [{ autocomplete: completionSource }]),
     lspHover,
     dotTriggerListener,
-    definitionKeymap,
+    lspKeymap,
     ctrlClickDefinition,
   ];
 }
