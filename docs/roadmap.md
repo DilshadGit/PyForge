@@ -123,7 +123,7 @@ Building an IDE from scratch can become overwhelming if you try to build every f
 ### Phase 8: Performance, Packaging & Public Release
 *Goal: Make PyForge fast, rock-solid, easy to install, and ready for real users.*
 
-- [ ] **Tauri v2 Native Desktop Shell (`src-tauri/`):** Wrap frontend + managed Python backend sidecar (once Rust/`cargo` + `libwebkit2gtk-4.1-dev` are installed).
+- [x] **Tauri v2 Native Desktop Shell (`src-tauri/`):** Wrap frontend + managed Python backend sidecar (`cargo check`, `cargo build`, and managed sidecar `/api/health` launch verified).
 - [ ] **Performance & Stability Audit:**
   - [x] Frontend bundle code-splitting (`manualChunks` separating React, CodeMirror, xterm, and Lucide icons).
   - [ ] Startup time optimization & large-file / large-repository stress testing.
