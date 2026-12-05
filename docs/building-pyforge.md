@@ -342,3 +342,37 @@ Managed with **`cargo`** (`edition = "2021"`, `rust-version = "1.77.2"`).
 - **Documentation (`README.md`, `docs/user-guide.md`):** Documented Test Explorer, Run Configs + `.env`, Git Pull/Push/Hunks/Blame/Side-by-Side Diff, Env Package Viewer, Preset Keymaps, Plugin Installer/Widgets/Hooks/Themes, 9-language highlighting, and Windows `pywinpty` support.
 - **Release Automation (`.github/workflows/release.yml`):** Added a `v*` tag-triggered GitHub Actions matrix (`ubuntu-latest`, `windows-latest`, `macos-latest`) building the PyInstaller sidecar + Tauri v2 installers via `tauri-apps/tauri-action@v0` into a draft GitHub Release.
 - **Version Alignment (`1.3.0`):** Bumped `backend/pyforge/__init__.py`, `backend/pyproject.toml`, `backend/uv.lock`, `frontend/package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json` to `1.3.0`.
+
+### Chapter 31: Ruff Auto-Fix & Linux Desktop Rendering Fix (`feat/ruff-autofix`)
+*Goal: Fix WebKitGTK/Vite production blank-screen rendering on Linux and let users auto-fix Ruff lint issues with one click.*
+- **Desktop & Frontend Build Fixes (`src-tauri/src/main.rs`, `frontend/vite.config.ts`):**
+  - Set `WEBKIT_DISABLE_DMABUF_RENDERER=1` before `pyforge_desktop_lib::run()` on Linux to prevent WebKitGTK DMA-BUF blank windows.
+  - Updated `manualChunks` in `vite.config.ts` to keep `@replit/codemirror-vim`, `style-mod`, `w3c-keyname`, `crelt`, and `@marijn/*` inside `vendor-codemirror-core`, eliminating the circular chunk dependency that broke JavaScriptCore in production builds.
+- **Backend (`schemas.py`, `services/ruff_service.py`, `api/ruff.py`, `tests/test_api.py`):**
+  - Added `RuffFixRequest`/`RuffFixResponse`, shared `_run_ruff()` helper, `RuffService.fix_code()` (`ruff check --fix --stdin-filename ... -`), and `POST /api/ruff/fix`.
+- **Frontend (`types.ts`, `api.ts`, `ProblemsPopover.tsx`, `App.tsx`):**
+  - Added `pyforgeApi.ruffFix()`, **Fix All (`N`)** button in `ProblemsPopover.tsx`, and Command Forge action in `App.tsx`.
+
+### Chapter 32: In-App 1-Click Desktop Upgrade (`feat/in-app-updater`)
+*Goal: Enable signed in-app desktop upgrades directly from GitHub Releases.*
+- **Tauri Shell (`src-tauri/Cargo.toml`, `src-tauri/src/lib.rs`, `capabilities/default.json`, `tauri.conf.json`):**
+  - Registered `tauri-plugin-updater` and `tauri-plugin-process`, enabled `updater:default` and `process:allow-restart` permissions, and configured `createUpdaterArtifacts: true` + `plugins.updater` (`pubkey` + `latest.json` endpoint).
+- **Release Signing (`.github/workflows/release.yml`):** Passed `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` to `tauri-apps/tauri-action@v0`.
+- **Frontend (`package.json`, `tauriBridge.ts`, `SettingsModal.tsx`, `App.tsx`):**
+  - Added `installTauriUpdate()` with download progress tracking and `.deb`/browser fallback, plus **Upgrade & Restart** in `SettingsModal.tsx`.
+
+### Chapter 33: New Python Project Wizard (`feat/new-project-wizard`)
+*Goal: Let users scaffold complete Python projects with virtualenvs, frameworks, docs, and Git/GitHub in one step.*
+- **Backend (`schemas.py`, `services/project_scaffold_service.py`, `api/deps.py`, `api/workspace.py`, `tests/test_api.py`):**
+  - Built `ProjectScaffoldService` with 6 templates (`python`, `fastapi`, `flask`, `django`, `typer`, `datascience`), automatic `.venv` creation, `pip install --upgrade pip`, framework package installation, `README.md`/`.gitignore`/`pyproject.toml` generation, and `git init` / `gh repo create`.
+  - Exposed `GET /api/workspace/templates` and `POST /api/workspace/create` (auto-opening the new workspace).
+- **Frontend (`types.ts`, `api.ts`, `NewProjectModal.tsx`, `App.tsx`):**
+  - Created `NewProjectModal.tsx` with native folder picking, framework cards, environment/Git toggles, and wired it to the Welcome screen and Command Forge.
+
+### Chapter 34: Python Packages Browser (`feat/packages-browser`)
+*Goal: Provide a dedicated Activity Rail view to browse, install, upgrade, and uninstall Python libraries.*
+- **Backend (`schemas.py`, `services/env_service.py`, `api/envs.py`, `tests/test_env_packages.py`):**
+  - Added `CatalogPackageInfo`, `_POPULAR_PACKAGES`, `list_catalog()`, shared `_run_pip_action()`, `upgrade_package()`, and `uninstall_package()`.
+  - Exposed `GET /api/envs/catalog`, `POST /api/envs/upgrade`, and `POST /api/envs/uninstall`.
+- **Frontend (`types.ts`, `api.ts`, `PackagesPanel.tsx`, `App.tsx`):**
+  - Added `PackagesPanel.tsx` with **Library** & **Installed** tabs, search filter, custom `pip install`, and 1-click Install / Upgrade / Uninstall buttons in the Activity Rail.

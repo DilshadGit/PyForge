@@ -33,3 +33,25 @@ def test_list_env_packages_and_reject_invalid_install(tmp_path: Path) -> None:
             headers=headers,
         )
         assert bad.status_code == 400
+
+        # Catalog lists popular packages with installed status
+        cat = client.get("/api/envs/catalog", headers=headers)
+        assert cat.status_code == 200
+        cat_items = cat.json()
+        assert any(item["name"] == "fastapi" and item["installed"] is True for item in cat_items)
+        assert any(item["name"] == "pytest" and item["installed"] is True for item in cat_items)
+
+        # Upgrade and uninstall also validate package spec
+        bad_up = client.post(
+            "/api/envs/upgrade",
+            json={"package": "--bad-flag"},
+            headers=headers,
+        )
+        assert bad_up.status_code == 400
+
+        bad_un = client.post(
+            "/api/envs/uninstall",
+            json={"package": ";rm -rf"},
+            headers=headers,
+        )
+        assert bad_un.status_code == 400

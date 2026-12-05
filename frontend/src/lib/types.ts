@@ -77,6 +77,14 @@ export interface EnvPackageInstallResponse {
   output: string;
 }
 
+export interface CatalogPackageInfo {
+  name: string;
+  category: string;
+  description: string;
+  installed: boolean;
+  installed_version: string | null;
+}
+
 export type RunMode = "file" | "module" | "pytest";
 
 export interface RunSessionInfo {
@@ -463,7 +471,7 @@ export interface WorkspaceSessionState {
   open_tabs: string[];
   active_tab: string | null;
   breakpoints: Record<string, number[]>;
-  sidebar_view: "explorer" | "search" | "git" | "debug" | "tests" | "plugins";
+  sidebar_view: "explorer" | "search" | "git" | "debug" | "tests" | "plugins" | "packages";
   drawer_open: boolean;
   drawer_tab: "run" | "scratchpad" | "terminal";
 }

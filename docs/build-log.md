@@ -180,13 +180,18 @@ A numbered, chronological index of every milestone and feature built in **PyForg
     - **Commit:** `feat(workspace): add New Python Project Wizard with frameworks, venv, and Git/GitHub setup`
     - **Contents:** Added `ProjectScaffoldService` (`GET /api/workspace/templates`, `POST /api/workspace/create`) with 6 templates (Plain Python, FastAPI, Flask, Django, CLI Typer, Data Science), auto `.venv` + latest `pip` + package install, `README.md`/`.gitignore`/`pyproject.toml`, Git/GitHub CLI setup, and `NewProjectModal.tsx`.
 
+35. **Python Packages Browser (`v1.4.0`)**
+    - **Branch:** `feat/packages-browser`
+    - **Contents:** Added `CatalogPackageInfo`, `_POPULAR_PACKAGES`, `EnvironmentService.list_catalog()`, shared `_run_pip_action()`, `upgrade_package()`, `uninstall_package()`, `GET /api/envs/catalog`, `POST /api/envs/upgrade`, `POST /api/envs/uninstall`, `test_env_packages.py` coverage, and `PackagesPanel.tsx` (**Library** & **Installed** tabs, search, custom `pip install`, 1-click Install / Upgrade / Uninstall) in the Activity Rail.
+
 ---
 
 ## Where We Stopped (`v1.4.0` Next Steps)
 
-- **Current `main`:** `8b2d8c1` (clean, synced with `origin/main`).
+- **Done so far for `v1.4.0`:**
+  - [x] **New Python Project Wizard** (`feat/new-project-wizard`, merged to `main`).
+  - [x] **Python Packages Browser** (`feat/packages-browser`, ready to commit & merge to `main`).
 - **Next to build for `v1.4.0`:**
-  1. **Python Packages Browser:** Dedicated Packages panel/view to list installed packages, browse/search popular Python libraries, and install/upgrade/uninstall (plus `pip --upgrade`) with one click.
-  2. **Direct In-App Upgrade Button + Error Alert Banners:** Make the status-bar `Update v...` button trigger 1-click upgrade directly and add clearer error alert banners on run/syntax failures.
-  3. **Spell Check:** Lightweight spell-checking for Markdown (`README.md`, `docs/`) and Python comments/docstrings.
-  4. **Finalize `v1.4.0` Release:** Bump versions to `1.4.0`, update `README.md` / `docs/user-guide.md`, rebuild & upgrade local `.deb`, and push tag `v1.4.0` (after adding `TAURI_SIGNING_PRIVATE_KEY` from `/home/monika/.tauri/pyforge.key` to GitHub Secrets).
+  1. **Direct In-App Upgrade Button + Error Alert Banners:** Make the status-bar `Update v...` button trigger 1-click upgrade directly and add clearer error alert banners on run/syntax failures.
+  2. **Spell Check:** Lightweight spell-checking for Markdown (`README.md`, `docs/`) and Python comments/docstrings.
+  3. **Finalize `v1.4.0` Release:** Bump versions to `1.4.0`, rebuild & upgrade local `.deb`, and push tag `v1.4.0` (after adding `TAURI_SIGNING_PRIVATE_KEY` from `/home/monika/.tauri/pyforge.key` to GitHub Secrets).

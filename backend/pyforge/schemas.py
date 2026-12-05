@@ -106,6 +106,14 @@ class EnvPackageInstallResponse(BaseModel):
     output: str
 
 
+class CatalogPackageInfo(BaseModel):
+    name: str
+    category: str
+    description: str
+    installed: bool = False
+    installed_version: str | None = None
+
+
 class RunStartRequest(BaseModel):
     mode: Literal["file", "module", "pytest"] = "file"
     target: str = Field(..., min_length=1)
@@ -609,7 +617,9 @@ class WorkspaceSessionState(BaseModel):
     open_tabs: list[str] = Field(default_factory=list)
     active_tab: str | None = None
     breakpoints: dict[str, list[int]] = Field(default_factory=dict)
-    sidebar_view: Literal["explorer", "search", "git", "debug", "tests", "plugins"] = "explorer"
+    sidebar_view: Literal["explorer", "search", "git", "debug", "tests", "plugins", "packages"] = (
+        "explorer"
+    )
     drawer_open: bool = False
     drawer_tab: Literal["run", "scratchpad", "terminal"] = "run"
 

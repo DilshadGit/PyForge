@@ -54,8 +54,8 @@ Open `http://127.0.0.1:5173`, click **Open Folder**, and enter the absolute path
 
 ## 3. Core Workflows
 
-### Smart Python Environment Ribbon & Package Viewer
-Located in the bottom-left status bar next to the Git branch indicator. PyForge automatically discovers `uv`, `.venv`, `poetry`, `conda`, and system interpreters for the open workspace. Switch to the **Packages** tab in the popover to filter installed packages or run `pip install` / `uv pip install` directly into the active environment. Switching environments immediately updates:
+### Smart Python Environment Ribbon & Packages Browser
+Located in the bottom-left status bar next to the Git branch indicator. PyForge automatically discovers `uv`, `.venv`, `poetry`, `conda`, and system interpreters for the open workspace. Use the **Packages** tab in the popover—or open the dedicated **Python Packages** (`Package`) view in the left Activity Rail—to browse the **Library** catalog, filter installed packages, and **Install / Upgrade / Uninstall** packages (including `pip`) directly into the active environment. Switching environments immediately updates:
 - **`basedpyright` LSP** type resolution and autocomplete
 - **Run, Saved Run Configurations & `pytest` Test Explorer**
 - **Visual Python Debugger (`debugpy`)**
@@ -66,9 +66,12 @@ Located in the bottom-left status bar next to the Git branch indicator. PyForge 
 - Click the **Run Configuration** dropdown or sliders button next to **Run** to save named profiles (`file`, `module`, or `pytest`), custom CLI args, working directory, and a `.env` file injected into both Run and Debug sessions.
 - Open the **Test Explorer** (`FlaskConical`) in the Activity Rail to discover `pytest` tests, run all/file/single tests, inspect pass/fail/skip durations, and click any failure to jump directly to the traceback line.
 
-### Ruff Linting & Formatting
+### New Python Project Wizard
+Click **New Project** on the welcome screen (or run **New Python Project Wizard...** in Command Forge) to create a new project folder with your choice of template (**Plain Python**, **FastAPI**, **Flask**, **Django**, **CLI (Typer)**, or **Data Science (Lab)**), automatic `.venv` creation, latest `pip` upgrade, framework package installation, generated `README.md` / `.gitignore` / `pyproject.toml`, and optional `git init` + GitHub repo creation (`gh`).
+
+### Ruff Linting, Auto-Fix & Formatting
 - Live wavy underlines (`amber` for warnings, `rose` for errors) appear as you type in `.py` files, with hover rule badges (`F401`, `E501`, etc.).
-- Click **`Ruff: N`** in the status bar to browse and jump directly to problems.
+- Click **`Ruff: N`** in the status bar to browse and jump directly to problems, or click **Fix All (`N`)** (or run **Fix Auto-Fixable Issues in Active Python File** in Command Forge) to apply safe Ruff fixes automatically.
 - Toggle **`Fmt: On/Off`** in the status bar or **Settings (`Ctrl+,`)** for automatic Ruff formatting on save.
 
 ### Visual Python Debugger (`debugpy`)

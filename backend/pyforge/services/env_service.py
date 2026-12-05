@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Literal
 
 from pyforge.schemas import (
+    CatalogPackageInfo,
     EnvPackageInfo,
     EnvPackageInstallResponse,
     EnvPackagesResponse,
@@ -20,6 +21,27 @@ from pyforge.schemas import (
 )
 
 _PKG_SPEC_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._\-\[\],=<>!~ ]*$")
+
+_POPULAR_PACKAGES: list[tuple[str, str, str]] = [
+    ("pip", "Core", "Python package installer (keep up to date)"),
+    ("fastapi", "Web & API", "Modern high-performance async web API framework"),
+    ("uvicorn", "Web & API", "Lightning-fast ASGI server for FastAPI"),
+    ("flask", "Web & API", "Lightweight WSGI web application framework"),
+    ("django", "Web & API", "Full-featured Python web framework"),
+    ("httpx", "Web & API", "Next-generation async & sync HTTP client"),
+    ("requests", "Web & API", "Simple HTTP library for Python"),
+    ("pydantic", "Data & Validation", "Data validation using Python type hints"),
+    ("sqlalchemy", "Database", "Python SQL toolkit and Object Relational Mapper"),
+    ("numpy", "Data & AI", "Fundamental package for scientific computing"),
+    ("pandas", "Data & AI", "Fast, flexible data analysis and manipulation"),
+    ("matplotlib", "Data & AI", "Comprehensive library for static and interactive plots"),
+    ("scikit-learn", "Data & AI", "Machine learning tools built on NumPy & SciPy"),
+    ("typer", "CLI & Tools", "Build great CLIs easily with Python type hints"),
+    ("rich", "CLI & Tools", "Rich text, tables, and progress bars in the terminal"),
+    ("pytest", "Testing & Quality", "Feature-rich Python testing framework"),
+    ("ruff", "Testing & Quality", "Extremely fast Python linter and code formatter"),
+    ("python-dotenv", "Utilities", "Read key-value pairs from .env files"),
+]
 
 EnvKind = Literal["uv", "venv", "poetry", "conda", "system"]
 
@@ -166,16 +188,39 @@ class EnvironmentService:
         ]
         return EnvPackagesResponse(executable=str(exe), packages=packages)
 
-    async def install_package(self, executable: str, package: str) -> EnvPackageInstallResponse:
+    async def list_catalog(self, executable: str) -> list[CatalogPackageInfo]:
+        installed_res = await self.list_packages(executable)
+        installed_map = {pkg.name.lower(): pkg.version for pkg in installed_res.packages}
+        return [
+            CatalogPackageInfo(
+                name=name,
+                category=category,
+                description=description,
+                installed=name.lower() in installed_map,
+                installed_version=installed_map.get(name.lower()),
+            )
+            for name, category, description in _POPULAR_PACKAGES
+        ]
+
+    @staticmethod
+    def _validate_pkg_spec(package: str) -> str:
         spec = package.strip()
         if not spec or spec.startswith("-") or not _PKG_SPEC_RE.match(spec):
             raise ValueError(f"Invalid package specifier: {package}")
+        return spec
 
+    async def _run_pip_action(
+        self,
+        executable: str,
+        spec: str,
+        pip_args: list[str],
+        uv_args: list[str],
+    ) -> EnvPackageInstallResponse:
         exe = Path(executable)
         if not exe.exists():
             raise FileNotFoundError(f"Python interpreter not found: {executable}")
 
-        cmd = [str(exe), "-m", "pip", "install", spec]
+        cmd = [str(exe), "-m", "pip", *pip_args]
         proc = await asyncio.create_subprocess_exec(
             *cmd,
             stdout=asyncio.subprocess.PIPE,
@@ -189,7 +234,7 @@ class EnvironmentService:
             return EnvPackageInstallResponse(
                 ok=False,
                 package=spec,
-                output="Package installation timed out after 120s",
+                output="Package operation timed out after 120s",
             )
 
         out_text = stdout.decode("utf-8", errors="replace").strip()
@@ -199,7 +244,7 @@ class EnvironmentService:
                 uv_proc = await asyncio.create_subprocess_exec(
                     uv_bin,
                     "pip",
-                    "install",
+                    *uv_args,
                     "--python",
                     str(exe),
                     spec,
@@ -219,11 +264,27 @@ class EnvironmentService:
                     return EnvPackageInstallResponse(
                         ok=False,
                         package=spec,
-                        output="uv pip install timed out after 120s",
+                        output="uv pip operation timed out after 120s",
                     )
 
         return EnvPackageInstallResponse(
             ok=proc.returncode == 0,
             package=spec,
             output=out_text,
+        )
+
+    async def install_package(self, executable: str, package: str) -> EnvPackageInstallResponse:
+        spec = self._validate_pkg_spec(package)
+        return await self._run_pip_action(executable, spec, ["install", spec], ["install"])
+
+    async def upgrade_package(self, executable: str, package: str) -> EnvPackageInstallResponse:
+        spec = self._validate_pkg_spec(package)
+        return await self._run_pip_action(
+            executable, spec, ["install", "--upgrade", spec], ["install", "--upgrade"]
+        )
+
+    async def uninstall_package(self, executable: str, package: str) -> EnvPackageInstallResponse:
+        spec = self._validate_pkg_spec(package)
+        return await self._run_pip_action(
+            executable, spec, ["uninstall", "-y", spec], ["uninstall"]
         )

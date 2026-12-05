@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 
 from pyforge.api.deps import AppState, get_state, verify_token
 from pyforge.schemas import (
+    CatalogPackageInfo,
     EnvPackageInstallRequest,
     EnvPackageInstallResponse,
     EnvPackagesResponse,
@@ -71,6 +72,43 @@ async def install_env_package(
     exe = state.active_env or sys.executable
     try:
         return await state.envs.install_package(exe, body.package)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+@router.get("/catalog", response_model=list[CatalogPackageInfo])
+async def list_env_catalog(state: AppState = Depends(get_state)) -> list[CatalogPackageInfo]:
+    exe = state.active_env or sys.executable
+    try:
+        return await state.envs.list_catalog(exe)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+@router.post("/upgrade", response_model=EnvPackageInstallResponse)
+async def upgrade_env_package(
+    body: EnvPackageInstallRequest,
+    state: AppState = Depends(get_state),
+) -> EnvPackageInstallResponse:
+    exe = state.active_env or sys.executable
+    try:
+        return await state.envs.upgrade_package(exe, body.package)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+@router.post("/uninstall", response_model=EnvPackageInstallResponse)
+async def uninstall_env_package(
+    body: EnvPackageInstallRequest,
+    state: AppState = Depends(get_state),
+) -> EnvPackageInstallResponse:
+    exe = state.active_env or sys.executable
+    try:
+        return await state.envs.uninstall_package(exe, body.package)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     except FileNotFoundError as exc:

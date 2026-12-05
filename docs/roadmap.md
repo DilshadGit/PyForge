@@ -161,6 +161,13 @@ Building an IDE from scratch can become overwhelming if you try to build every f
 2. **Second — High-Impact Python IDE Upgrades (`v1.1`):**
    - **Structured `pytest` Test Explorer:** Parse pass/fail/skip results into a clickable tree with jump-to-traceback.
    - **Saved Run Configurations + `.env` Loader:** Named run profiles with custom args, working directory, and `.env` injection.
-3. **Third — Git & Editor Polish (`v1.2`):**
-   - **Git Pull/Push & Hunk Staging:** Complete daily Git workflows without leaving the workbench.
-   - **TOML / YAML / JS / TS Syntax Highlighting:** Expand CodeMirror 6 modes for `pyproject.toml`, config files, and full-stack projects.
+3. **Third — Git & Editor Polish (`v1.2`–`v1.3` ✅ Done):**
+   - **Git Pull/Push, Hunk Staging, Inline Blame & Side-by-Side Diff:** Complete daily Git workflows without leaving the workbench.
+   - **Multi-Language Highlighting & Preset Keymaps:** TOML / YAML / JS / TS / HTML / CSS modes, Default / VS Code / PyCharm / Vim keymaps, Plugin Installer/Widgets/Hooks/Themes, Windows `pywinpty`, and cross-platform GitHub Release workflow.
+4. **Fourth — Project & Package Productivity (`v1.4.0` 🚧 In Progress):**
+   - [x] **Ruff Auto-Fix & Linux Desktop Rendering Fix** (`POST /api/ruff/fix`, **Fix All** UI, `WEBKIT_DISABLE_DMABUF_RENDERER=1`, Vite chunk fix).
+   - [x] **In-App 1-Click Desktop Upgrade** (`tauri-plugin-updater` + signed GitHub Releases).
+   - [x] **New Python Project Wizard** (6 framework templates, auto `.venv` + latest `pip`, `README.md`/`.gitignore`, Git/GitHub setup).
+   - [x] **Python Packages Browser** (dedicated Activity Rail **Library** & **Installed** view with Install/Upgrade/Uninstall).
+   - [ ] **Direct Header/Status-Bar Upgrade Action & Error Alert Banners**
+   - [ ] **Spell Check for Comments, Docstrings & Markdown**

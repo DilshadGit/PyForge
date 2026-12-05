@@ -1,4 +1,5 @@
 import type {
+  CatalogPackageInfo,
   CrashReportsResponse,
   DebugActionKind,
   DebugBreakpointSpec,
@@ -181,8 +182,22 @@ export const pyforgeApi = {
 
   listEnvPackages: () => request<EnvPackagesResponse>("/api/envs/packages"),
 
+  listEnvCatalog: () => request<CatalogPackageInfo[]>("/api/envs/catalog"),
+
   installEnvPackage: (pkg: string) =>
     request<EnvPackageInstallResponse>("/api/envs/install", {
+      method: "POST",
+      body: JSON.stringify({ package: pkg }),
+    }),
+
+  upgradeEnvPackage: (pkg: string) =>
+    request<EnvPackageInstallResponse>("/api/envs/upgrade", {
+      method: "POST",
+      body: JSON.stringify({ package: pkg }),
+    }),
+
+  uninstallEnvPackage: (pkg: string) =>
+    request<EnvPackageInstallResponse>("/api/envs/uninstall", {
       method: "POST",
       body: JSON.stringify({ package: pkg }),
     }),

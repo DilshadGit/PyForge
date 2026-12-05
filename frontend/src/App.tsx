@@ -7,6 +7,7 @@ import {
   FlaskConical,
   FolderOpen,
   GitBranch,
+  Package,
   Play,
   Puzzle,
   Rows2,
@@ -22,6 +23,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CodeEditor, type EditorJumpTarget } from "./editor/CodeEditor";
 import { type BreakpointMeta, DebugPanel } from "./features/debug/DebugPanel";
 import { EnvRibbon } from "./features/env-ribbon/EnvRibbon";
+import { PackagesPanel } from "./features/envs/PackagesPanel";
 import { FileExplorer } from "./features/explorer/FileExplorer";
 import { BranchSwitcher } from "./features/git/BranchSwitcher";
 import { DiffViewer } from "./features/git/DiffViewer";
@@ -105,7 +107,7 @@ interface OpenTab {
   mtime: number;
 }
 
-type SidebarView = "explorer" | "search" | "git" | "debug" | "tests" | "plugins";
+type SidebarView = "explorer" | "search" | "git" | "debug" | "tests" | "plugins" | "packages";
 
 function basename(path: string): string {
   const parts = path.split("/");
@@ -2110,6 +2112,12 @@ export function App() {
         run: () => setNewProjectModalOpen(true),
       },
       {
+        id: "view.packages",
+        category: "Python",
+        label: "Open Python Packages Browser",
+        run: () => setSidebarView("packages"),
+      },
+      {
         id: "workspace.open",
         category: "Workspace",
         label: "Open Project Folder...",
@@ -2462,6 +2470,21 @@ export function App() {
 
           <button
             type="button"
+            title="Python Packages"
+            aria-label="Python Packages"
+            aria-pressed={sidebarView === "packages"}
+            onClick={() => setSidebarView("packages")}
+            className={`p-2 rounded-md transition-colors ${
+              sidebarView === "packages"
+                ? "bg-amber-500/15 text-amber-400"
+                : "text-[#6F7B94] hover:text-white hover:bg-[#1C202C]"
+            }`}
+          >
+            <Package className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
             title="Python Plugins"
             aria-label="Python Plugins"
             aria-pressed={sidebarView === "plugins"}
@@ -2587,6 +2610,11 @@ export function App() {
               onJumpToLocation={(file, line) => void handleOpenFile(file, line ?? 1, 1)}
             />
           </aside>
+        ) : sidebarView === "packages" ? (
+          <PackagesPanel
+            activeEnvExecutable={workspace?.active_env ?? null}
+            onNotify={notify}
+          />
         ) : (
           <PluginsPanel
             plugins={plugins}
