@@ -187,3 +187,14 @@ Managed with **`cargo`** (`edition = "2021"`, `rust-version = "1.77.2"`).
   - Generalized `PythonLspClient` with a `language` parameter connecting to `/ws/lsp/{language}`.
   - Updated `CodeEditor.tsx` and `App.tsx` to match open file extensions against enabled & installed LSP servers and lazily connect their WebSocket clients.
   - Added a **Language Servers (LSP)** management section in `SettingsModal.tsx` (`Ctrl+,`) with live `Running` / `Installed` / `Not found` badges, enable/disable toggles, custom server form, and delete button for custom entries.
+
+### Chapter 15: Cross-Platform Sidecar Packaging (`feat/sidecar-packaging`)
+*Goal: Package the Python FastAPI Core Engine into a standalone sidecar binary and wire it into Tauri v2's installer bundle.*
+- **Packaging Tooling (`pyinstaller` via `uv --with pyinstaller`):** Used `uv run --directory backend --with pyinstaller` in `scripts/build-sidecar.sh` so release builds don't bloat normal dev `.venv` dependencies.
+- **Backend (`backend/pyforge/main.py`, `backend/pyforge_sidecar.py`):**
+  - Updated `run_cli()` to pass the `app` ASGI instance directly (instead of the `"pyforge.main:app"` import string) and disable `reload` when running frozen under PyInstaller (`getattr(sys, "frozen", False)`).
+  - Added `backend/pyforge_sidecar.py` as the PyInstaller entry point.
+- **Tauri & Build Scripts (`src-tauri/tauri.bundle.conf.json`, `src-tauri/src/sidecar.rs`, `scripts/build-sidecar.sh`, `scripts/build-desktop.sh`, `.gitignore`):**
+  - Added `scripts/build-sidecar.sh` to detect the Rust host triple via `rustc -vV`, build `--onefile` `pyforge-backend`, and copy it to `src-tauri/binaries/pyforge-backend-<target-triple>`.
+  - Added `src-tauri/tauri.bundle.conf.json` (`bundle.externalBin`) and `scripts/build-desktop.sh` to build `.deb` / `.AppImage` installers with the bundled sidecar.
+  - Updated `src-tauri/src/sidecar.rs` to check `pyforge-backend.exe` on Windows and added unit tests for `find_free_port` and `generate_session_token`.

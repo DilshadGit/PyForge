@@ -57,5 +57,15 @@ Generated installers appear under:
 - `src-tauri/target/release/bundle/deb/PyForge_0.9.0_amd64.deb`
 - `src-tauri/target/release/bundle/appimage/PyForge_0.9.0_amd64.AppImage`
 
-### Optional: Bundling a Standalone Python Backend Binary
-For distributing PyForge to machines without a local Python environment, package `backend/` into a standalone `pyforge-backend` binary (e.g., via PyInstaller) and place it next to the compiled `pyforge-desktop` binary — `src-tauri/src/sidecar.rs` automatically detects and launches a sibling `pyforge-backend` executable first.
+### Bundling a Standalone Python Backend Sidecar
+For distributing PyForge to machines without `uv` or a local Python environment, use the automated build scripts:
+
+```bash
+# Build only the standalone PyInstaller sidecar binary into src-tauri/binaries/
+./scripts/build-sidecar.sh
+
+# Build the standalone sidecar AND package .deb / .AppImage with externalBin enabled
+./scripts/build-desktop.sh
+```
+
+`scripts/build-desktop.sh` uses `src-tauri/tauri.bundle.conf.json` (`bundle.externalBin`) so Tauri bundles the target-triple `pyforge-backend` executable right beside `pyforge-desktop`, where `src-tauri/src/sidecar.rs` automatically detects and launches it first.

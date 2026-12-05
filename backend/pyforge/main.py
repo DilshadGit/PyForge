@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Any
 
 import uvicorn
 from fastapi import FastAPI
@@ -81,11 +83,13 @@ app = create_app()
 
 def run_cli() -> None:
     cfg = Settings()
+    is_frozen = getattr(sys, "frozen", False)
+    target: Any = app if (is_frozen or not cfg.dev_mode) else "pyforge.main:app"
     uvicorn.run(
-        "pyforge.main:app",
+        target,
         host=cfg.host,
         port=cfg.port,
-        reload=cfg.dev_mode,
+        reload=cfg.dev_mode and not is_frozen,
         timeout_graceful_shutdown=3,
         log_level="info",
     )

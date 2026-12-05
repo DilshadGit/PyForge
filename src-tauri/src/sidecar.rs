@@ -45,7 +45,12 @@ fn resolve_backend_command() -> (String, Vec<String>, Option<PathBuf>) {
     // 1. Standalone packaged sidecar next to the PyForge desktop executable
     if let Ok(exe_path) = std::env::current_exe() {
         if let Some(exe_dir) = exe_path.parent() {
-            let bundled = exe_dir.join("pyforge-backend");
+            let sidecar_name = if cfg!(target_os = "windows") {
+                "pyforge-backend.exe"
+            } else {
+                "pyforge-backend"
+            };
+            let bundled = exe_dir.join(sidecar_name);
             if bundled.exists() {
                 return (bundled.to_string_lossy().into_owned(), vec![], Some(exe_dir.to_path_buf()));
             }
@@ -164,5 +169,25 @@ impl SidecarManager {
 impl Drop for SidecarManager {
     fn drop(&mut self) {
         self.shutdown();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn allocates_non_zero_ephemeral_port() {
+        let port = find_free_port().expect("should allocate free localhost port");
+        assert!(port > 0);
+    }
+
+    #[test]
+    fn generates_64_char_hex_session_token() {
+        let token_a = generate_session_token();
+        let token_b = generate_session_token();
+        assert_eq!(token_a.len(), 64);
+        assert!(token_a.chars().all(|c| c.is_ascii_hexdigit()));
+        assert_ne!(token_a, token_b);
     }
 }

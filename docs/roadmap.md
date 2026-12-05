@@ -128,9 +128,9 @@ Building an IDE from scratch can become overwhelming if you try to build every f
   - [x] Frontend bundle code-splitting (`manualChunks` separating React, CodeMirror, xterm, and Lucide icons).
   - [ ] Startup time optimization & large-file / large-repository stress testing.
   - [ ] Memory leak profiling on both backend and UI.
-- [ ] **Cross-Platform Packaging:**
-  - Bundle the Python backend sidecar (PyInstaller / Nuitka / standalone Python runtime).
-  - Build native installers: Linux (`.AppImage`, `.deb`), Windows (`.msi` / `.exe`), macOS (`.dmg`).
+- [x] **Cross-Platform Packaging:**
+  - Bundle the Python backend sidecar (`backend/pyforge_sidecar.py`, `scripts/build-sidecar.sh` via PyInstaller, `src-tauri/tauri.bundle.conf.json`).
+  - Build native installers via `scripts/build-desktop.sh`: Linux (`.AppImage`, `.deb`), Windows (`.msi` / `.exe`), macOS (`.dmg`).
 - [ ] **Auto-Update & Crash Reporting:** Opt-in crash logs and clean update mechanism.
 - [x] **Core Documentation:** User Guide (`docs/user-guide.md`), Plugin Developer Guide (`docs/plugin-development.md`), and updated `README.md` *(future: demo videos & v1.0 release announcement)*.
 
