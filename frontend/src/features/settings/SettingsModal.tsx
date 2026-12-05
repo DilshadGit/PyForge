@@ -1,4 +1,4 @@
-import { Plus, RefreshCw, Server, Settings, ShieldAlert, Trash2, X } from "lucide-react";
+import { Download, Plus, RefreshCw, Server, Settings, ShieldAlert, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import type {
   CrashReportsResponse,
@@ -18,6 +18,10 @@ interface SettingsModalProps {
   updateInfo?: UpdateCheckResponse | null;
   checkingUpdates?: boolean;
   onCheckUpdates?: () => Promise<void> | void;
+  onInstallUpdate?: () => Promise<void> | void;
+  installingUpdate?: boolean;
+  updateProgress?: number | null;
+  updateInstallMessage?: string | null;
   crashReports?: CrashReportsResponse | null;
   onRefreshCrashReports?: () => Promise<void> | void;
   onClearCrashReports?: () => Promise<void> | void;
@@ -34,6 +38,10 @@ export function SettingsModal({
   updateInfo = null,
   checkingUpdates = false,
   onCheckUpdates,
+  onInstallUpdate,
+  installingUpdate = false,
+  updateProgress = null,
+  updateInstallMessage = null,
   crashReports = null,
   onRefreshCrashReports,
   onClearCrashReports,
@@ -475,23 +483,45 @@ export function SettingsModal({
             </div>
 
             {updateInfo && (
-              <div className="rounded-lg border border-[#252B3B] bg-[#0F1115] px-2.5 py-2 text-[11px] flex items-center justify-between gap-2">
-                <span className="text-[#9AA5BE]">
-                  {updateInfo.update_available && updateInfo.latest_version
-                    ? `Update available: v${updateInfo.latest_version} (current v${updateInfo.current_version})`
-                    : updateInfo.error
-                      ? `Update check offline (${updateInfo.error})`
-                      : `Up to date (v${updateInfo.current_version})`}
-                </span>
-                {updateInfo.update_available && updateInfo.release_url && (
-                  <a
-                    href={updateInfo.release_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-amber-400 hover:underline font-medium shrink-0"
-                  >
-                    View Release
-                  </a>
+              <div className="rounded-lg border border-[#252B3B] bg-[#0F1115] px-2.5 py-2 text-[11px] space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#9AA5BE]">
+                    {updateInfo.update_available && updateInfo.latest_version
+                      ? `Update available: v${updateInfo.latest_version} (current v${updateInfo.current_version})`
+                      : updateInfo.error
+                        ? `Update check offline (${updateInfo.error})`
+                        : `Up to date (v${updateInfo.current_version})`}
+                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {updateInfo.update_available && onInstallUpdate && (
+                      <button
+                        type="button"
+                        disabled={installingUpdate}
+                        onClick={() => void onInstallUpdate()}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 hover:bg-amber-500/25 disabled:opacity-50 font-medium transition-colors"
+                      >
+                        <Download className="h-3 w-3" />
+                        {installingUpdate
+                          ? updateProgress !== null
+                            ? `Installing ${updateProgress}%...`
+                            : "Downloading..."
+                          : "Upgrade & Restart"}
+                      </button>
+                    )}
+                    {updateInfo.update_available && updateInfo.release_url && (
+                      <a
+                        href={updateInfo.release_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-amber-400 hover:underline font-medium shrink-0"
+                      >
+                        View Release
+                      </a>
+                    )}
+                  </div>
+                </div>
+                {updateInstallMessage && (
+                  <div className="text-[10px] text-[#8B95AB]">{updateInstallMessage}</div>
                 )}
               </div>
             )}

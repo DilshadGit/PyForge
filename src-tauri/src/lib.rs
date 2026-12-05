@@ -14,6 +14,8 @@ pub fn run() {
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(sidecar)
         .invoke_handler(tauri::generate_handler![get_backend_connection])
         .build(tauri::generate_context!())

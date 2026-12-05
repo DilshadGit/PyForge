@@ -14,6 +14,8 @@ This guide explains the best way to install and run **PyForge** on **Linux**, **
 
 > **Recommendation:** For normal daily work on any PC, **download and install the desktop app locally** rather than running from a live dev server. PyForge needs direct access to your local filesystem, Python virtualenvs (`.venv`, `uv`, `conda`), `basedpyright`, `ruff`, `debugpy`, and OS shell/PTY.
 
+> **In-App Upgrades:** When a new signed GitHub Release is available, open **Settings (`Ctrl+,`) → Updates → Upgrade & Restart** to download and relaunch automatically (supported natively on Linux `.AppImage`, Windows `.msi`/`.exe`, and macOS `.app`/`.dmg`; Linux `.deb` installs upgrade via `sudo dpkg -i`).
+
 ---
 
 ## 1. Install from GitHub Releases (All Operating Systems)

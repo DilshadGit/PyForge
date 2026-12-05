@@ -50,7 +50,7 @@ import {
   type LspReferenceLocation,
   PythonLspClient,
 } from "./lib/lspClient";
-import { bootstrapTauriBackend, isTauriRuntime } from "./lib/tauriBridge";
+import { bootstrapTauriBackend, installTauriUpdate, isTauriRuntime } from "./lib/tauriBridge";
 import type {
   CrashReportsResponse,
   DebugActionKind,
@@ -171,6 +171,9 @@ export function App() {
   const [userSettings, setUserSettings] = useState<UserSettings>(DEFAULT_USER_SETTINGS);
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResponse | null>(null);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
+  const [installingUpdate, setInstallingUpdate] = useState(false);
+  const [updateProgress, setUpdateProgress] = useState<number | null>(null);
+  const [updateInstallMessage, setUpdateInstallMessage] = useState<string | null>(null);
   const [crashReports, setCrashReports] = useState<CrashReportsResponse | null>(null);
   const [testCases, setTestCases] = useState<PytestTestCase[]>([]);
   const [lastTestRun, setLastTestRun] = useState<PytestRunResponse | null>(null);
@@ -418,6 +421,34 @@ export function App() {
       setCheckingUpdates(false);
     }
   }, []);
+
+  const handleInstallUpdate = useCallback(async () => {
+    if (installingUpdate) return;
+    if (!isTauriRuntime()) {
+      if (updateInfo?.release_url) {
+        window.open(updateInfo.release_url, "_blank", "noreferrer");
+      }
+      setUpdateInstallMessage("In-app upgrade is available in the desktop app. Download from GitHub Releases.");
+      return;
+    }
+    setInstallingUpdate(true);
+    setUpdateProgress(null);
+    setUpdateInstallMessage(null);
+    try {
+      const res = await installTauriUpdate((pct) => setUpdateProgress(pct));
+      if (res.status === "up-to-date") {
+        setUpdateInstallMessage("No signed desktop updater package found for this version.");
+        notify("Already up to date");
+      } else if (res.status === "error") {
+        setUpdateInstallMessage(
+          `${res.message}. For .deb installs, use View Release or sudo dpkg -i.`,
+        );
+        notify("Auto-upgrade unavailable for this package; see Settings for details", true);
+      }
+    } finally {
+      setInstallingUpdate(false);
+    }
+  }, [installingUpdate, notify, updateInfo]);
 
   const handleRefreshCrashReports = useCallback(async () => {
     try {
@@ -3015,6 +3046,10 @@ export function App() {
         updateInfo={updateInfo}
         checkingUpdates={checkingUpdates}
         onCheckUpdates={() => void handleCheckUpdates(true)}
+        onInstallUpdate={() => void handleInstallUpdate()}
+        installingUpdate={installingUpdate}
+        updateProgress={updateProgress}
+        updateInstallMessage={updateInstallMessage}
         crashReports={crashReports}
         onRefreshCrashReports={() => void handleRefreshCrashReports()}
         onClearCrashReports={() => void handleClearCrashReports()}
