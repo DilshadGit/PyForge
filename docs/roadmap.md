@@ -148,3 +148,19 @@ Building an IDE from scratch can become overwhelming if you try to build every f
 | **Milestone 6 — Git Workbench** | Phase 6 | ✅ Done | Source Control sidebar, Unified Diff Viewer, stage/unstage/commit, Recent Commits, status-bar Branch Switcher. |
 | **Milestone 7 — Plugins & Scratchpad** | Phases 6–7 | ✅ Done | Versioned Python Plugin SDK (`plugin.toml`), Plugins sidebar, 3 official plugins, Live Python Scratchpad + `Shift+Enter` `# %%` Cell Runner. |
 | **Milestone 8 — Packaging & v1.0** | Phase 8 + Polish | ✅ Done | GitHub Actions CI, bundle splitting, settings/session restore, Tauri v2 desktop shell, installers, perf audit, opt-in crash logs, update checks, and docs. |
+
+---
+
+## 5. Recommended Next Steps (v1.0 & Beyond)
+
+> **Engineering Rule:** Update [`building-pyforge.md`](./building-pyforge.md) with a new chapter whenever a milestone or feature below is implemented.
+
+1. **First — Ship `v1.0.0` Now (Highest Priority):**
+   - Run `./scripts/build-desktop.sh`, smoke-test the `.deb` / `.AppImage` installer, and publish the `v1.0.0` GitHub Release (which activates the built-in update checker).
+   - Dogfood PyForge on a real Python project for a few days to catch any real-world UX friction before adding more features.
+2. **Second — High-Impact Python IDE Upgrades (`v1.1`):**
+   - **Structured `pytest` Test Explorer:** Parse pass/fail/skip results into a clickable tree with jump-to-traceback.
+   - **Saved Run Configurations + `.env` Loader:** Named run profiles with custom args, working directory, and `.env` injection.
+3. **Third — Git & Editor Polish (`v1.2`):**
+   - **Git Pull/Push & Hunk Staging:** Complete daily Git workflows without leaving the workbench.
+   - **TOML / YAML / JS / TS Syntax Highlighting:** Expand CodeMirror 6 modes for `pyproject.toml`, config files, and full-stack projects.

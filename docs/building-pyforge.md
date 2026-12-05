@@ -224,3 +224,12 @@ Managed with **`cargo`** (`edition = "2021"`, `rust-version = "1.77.2"`).
   - Wrapped `<App />` in `ErrorBoundary` with **Copy Details** and **Reload PyForge** recovery UI.
   - Added global `window` `error` and `unhandledrejection` listeners when opt-in crash reporting is enabled.
   - Added startup update check, a status-bar `Update vX.Y.Z` pill when a newer release is available, and an **Updates & Crash Reporting** section in `SettingsModal.tsx` with **Check Now**, **View Logs**, and **Clear** controls.
+
+### Chapter 18: v1.0.0 Desktop Release & Installer Verification (`v1.0.0`)
+*Goal: Bump all monorepo package versions to `1.0.0`, fix `build-desktop.sh` working-directory resolution, build the standalone `.deb` and `.AppImage` installers, and smoke-test the bundled sidecar.*
+- **Version Alignment (`1.0.0`):** Updated `backend/pyforge/__init__.py`, `backend/pyproject.toml`, `frontend/package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json` to `1.0.0`.
+- **Build Script Fix (`scripts/build-desktop.sh`):** Invoked `tauri build --ignore-version-mismatches` from the repository root (`$ROOT_DIR`) so `tauri-cli` locates `src-tauri/tauri.conf.json` reliably regardless of caller working directory.
+- **Built & Verified Artifacts:**
+  - `src-tauri/binaries/pyforge-backend-x86_64-unknown-linux-gnu`: PyInstaller `--onefile` sidecar smoke-tested on `GET /api/health` → `200 OK` (`{"status":"ok","version":"1.0.0","workspace":null}`).
+  - `src-tauri/target/release/bundle/deb/PyForge_1.0.0_amd64.deb` (`33M`): Verified `Version: 1.0.0` and bundled `/usr/bin/pyforge-backend` + `/usr/bin/pyforge-desktop` via `dpkg -I` / `dpkg -c`.
+  - `src-tauri/target/release/bundle/appimage/PyForge_1.0.0_amd64.AppImage` (`110M`): Built cleanly with `linuxdeploy`.
