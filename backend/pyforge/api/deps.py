@@ -11,6 +11,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pyforge.config import Settings
 from pyforge.db.store import StateStore
 from pyforge.services.dap_manager import DapManager
+from pyforge.services.db_service import DbService
 from pyforge.services.diagnostics_service import CrashLogService, UpdateCheckService
 from pyforge.services.env_service import EnvironmentService
 from pyforge.services.fs_service import FileSystemService
@@ -36,6 +37,7 @@ class AppState:
         self.settings = settings
         self.store = StateStore(settings.data_dir / "pyforge.sqlite3")
         self.fs = FileSystemService()
+        self.db = DbService(self.fs)
         self.events = EventHub()
         self.watcher = WorkspaceWatcher(self.events)
         self.envs = EnvironmentService()

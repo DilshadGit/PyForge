@@ -77,6 +77,7 @@ import type {
   PluginInfo,
   PluginStatusWidget,
   PluginTheme,
+  PytestCoverageResponse,
   PytestRunResponse,
   PytestTestCase,
   PythonEnvInfo,
@@ -187,6 +188,8 @@ export function App() {
   const [lastTestRun, setLastTestRun] = useState<PytestRunResponse | null>(null);
   const [testsDiscovering, setTestsDiscovering] = useState(false);
   const [testsRunning, setTestsRunning] = useState(false);
+  const [coverageData, setCoverageData] = useState<PytestCoverageResponse | null>(null);
+  const [coverageRunning, setCoverageRunning] = useState(false);
   const [testsAvailable, setTestsAvailable] = useState(true);
   const [testsError, setTestsError] = useState<string | null>(null);
   const [runConfigs, setRunConfigs] = useState<RunConfig[]>([]);
@@ -522,6 +525,24 @@ export function App() {
     },
     [workspace, notify],
   );
+
+  const handleRunCoverage = useCallback(async () => {
+    if (!workspace || coverageRunning) return;
+    setCoverageRunning(true);
+    try {
+      const res = await pyforgeApi.runTestsCoverage();
+      if (res.ok) {
+        setCoverageData(res);
+        notify(`Pytest Coverage: ${res.overall_percent}% across ${res.files.length} file(s)`);
+      } else {
+        notify(res.error || "Coverage run failed", true);
+      }
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Coverage run failed", true);
+    } finally {
+      setCoverageRunning(false);
+    }
+  }, [workspace, coverageRunning, notify]);
 
   useEffect(() => {
     if (!backendOnline || !userSettings.auto_check_updates) return;
@@ -1943,6 +1964,31 @@ export function App() {
         },
       },
       {
+        id: "drawer.database",
+        category: "Tools",
+        label: "Open SQLite Database Viewer",
+        run: () => {
+          setDrawerTab("database");
+          setDrawerOpen(true);
+        },
+      },
+      {
+        id: "drawer.http",
+        category: "Tools",
+        label: "Open HTTP API Tester",
+        run: () => {
+          setDrawerTab("http");
+          setDrawerOpen(true);
+        },
+      },
+      {
+        id: "tests.coverage",
+        category: "Tests",
+        label: "Run Pytest Line Coverage",
+        disabled: !workspace || coverageRunning,
+        run: () => void handleRunCoverage(),
+      },
+      {
         id: "ai.explain",
         category: "AI",
         label: "Explain Traceback / Error with AI...",
@@ -2725,12 +2771,15 @@ export function App() {
               workspaceOpen={Boolean(workspace)}
               tests={testCases}
               lastRun={lastTestRun}
+              coverage={coverageData}
+              coverageRunning={coverageRunning}
               discovering={testsDiscovering}
               running={testsRunning}
               available={testsAvailable}
               error={testsError}
               onDiscover={() => void handleDiscoverTests()}
               onRunTests={(nodeIds) => void handleRunStructuredTests(nodeIds)}
+              onRunCoverage={() => void handleRunCoverage()}
               onJumpToLocation={(file, line) => void handleOpenFile(file, line ?? 1, 1)}
             />
           </aside>

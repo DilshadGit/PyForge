@@ -718,3 +718,54 @@ class AiExplainResponse(BaseModel):
     explanation: str = ""
     model: str = ""
     error: str | None = None
+
+
+class DbTableInfo(BaseModel):
+    name: str
+    row_count: int
+    columns: list[str] = Field(default_factory=list)
+
+
+class DbQueryRequest(BaseModel):
+    path: str = Field(..., min_length=1)
+    sql: str = Field(..., min_length=1, max_length=8000)
+
+
+class DbQueryResponse(BaseModel):
+    ok: bool
+    columns: list[str] = Field(default_factory=list)
+    rows: list[list[str | int | float | bool | None]] = Field(default_factory=list)
+    row_count: int = 0
+    error: str | None = None
+
+
+class HttpTestRequest(BaseModel):
+    method: Literal["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] = "GET"
+    url: str = Field(..., min_length=1, max_length=4000)
+    headers: dict[str, str] = Field(default_factory=dict)
+    body: str = ""
+    timeout_s: float = Field(default=15.0, ge=1.0, le=60.0)
+
+
+class HttpTestResponse(BaseModel):
+    ok: bool
+    status_code: int | None = None
+    elapsed_ms: float = 0.0
+    headers: dict[str, str] = Field(default_factory=dict)
+    body: str = ""
+    error: str | None = None
+
+
+class FileCoverageInfo(BaseModel):
+    path: str
+    covered_lines: int
+    total_lines: int
+    percent: float
+    missing_lines: list[int] = Field(default_factory=list)
+
+
+class PytestCoverageResponse(BaseModel):
+    ok: bool
+    overall_percent: float = 0.0
+    files: list[FileCoverageInfo] = Field(default_factory=list)
+    error: str | None = None

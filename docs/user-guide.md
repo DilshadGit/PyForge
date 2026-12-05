@@ -64,7 +64,8 @@ Located in the bottom-left status bar next to the Git branch indicator. PyForge 
 
 ### Saved Run Configurations, `.env` Loader & `pytest` Test Explorer
 - Click the **Run Configuration** dropdown or sliders button next to **Run** to save named profiles (`file`, `module`, or `pytest`), custom CLI args, working directory, and a `.env` file injected into both Run and Debug sessions.
-- Open the **Test Explorer** (`FlaskConical`) in the Activity Rail to discover `pytest` tests, run all/file/single tests, inspect pass/fail/skip durations, and click any failure to jump directly to the traceback line.
+- Open the **Test Explorer** (`FlaskConical`) in the Activity Rail to discover `pytest` tests, run all/file/single tests, inspect pass/fail/skip durations, click any failure to jump directly to the traceback line, or click **Cov** to view per-file **Pytest Line Coverage** and jump to uncovered lines.
+- Open the **Database** or **API Tester** tabs in the bottom drawer to inspect `.sqlite3`/`.db` tables with read-only SQL queries or send HTTP requests (`GET`/`POST`/`PUT`/`PATCH`/`DELETE`) to your local FastAPI/Flask/Django server.
 
 ### New Python Project Wizard
 Click **New Project** on the welcome screen (or run **New Python Project Wizard...** in Command Forge) to create a new project folder with your choice of template (**Plain Python**, **FastAPI**, **Flask**, **Django**, **CLI (Typer)**, or **Data Science (Lab)**), automatic `.venv` creation, latest `pip` upgrade, framework package installation, generated `README.md` / `.gitignore` / `pyproject.toml`, and optional `git init` + GitHub repo creation (`gh`).

@@ -5,23 +5,27 @@ import {
   Circle,
   FlaskConical,
   MinusCircle,
+  PieChart,
   Play,
   RefreshCw,
   XCircle,
 } from "lucide-react";
 import { useMemo, useState } from "react";
-import type { PytestRunResponse, PytestTestCase } from "../../lib/types";
+import type { PytestCoverageResponse, PytestRunResponse, PytestTestCase } from "../../lib/types";
 
 interface TestExplorerPanelProps {
   workspaceOpen: boolean;
   tests: PytestTestCase[];
   lastRun: PytestRunResponse | null;
+  coverage?: PytestCoverageResponse | null;
+  coverageRunning?: boolean;
   discovering: boolean;
   running: boolean;
   available: boolean;
   error: string | null;
   onDiscover: () => void;
   onRunTests: (nodeIds: string[]) => void;
+  onRunCoverage?: () => void;
   onJumpToLocation: (file: string, line?: number) => void;
 }
 
@@ -29,12 +33,15 @@ export function TestExplorerPanel({
   workspaceOpen,
   tests,
   lastRun,
+  coverage = null,
+  coverageRunning = false,
   discovering,
   running,
   available,
   error,
   onDiscover,
   onRunTests,
+  onRunCoverage,
   onJumpToLocation,
 }: TestExplorerPanelProps) {
   const [collapsedFiles, setCollapsedFiles] = useState<Record<string, boolean>>({});
@@ -83,6 +90,18 @@ export function TestExplorerPanel({
           >
             <RefreshCw className={`h-3.5 w-3.5 ${discovering ? "animate-spin" : ""}`} />
           </button>
+          {onRunCoverage && (
+            <button
+              type="button"
+              title="Run pytest line coverage"
+              disabled={!workspaceOpen || running || coverageRunning || tests.length === 0}
+              onClick={onRunCoverage}
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-[#2B3347] bg-[#1C202C] text-[10px] text-emerald-300 hover:border-emerald-500/50 disabled:opacity-40"
+            >
+              <PieChart className="h-3 w-3" />
+              {coverageRunning ? "Cov..." : "Cov"}
+            </button>
+          )}
           <button
             type="button"
             title="Run all pytest tests"
@@ -110,6 +129,47 @@ export function TestExplorerPanel({
             )}
           </div>
           <span className="text-[#6F7B94] font-mono-code">{lastRun.duration_ms.toFixed(0)}ms</span>
+        </div>
+      )}
+
+      {coverage && coverage.ok && (
+        <div className="px-3 py-2 border-b border-[#252B3B] bg-[#10141D] space-y-1.5 text-[11px]">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-emerald-300">
+              Coverage: {coverage.overall_percent}%
+            </span>
+            <span className="text-[10px] text-[#6F7B94]">{coverage.files.length} file(s)</span>
+          </div>
+          {coverage.files.length > 0 && (
+            <div className="max-h-28 overflow-y-auto space-y-1">
+              {coverage.files.map((f) => (
+                <button
+                  key={f.path}
+                  type="button"
+                  onClick={() => onJumpToLocation(f.path, f.missing_lines[0] ?? 1)}
+                  className="w-full text-left hover:bg-[#191F2E] rounded px-1.5 py-0.5 flex items-center justify-between gap-2"
+                  title={
+                    f.missing_lines.length > 0
+                      ? `Missing lines: ${f.missing_lines.slice(0, 12).join(", ")}`
+                      : "100% covered"
+                  }
+                >
+                  <span className="font-mono-code text-[#D5DCEB] truncate">{f.path}</span>
+                  <span
+                    className={`font-mono-code shrink-0 ${
+                      f.percent >= 80
+                        ? "text-emerald-300"
+                        : f.percent >= 50
+                          ? "text-amber-300"
+                          : "text-rose-300"
+                    }`}
+                  >
+                    {f.percent}%
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

@@ -3,6 +3,8 @@ import type {
   AiExplainResponse,
   CatalogPackageInfo,
   CrashReportsResponse,
+  DbQueryResponse,
+  DbTableInfo,
   DebugActionKind,
   DebugBreakpointSpec,
   DebugEvaluateResponse,
@@ -26,6 +28,8 @@ import type {
   GitStatusResponse,
   GitSyncResponse,
   HealthResponse,
+  HttpTestRequest,
+  HttpTestResponse,
   LspServerConfig,
   LspServersResponse,
   PluginCommandResponse,
@@ -34,6 +38,7 @@ import type {
   PluginStatusWidget,
   PluginTheme,
   ProjectTemplateInfo,
+  PytestCoverageResponse,
   PytestDiscoverResponse,
   PytestRunResponse,
   PythonEnvInfo,
@@ -276,6 +281,26 @@ export const pyforgeApi = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+
+  listDbFiles: () => request<string[]>("/api/db/files"),
+
+  listDbTables: (path: string) =>
+    request<DbTableInfo[]>(`/api/db/tables?path=${encodeURIComponent(path)}`),
+
+  queryDb: (path: string, sql: string) =>
+    request<DbQueryResponse>("/api/db/query", {
+      method: "POST",
+      body: JSON.stringify({ path, sql }),
+    }),
+
+  executeHttpTest: (payload: HttpTestRequest) =>
+    request<HttpTestResponse>("/api/http/request", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  runTestsCoverage: () =>
+    request<PytestCoverageResponse>("/api/tests/coverage", { method: "POST" }),
 
   searchWorkspace: (query: string, caseSensitive = false, isRegex = false, maxResults = 200) =>
     request<SearchResponse>("/api/search", {

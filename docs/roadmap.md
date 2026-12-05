@@ -176,3 +176,7 @@ Building an IDE from scratch can become overwhelming if you try to build every f
    - [x] **Editor Breadcrumbs & Go-to-Line (`Ctrl+G`)** (`EditorBreadcrumbs.tsx` + `Ctrl+G` dialog).
    - [x] **Workspace-Wide Ruff Check / Fix All & `requirements.txt` Export** (`/api/ruff/workspace-*`, `/api/envs/export-requirements`).
    - [x] **Local AI / Traceback Explainer** (`/api/ai/explain` + `AiExplainModal.tsx`).
+6. **Sixth — Python + Web Workflows (`v1.6.0` ✅ Feature-Complete):**
+   - [x] **Built-in SQLite / Database Viewer** (`DatabasePanel.tsx` + `/api/db/*`).
+   - [x] **Built-in HTTP / API Tester** (`HttpTesterPanel.tsx` + `/api/http/request`).
+   - [x] **Pytest Coverage View** (`TestExplorerPanel.tsx` + `/api/tests/coverage`).

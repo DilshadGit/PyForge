@@ -415,3 +415,12 @@ Managed with **`cargo`** (`edition = "2021"`, `rust-version = "1.77.2"`).
 *Goal: Align all package versions to `1.5.0`, refresh `README.md`, and verify the full cross-stack test suite before tagging.*
 - **Version Alignment (`1.5.0`):** Bumped `backend/pyforge/__init__.py`, `backend/pyproject.toml`, `backend/uv.lock`, `frontend/package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, and `src-tauri/tauri.conf.json` to `1.5.0`.
 - **Documentation:** Updated `README.md` (`v1.5.0` features), `docs/build-log.md`, and `docs/building-pyforge.md`.
+
+### Chapter 41: SQLite Database Viewer, HTTP API Tester & Pytest Coverage (`feat/v1.6-web-db-coverage`)
+*Goal: Add built-in Python + web workflow tools for inspecting SQLite databases, testing HTTP APIs, and viewing pytest line coverage.*
+- **SQLite Database Viewer (`services/db_service.py`, `api/db.py`, `features/db/DatabasePanel.tsx`):**
+  - Added read-only SQLite scanning (`GET /api/db/files`), table/column inspection (`GET /api/db/tables`), and safe `SELECT`/`PRAGMA`/`EXPLAIN` execution (`POST /api/db/query`) rendered in `BottomDrawer.tsx`.
+- **HTTP API Tester (`services/http_client_service.py`, `api/http_client.py`, `features/http/HttpTesterPanel.tsx`):**
+  - Added `POST /api/http/request` and the **API Tester** tab in `BottomDrawer.tsx` for testing local FastAPI/Flask/Django endpoints with status codes, latency, and JSON formatting.
+- **Pytest Coverage View (`services/test_explorer_service.py`, `api/tests_runner.py`, `TestExplorerPanel.tsx`, `tests/test_v16_features.py`):**
+  - Added zero-dependency line coverage (`POST /api/tests/coverage` using Python's built-in `trace` + `dis.findlinestarts`) and per-file coverage bars + jump-to-missing-line in `TestExplorerPanel.tsx`.

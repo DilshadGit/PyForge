@@ -473,7 +473,7 @@ export interface WorkspaceSessionState {
   breakpoints: Record<string, number[]>;
   sidebar_view: "explorer" | "search" | "git" | "debug" | "tests" | "plugins" | "packages";
   drawer_open: boolean;
-  drawer_tab: "run" | "scratchpad" | "terminal";
+  drawer_tab: "run" | "scratchpad" | "terminal" | "database" | "http";
 }
 
 export interface PytestTestCase {
@@ -570,5 +570,51 @@ export interface AiExplainResponse {
   ok: boolean;
   explanation: string;
   model: string;
+  error: string | null;
+}
+
+export interface DbTableInfo {
+  name: string;
+  row_count: number;
+  columns: string[];
+}
+
+export interface DbQueryResponse {
+  ok: boolean;
+  columns: string[];
+  rows: Array<Array<string | number | boolean | null>>;
+  row_count: number;
+  error: string | null;
+}
+
+export interface HttpTestRequest {
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+  url: string;
+  headers: Record<string, string>;
+  body: string;
+  timeout_s?: number;
+}
+
+export interface HttpTestResponse {
+  ok: boolean;
+  status_code: number | null;
+  elapsed_ms: number;
+  headers: Record<string, string>;
+  body: string;
+  error: string | null;
+}
+
+export interface FileCoverageInfo {
+  path: string;
+  covered_lines: number;
+  total_lines: number;
+  percent: number;
+  missing_lines: number[];
+}
+
+export interface PytestCoverageResponse {
+  ok: boolean;
+  overall_percent: number;
+  files: FileCoverageInfo[];
   error: string | null;
 }

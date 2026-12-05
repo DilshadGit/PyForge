@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import asyncio
 import contextlib
+import json
 import re
 import tempfile
 import time
@@ -12,7 +13,13 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Literal
 
-from pyforge.schemas import PytestDiscoverResponse, PytestRunResponse, PytestTestCase
+from pyforge.schemas import (
+    FileCoverageInfo,
+    PytestCoverageResponse,
+    PytestDiscoverResponse,
+    PytestRunResponse,
+    PytestTestCase,
+)
 from pyforge.services.fs_service import FileSystemService
 
 _TB_LOC_RE = re.compile(r"([^\s:\"'<>]+\.py):(\d+):")
@@ -295,3 +302,100 @@ class TestExplorerService:
                 )
             )
         return cases
+
+    async def run_coverage(
+        self,
+        workspace_root: Path,
+        python_executable: str,
+    ) -> PytestCoverageResponse:
+        """Run pytest under Python's built-in trace module for zero-dep line coverage."""
+        root = workspace_root.resolve()
+        script = (
+            "import dis, json, pathlib, sys, trace, pytest\n"
+            "root = pathlib.Path(sys.argv[1]).resolve()\n"
+            "skip = {'.git', '.venv', 'venv', 'node_modules', '__pycache__', '.pytest_cache'}\n"
+            "tracer = trace.Trace(count=1, trace=0)\n"
+            "tracer.runfunc(pytest.main, ['-q'])\n"
+            "counts = tracer.results().counts\n"
+            "hit_by_file = {}\n"
+            "for (fname, lineno), hits in counts.items():\n"
+            "    if hits <= 0:\n"
+            "        continue\n"
+            "    p = pathlib.Path(fname).resolve()\n"
+            "    if p.is_relative_to(root) and not any(s in p.parts for s in skip):\n"
+            "        rel = p.relative_to(root).as_posix()\n"
+            "        hit_by_file.setdefault(rel, set()).add(lineno)\n"
+            "files_out = []\n"
+            "for py in sorted(root.rglob('*.py')):\n"
+            "    if any(s in py.parts for s in skip):\n"
+            "        continue\n"
+            "    rel = py.relative_to(root).as_posix()\n"
+            "    if rel.startswith('tests/') or py.name.startswith('test_'):\n"
+            "        continue\n"
+            "    try:\n"
+            "        src = py.read_text(encoding='utf-8', errors='replace')\n"
+            "        code = compile(src, str(py), 'exec')\n"
+            "    except Exception:\n"
+            "        continue\n"
+            "    exec_lines = set()\n"
+            "    stack = [code]\n"
+            "    while stack:\n"
+            "        c = stack.pop()\n"
+            "        for _, ln in dis.findlinestarts(c):\n"
+            "            if ln and ln > 0:\n"
+            "                exec_lines.add(ln)\n"
+            "        for const in c.co_consts:\n"
+            "            if isinstance(const, type(code)):\n"
+            "                stack.append(const)\n"
+            "    if not exec_lines:\n"
+            "        continue\n"
+            "    covered = exec_lines & hit_by_file.get(rel, set())\n"
+            "    missing = sorted(exec_lines - covered)\n"
+            "    pct = round((len(covered) / len(exec_lines)) * 100.0, 1)\n"
+            "    files_out.append({\n"
+            "        'path': rel,\n"
+            "        'covered_lines': len(covered),\n"
+            "        'total_lines': len(exec_lines),\n"
+            "        'percent': pct,\n"
+            "        'missing_lines': missing[:50],\n"
+            "    })\n"
+            "print('__PYFORGE_COV__' + json.dumps(files_out))\n"
+        )
+        proc = await asyncio.create_subprocess_exec(
+            python_executable,
+            "-c",
+            script,
+            str(root),
+            cwd=str(root),
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        try:
+            stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=60.0)
+        except TimeoutError:
+            proc.kill()
+            await proc.wait()
+            return PytestCoverageResponse(ok=False, error="Coverage run timed out after 60s")
+
+        out_text = stdout.decode("utf-8", errors="replace")
+        err_text = stderr.decode("utf-8", errors="replace")
+        if "No module named pytest" in err_text:
+            return PytestCoverageResponse(ok=False, error="pytest is not installed in active env")
+
+        marker = "__PYFORGE_COV__"
+        cov_line = next(
+            (ln[len(marker) :] for ln in out_text.splitlines() if ln.startswith(marker)),
+            None,
+        )
+        if cov_line is None:
+            return PytestCoverageResponse(
+                ok=False,
+                error=err_text.strip() or "Could not compute coverage data",
+            )
+
+        raw_files = json.loads(cov_line)
+        files = [FileCoverageInfo(**item) for item in raw_files]
+        total_lines = sum(f.total_lines for f in files)
+        total_cov = sum(f.covered_lines for f in files)
+        overall = round((total_cov / total_lines) * 100.0, 1) if total_lines > 0 else 0.0
+        return PytestCoverageResponse(ok=True, overall_percent=overall, files=files)

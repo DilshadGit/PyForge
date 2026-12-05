@@ -209,19 +209,20 @@ A numbered, chronological index of every milestone and feature built in **PyForg
     - **Contents:** Added `EditorBreadcrumbs.tsx` (`extractPythonSymbolTrail` + `Ctrl+G` Go-to-Line modal + `EditorBreadcrumbs.test.ts`); added `POST /api/ruff/workspace-check`, `POST /api/ruff/workspace-fix`, `POST /api/envs/export-requirements` (+ Export button in `PackagesPanel.tsx`), and `POST /api/ai/explain` (`ai_service.py` for local Ollama / OpenAI-compatible APIs + **Explain (AI)** button in `RunErrorAlert` & `AiExplainModal.tsx`), with backend tests in `test_v15_features.py`.
 
 41. **`v1.5.0` Release Preparation (`v1.5.0`)**
-    - **Branch:** `chore/release-v1.5.0`
+    - **Branch:** `chore/release-v1.5.0` (merged to `main`, `tag: v1.5.0`)
     - **Contents:** Bumped versions to `1.5.0` across `backend/`, `frontend/`, and `src-tauri/` (`uv.lock` & `Cargo.lock` synced), updated `README.md` with `v1.5.0` highlights, and verified full backend/frontend/Rust checks.
+
+42. **SQLite Database Viewer, HTTP API Tester & Pytest Coverage View (`v1.6.0`)**
+    - **Branch:** `feat/v1.6-web-db-coverage`
+    - **Contents:** Added `DbService` (`/api/db/files`, `/api/db/tables`, read-only `/api/db/query`) + `DatabasePanel.tsx`, `http_client_service.py` (`/api/http/request`) + `HttpTesterPanel.tsx` in `BottomDrawer.tsx`, `TestExplorerService.run_coverage()` (`/api/tests/coverage` via built-in `trace`) + coverage bars in `TestExplorerPanel.tsx`, and `test_v16_features.py`.
 
 ---
 
-## Where We Stopped (`v1.5.0` Ready to Tag)
+## Where We Stopped (`v1.6.0` Feature-Complete)
 
-- **Completed for `v1.5.0`:**
-  - [x] **Markdown Live Preview (`Ctrl+Shift+V`)**
-  - [x] **Editor Breadcrumbs & Go-to-Line (`Ctrl+G`)**
-  - [x] **Workspace-Wide Ruff Check / Fix All & `requirements.txt` Export**
-  - [x] **Local AI / Traceback Explainer**
-  - [x] **`v1.5.0` Version Bump & Docs** (`chore/release-v1.5.0`)
-- **Final Release Steps:**
-  1. Commit & merge `chore/release-v1.5.0` into `main`.
-  2. Tag `v1.5.0` (`git tag v1.5.0 && git push origin main v1.5.0`) and rebuild local `PyForge_1.5.0_amd64.deb`.
+- **Completed for `v1.6.0`:**
+  - [x] **Built-in SQLite / Database Viewer** (`DatabasePanel.tsx`, `/api/db/*`)
+  - [x] **Built-in HTTP / API Tester** (`HttpTesterPanel.tsx`, `/api/http/request`)
+  - [x] **Pytest Coverage View** (`TestExplorerPanel.tsx`, `/api/tests/coverage`)
+- **Next:**
+  1. Commit & merge `feat/v1.6-web-db-coverage` into `main`, bump to `1.6.0` when ready to release, and rebuild local `.deb`.
