@@ -89,6 +89,7 @@ const DEFAULT_USER_SETTINGS: UserSettings = {
   auto_save_delay_ms: 1200,
   font_size: 13,
   theme: "minimal-forge-dark",
+  keymap_preset: "default",
   crash_reporting_enabled: false,
   auto_check_updates: true,
 };
@@ -2567,6 +2568,7 @@ export function App() {
                     value={primaryTab.content}
                     diagnostics={diagnosticsByPath[primaryTab.path] ?? []}
                     blameLines={blameByPath[primaryTab.path] ?? []}
+                    keymapPreset={userSettings.keymap_preset}
                     breakpoints={breakpointsByPath[primaryTab.path] ?? []}
                     activeDebugLine={
                       debugSession?.status === "paused"
@@ -2688,6 +2690,7 @@ export function App() {
                       value={secondaryTab.content}
                       diagnostics={diagnosticsByPath[secondaryTab.path] ?? []}
                       blameLines={blameByPath[secondaryTab.path] ?? []}
+                      keymapPreset={userSettings.keymap_preset}
                       breakpoints={breakpointsByPath[secondaryTab.path] ?? []}
                       activeDebugLine={
                         debugSession?.status === "paused"

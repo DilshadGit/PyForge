@@ -2,6 +2,7 @@ import { Plus, RefreshCw, Server, Settings, ShieldAlert, Trash2, X } from "lucid
 import { useState } from "react";
 import type {
   CrashReportsResponse,
+  KeymapPreset,
   LspServerConfig,
   LspServerStatusInfo,
   UpdateCheckResponse,
@@ -254,6 +255,35 @@ export function SettingsModal({
             >
               <option value="minimal-forge-dark">Minimal Forge Dark</option>
               <option value="minimal-forge-light">Minimal Forge Light</option>
+            </select>
+          </div>
+
+          {/* Keymap Preset */}
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <label htmlFor="settings-keymap" className="font-medium text-[#E6E9F0]">
+                Editor Keymap Preset
+              </label>
+              <div className="text-[11px] text-[#7E8AA3]">
+                Switch between Default, VS Code, PyCharm, or Vim keybindings.
+              </div>
+            </div>
+            <select
+              id="settings-keymap"
+              name="keymapPreset"
+              value={settings.keymap_preset}
+              onChange={(e) =>
+                onUpdate({
+                  ...settings,
+                  keymap_preset: e.target.value as KeymapPreset,
+                })
+              }
+              className="rounded border border-[#2B3347] bg-[#0F1115] px-2.5 py-1 text-xs text-[#E6E9F0] focus:border-amber-400 focus:outline-none"
+            >
+              <option value="default">Default (CodeMirror)</option>
+              <option value="vscode">VS Code</option>
+              <option value="pycharm">PyCharm</option>
+              <option value="vim">Vim</option>
             </select>
           </div>
 

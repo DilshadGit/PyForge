@@ -294,3 +294,11 @@ Managed with **`cargo`** (`edition = "2021"`, `rust-version = "1.77.2"`).
   - Added `GET /api/envs/packages` and `POST /api/envs/install` endpoints with integration tests in `backend/tests/test_env_packages.py`.
 - **Frontend (`types.ts`, `api.ts`, `EnvRibbon.tsx`, `App.tsx`):**
   - Added **Interpreters / Packages** tabs to `EnvRibbon.tsx` with live package filtering, version display, refresh button, and `pip install` input.
+
+### Chapter 25: Preset Keymaps (Default / VS Code / PyCharm / Vim) (`feat/keymaps`)
+*Goal: Support switchable editor keybindings in Settings (`Ctrl+,`) backed by SQLite.*
+- **Packages Added (`frontend/package.json`):** `@replit/codemirror-vim` (`^6.4.0`).
+- **Backend (`schemas.py`):** Extended `UserSettings` with `keymap_preset: Literal["default", "vscode", "pycharm", "vim"] = "default"`.
+- **Frontend (`types.ts`, `editor/keymaps.ts`, `CodeEditor.tsx`, `SettingsModal.tsx`, `App.tsx`):**
+  - Implemented `keymapForPreset()` in `editor/keymaps.ts` with `vim()`, VS Code (`Ctrl+/` comment, `Ctrl+Shift+K` delete line, `Alt+Up/Down` move line, `Ctrl+D` select next occurrence), and PyCharm (`Ctrl+/` comment, `Ctrl+D` duplicate line, `Ctrl+Y` delete line, `Shift+Alt+Up/Down` move line).
+  - Wired `keymapCompartmentRef` in `CodeEditor.tsx` for live reconfiguration and added the **Editor Keymap Preset** selector to `SettingsModal.tsx`.

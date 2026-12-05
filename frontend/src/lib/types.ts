@@ -374,12 +374,15 @@ export interface PluginCommandResponse {
   output: string;
 }
 
+export type KeymapPreset = "default" | "vscode" | "pycharm" | "vim";
+
 export interface UserSettings {
   format_on_save: boolean;
   auto_save: boolean;
   auto_save_delay_ms: number;
   font_size: number;
   theme: "minimal-forge-dark" | "minimal-forge-light";
+  keymap_preset: KeymapPreset;
   crash_reporting_enabled: boolean;
   auto_check_updates: boolean;
 }

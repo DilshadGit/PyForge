@@ -514,6 +514,7 @@ class UserSettings(BaseModel):
     auto_save_delay_ms: int = Field(default=1200, ge=300, le=10000)
     font_size: int = Field(default=13, ge=11, le=22)
     theme: Literal["minimal-forge-dark", "minimal-forge-light"] = "minimal-forge-dark"
+    keymap_preset: Literal["default", "vscode", "pycharm", "vim"] = "default"
     crash_reporting_enabled: bool = False
     auto_check_updates: bool = True
 

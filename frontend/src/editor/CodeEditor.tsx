@@ -10,7 +10,7 @@ import { EditorView, keymap } from "@codemirror/view";
 import { basicSetup } from "codemirror";
 import { useEffect, useRef } from "react";
 import type { LspDefinitionTarget, PythonLspClient } from "../lib/lspClient";
-import type { GitBlameLine, LintDiagnostic } from "../lib/types";
+import type { GitBlameLine, KeymapPreset, LintDiagnostic } from "../lib/types";
 import {
   createDebugGutterExtension,
   setActiveDebugLineEffect,
@@ -18,6 +18,7 @@ import {
 } from "./debugGutter";
 import { minimalForgeTheme } from "./forgeTheme";
 import { gitBlameExtension, setGitBlameEffect } from "./gitBlame";
+import { keymapForPreset } from "./keymaps";
 import { createPythonLspExtension } from "./pythonLspExtension";
 import { ruffDiagnosticsExtension, setRuffDiagnosticsEffect } from "./ruffDiagnostics";
 
@@ -35,6 +36,7 @@ interface CodeEditorProps {
   breakpoints?: number[];
   activeDebugLine?: number | null;
   jumpTarget?: EditorJumpTarget | null;
+  keymapPreset?: KeymapPreset;
   lspClient?: PythonLspClient | null;
   onToggleBreakpoint?: (line: number) => void;
   onNavigateDefinition?: (target: LspDefinitionTarget) => void;
@@ -135,6 +137,7 @@ export function CodeEditor({
   breakpoints = [],
   activeDebugLine = null,
   jumpTarget = null,
+  keymapPreset = "default",
   lspClient = null,
   onToggleBreakpoint,
   onNavigateDefinition,
@@ -149,6 +152,7 @@ export function CodeEditor({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
   const langCompartmentRef = useRef(new Compartment());
+  const keymapCompartmentRef = useRef(new Compartment());
   const lastSyncedValueRef = useRef<string>(value);
 
   const callbacksRef = useRef({
@@ -237,6 +241,7 @@ export function CodeEditor({
       minimalForgeTheme,
       ruffDiagnosticsExtension,
       gitBlameExtension,
+      keymapCompartmentRef.current.of(keymapForPreset(keymapPreset)),
       langCompartmentRef.current.of(languageForPath(filePath)),
       shortcuts,
       updateListener,
@@ -338,6 +343,14 @@ export function CodeEditor({
     });
     view.focus();
   }, [jumpTarget, filePath]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({
+      effects: keymapCompartmentRef.current.reconfigure(keymapForPreset(keymapPreset)),
+    });
+  }, [keymapPreset, filePath]);
 
   return <div ref={containerRef} className="h-full w-full overflow-hidden bg-[#0F1115]" />;
 }
