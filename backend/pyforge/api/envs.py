@@ -1,11 +1,18 @@
 """Python environment discovery and selection endpoints."""
 
+import sys
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from pyforge.api.deps import AppState, get_state, verify_token
-from pyforge.schemas import EnvSelectRequest, PythonEnvInfo
+from pyforge.schemas import (
+    EnvPackageInstallRequest,
+    EnvPackageInstallResponse,
+    EnvPackagesResponse,
+    EnvSelectRequest,
+    PythonEnvInfo,
+)
 
 router = APIRouter(prefix="/api/envs", tags=["environments"], dependencies=[Depends(verify_token)])
 
@@ -45,3 +52,26 @@ async def select_env(
     await state.scratchpad.reset()
     await state.events.publish("env.selected", selected.model_dump())
     return selected
+
+
+@router.get("/packages", response_model=EnvPackagesResponse)
+async def list_env_packages(state: AppState = Depends(get_state)) -> EnvPackagesResponse:
+    exe = state.active_env or sys.executable
+    try:
+        return await state.envs.list_packages(exe)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+@router.post("/install", response_model=EnvPackageInstallResponse)
+async def install_env_package(
+    body: EnvPackageInstallRequest,
+    state: AppState = Depends(get_state),
+) -> EnvPackageInstallResponse:
+    exe = state.active_env or sys.executable
+    try:
+        return await state.envs.install_package(exe, body.package)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc

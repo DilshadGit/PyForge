@@ -86,6 +86,26 @@ class EnvSelectRequest(BaseModel):
     executable: str = Field(..., min_length=1)
 
 
+class EnvPackageInfo(BaseModel):
+    name: str
+    version: str
+
+
+class EnvPackagesResponse(BaseModel):
+    executable: str
+    packages: list[EnvPackageInfo] = Field(default_factory=list)
+
+
+class EnvPackageInstallRequest(BaseModel):
+    package: str = Field(..., min_length=1, max_length=200)
+
+
+class EnvPackageInstallResponse(BaseModel):
+    ok: bool
+    package: str
+    output: str
+
+
 class RunStartRequest(BaseModel):
     mode: Literal["file", "module", "pytest"] = "file"
     target: str = Field(..., min_length=1)

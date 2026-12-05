@@ -61,6 +61,22 @@ export interface PythonEnvInfo {
   is_active: boolean;
 }
 
+export interface EnvPackageInfo {
+  name: string;
+  version: string;
+}
+
+export interface EnvPackagesResponse {
+  executable: string;
+  packages: EnvPackageInfo[];
+}
+
+export interface EnvPackageInstallResponse {
+  ok: boolean;
+  package: string;
+  output: string;
+}
+
 export type RunMode = "file" | "module" | "pytest";
 
 export interface RunSessionInfo {

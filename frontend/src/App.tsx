@@ -2773,7 +2773,11 @@ export function App() {
             onOpenPopover={() => void refreshGit()}
           />
           {gitStatus?.is_repo && <span className="h-3 w-px bg-[#252B3B]" />}
-          <EnvRibbon envs={envs} onSelectEnv={(exe) => void handleSelectEnv(exe)} />
+          <EnvRibbon
+            envs={envs}
+            onSelectEnv={(exe) => void handleSelectEnv(exe)}
+            onNotify={notify}
+          />
           <span className="h-3 w-px bg-[#252B3B]" />
           <ProblemsPopover
             diagnostics={activeDiagnostics}

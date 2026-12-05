@@ -4,13 +4,22 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
 from typing import Literal
 
-from pyforge.schemas import PythonEnvInfo
+from pyforge.schemas import (
+    EnvPackageInfo,
+    EnvPackageInstallResponse,
+    EnvPackagesResponse,
+    PythonEnvInfo,
+)
+
+_PKG_SPEC_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._\-\[\],=<>!~ ]*$")
 
 EnvKind = Literal["uv", "venv", "poetry", "conda", "system"]
 
@@ -115,3 +124,106 @@ class EnvironmentService:
         except (OSError, TimeoutError):
             return None
         return None
+
+    async def list_packages(self, executable: str) -> EnvPackagesResponse:
+        exe = Path(executable)
+        if not exe.exists():
+            raise FileNotFoundError(f"Python interpreter not found: {executable}")
+
+        script = (
+            "import importlib.metadata, json; "
+            "seen = {}; "
+            "[seen.setdefault(d.metadata['Name'], d.version) "
+            "for d in importlib.metadata.distributions() if d.metadata.get('Name')]; "
+            "items = sorted(seen.items(), key=lambda x: x[0].lower()); "
+            "print(json.dumps([{'name': n, 'version': v} for n, v in items]))"
+        )
+        proc = await asyncio.create_subprocess_exec(
+            str(exe),
+            "-c",
+            script,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        try:
+            stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=10.0)
+        except TimeoutError:
+            proc.kill()
+            await proc.wait()
+            return EnvPackagesResponse(executable=str(exe), packages=[])
+
+        if proc.returncode != 0:
+            return EnvPackagesResponse(executable=str(exe), packages=[])
+
+        try:
+            raw = json.loads(stdout.decode("utf-8", errors="replace"))
+        except json.JSONDecodeError:
+            raw = []
+        packages = [
+            EnvPackageInfo(name=str(item["name"]), version=str(item["version"]))
+            for item in raw
+            if isinstance(item, dict) and "name" in item and "version" in item
+        ]
+        return EnvPackagesResponse(executable=str(exe), packages=packages)
+
+    async def install_package(self, executable: str, package: str) -> EnvPackageInstallResponse:
+        spec = package.strip()
+        if not spec or spec.startswith("-") or not _PKG_SPEC_RE.match(spec):
+            raise ValueError(f"Invalid package specifier: {package}")
+
+        exe = Path(executable)
+        if not exe.exists():
+            raise FileNotFoundError(f"Python interpreter not found: {executable}")
+
+        cmd = [str(exe), "-m", "pip", "install", spec]
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
+        )
+        try:
+            stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=120.0)
+        except TimeoutError:
+            proc.kill()
+            await proc.wait()
+            return EnvPackageInstallResponse(
+                ok=False,
+                package=spec,
+                output="Package installation timed out after 120s",
+            )
+
+        out_text = stdout.decode("utf-8", errors="replace").strip()
+        if proc.returncode != 0 and "No module named pip" in out_text:
+            uv_bin = shutil.which("uv")
+            if uv_bin:
+                uv_proc = await asyncio.create_subprocess_exec(
+                    uv_bin,
+                    "pip",
+                    "install",
+                    "--python",
+                    str(exe),
+                    spec,
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.STDOUT,
+                )
+                try:
+                    uv_out, _ = await asyncio.wait_for(uv_proc.communicate(), timeout=120.0)
+                    return EnvPackageInstallResponse(
+                        ok=uv_proc.returncode == 0,
+                        package=spec,
+                        output=uv_out.decode("utf-8", errors="replace").strip(),
+                    )
+                except TimeoutError:
+                    uv_proc.kill()
+                    await uv_proc.wait()
+                    return EnvPackageInstallResponse(
+                        ok=False,
+                        package=spec,
+                        output="uv pip install timed out after 120s",
+                    )
+
+        return EnvPackageInstallResponse(
+            ok=proc.returncode == 0,
+            package=spec,
+            output=out_text,
+        )

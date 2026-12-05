@@ -284,3 +284,13 @@ Managed with **`cargo`** (`edition = "2021"`, `rust-version = "1.77.2"`).
 - **Frontend (`types.ts`, `api.ts`, `editor/gitBlame.ts`, `CodeEditor.tsx`, `DiffViewer.tsx`, `App.tsx`):**
   - Built `gitBlameExtension` (`gitBlame.ts`) rendering a subtle inline `author · relativeTime · summary` widget at the end of the active cursor line.
   - Added `buildSideBySideRows()` and a **Unified / Side-by-Side** toggle button (`Columns2`) to `DiffViewer.tsx` with per-hunk staging preserved in both modes.
+
+### Chapter 24: Environment Package Viewer & Installer (`feat/env-packages`)
+*Goal: Inspect and install Python packages in the active interpreter directly from the Status Bar Environment Ribbon.*
+- **No new packages required:** Used Python's stdlib `importlib.metadata` (works even in `pip`-less `uv` venvs), `pip`/`uv pip`, and `lucide-react` (`Package`, `RefreshCw`).
+- **Backend (`schemas.py`, `services/env_service.py`, `api/envs.py`, `tests/test_env_packages.py`):**
+  - Added `EnvPackageInfo`, `EnvPackagesResponse`, `EnvPackageInstallRequest`, and `EnvPackageInstallResponse` schemas.
+  - Implemented `EnvironmentService.list_packages()` and `install_package()` with PEP 508 specifier validation (blocking flag injection) and `uv pip install --python` fallback.
+  - Added `GET /api/envs/packages` and `POST /api/envs/install` endpoints with integration tests in `backend/tests/test_env_packages.py`.
+- **Frontend (`types.ts`, `api.ts`, `EnvRibbon.tsx`, `App.tsx`):**
+  - Added **Interpreters / Packages** tabs to `EnvRibbon.tsx` with live package filtering, version display, refresh button, and `pip install` input.

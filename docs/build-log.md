@@ -99,5 +99,9 @@ A numbered, chronological index of every milestone and feature built in **PyForg
     - **Contents:** Installed `@codemirror/lang-javascript`, `@codemirror/lang-yaml`, and `@codemirror/legacy-modes` (`toml` via `StreamLanguage`), wired `.toml`, `.yaml`/`.yml`, `.js`/`.jsx`/`.mjs`/`.cjs`, and `.ts`/`.tsx`/`.mts`/`.cts` into `CodeEditor.tsx`, `languageLabel()` in `App.tsx`, and `vendor-codemirror-langs` in `vite.config.ts`.
 
 24. **Inline Git Blame & Side-by-Side Diff (`v1.3`)**
-    - **Branch:** `feat/git-blame-diff`
+    - **Branch:** `feat/git-blame-diff` *(merged to `main`)*
     - **Contents:** `GET /api/git/blame` (`GitService.blame()` parsing `--line-porcelain`), `gitBlame.ts` CodeMirror 6 active-line inline blame widget, **Unified / Side-by-Side** toggle in `DiffViewer.tsx`, and `test_git_blame_endpoint` in `test_git_sync_hunks.py`.
+
+25. **Environment Package Viewer & Installer (`v1.3`)**
+    - **Branch:** `feat/env-packages`
+    - **Contents:** `EnvironmentService.list_packages()` (via `importlib.metadata`) & `install_package()` (`pip` with `uv pip` fallback & PEP 508 spec validation), `GET /api/envs/packages`, `POST /api/envs/install`, `test_env_packages.py`, and **Interpreters / Packages** tabs with filter & install input in `EnvRibbon.tsx`.

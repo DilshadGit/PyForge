@@ -7,6 +7,8 @@ import type {
   DebugSessionInfo,
   DebugStackFrame,
   DebugVariable,
+  EnvPackageInstallResponse,
+  EnvPackagesResponse,
   FileContentResponse,
   FileIndexResponse,
   FileOpKind,
@@ -160,6 +162,14 @@ export const pyforgeApi = {
     request<PythonEnvInfo>("/api/envs/select", {
       method: "POST",
       body: JSON.stringify({ executable }),
+    }),
+
+  listEnvPackages: () => request<EnvPackagesResponse>("/api/envs/packages"),
+
+  installEnvPackage: (pkg: string) =>
+    request<EnvPackageInstallResponse>("/api/envs/install", {
+      method: "POST",
+      body: JSON.stringify({ package: pkg }),
     }),
 
   startRun: (
