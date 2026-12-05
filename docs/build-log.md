@@ -164,3 +164,29 @@ A numbered, chronological index of every milestone and feature built in **PyForg
     - **Branch:** `chore/release-v1.3.0`
     - **Commit:** chore(release): update docs for v1.3.0 and add GitHub Release workflow
     - **Contents:** Updated `README.md` & `docs/user-guide.md` for all `v1.1`–`v1.3` features, created `docs/install-pyforge.md` (Linux, Windows, macOS), bumped versions to `1.3.0` across backend/frontend/Tauri (`uv.lock` synced), and added `.github/workflows/release.yml` for automated Linux, Windows, and macOS Tauri + sidecar releases on `v*` tags.
+
+32. **Ruff Auto-Fix & Linux Desktop Rendering Fix (`v1.3.0+`)**
+    - **Branch:** `feat/ruff-autofix` (merged to `main`)
+    - **Commit:** `feat(ruff): add automatic Ruff lint fix endpoint and Fix All UI`
+    - **Contents:** Set `WEBKIT_DISABLE_DMABUF_RENDERER=1` in `src-tauri/src/main.rs` and fixed circular Rollup chunks in `frontend/vite.config.ts`; added `POST /api/ruff/fix` (`RuffService.fix_code()`), **Fix All** button in `ProblemsPopover.tsx`, Command Forge action, and local `.deb` upgrade instructions in `docs/install-pyforge.md`.
+
+33. **In-App 1-Click Desktop Upgrade (`v1.3.0+`)**
+    - **Branch:** `feat/in-app-updater` (merged to `main`)
+    - **Commit:** `feat(updater): add in-app 1-click desktop upgrade via tauri-plugin-updater`
+    - **Contents:** Registered `tauri-plugin-updater` & `tauri-plugin-process`, configured signed updater artifacts & `latest.json` endpoint in `src-tauri/tauri.conf.json`, updated `.github/workflows/release.yml` for `TAURI_SIGNING_PRIVATE_KEY`, and added `installTauriUpdate()` + **Upgrade & Restart** UI in `SettingsModal.tsx`.
+
+34. **New Python Project Wizard (`v1.4.0`)**
+    - **Branch:** `feat/new-project-wizard` (merged to `main` at `8b2d8c1`)
+    - **Commit:** `feat(workspace): add New Python Project Wizard with frameworks, venv, and Git/GitHub setup`
+    - **Contents:** Added `ProjectScaffoldService` (`GET /api/workspace/templates`, `POST /api/workspace/create`) with 6 templates (Plain Python, FastAPI, Flask, Django, CLI Typer, Data Science), auto `.venv` + latest `pip` + package install, `README.md`/`.gitignore`/`pyproject.toml`, Git/GitHub CLI setup, and `NewProjectModal.tsx`.
+
+---
+
+## Where We Stopped (`v1.4.0` Next Steps)
+
+- **Current `main`:** `8b2d8c1` (clean, synced with `origin/main`).
+- **Next to build for `v1.4.0`:**
+  1. **Python Packages Browser:** Dedicated Packages panel/view to list installed packages, browse/search popular Python libraries, and install/upgrade/uninstall (plus `pip --upgrade`) with one click.
+  2. **Direct In-App Upgrade Button + Error Alert Banners:** Make the status-bar `Update v...` button trigger 1-click upgrade directly and add clearer error alert banners on run/syntax failures.
+  3. **Spell Check:** Lightweight spell-checking for Markdown (`README.md`, `docs/`) and Python comments/docstrings.
+  4. **Finalize `v1.4.0` Release:** Bump versions to `1.4.0`, update `README.md` / `docs/user-guide.md`, rebuild & upgrade local `.deb`, and push tag `v1.4.0` (after adding `TAURI_SIGNING_PRIVATE_KEY` from `/home/monika/.tauri/pyforge.key` to GitHub Secrets).
