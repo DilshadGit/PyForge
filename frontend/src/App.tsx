@@ -1,5 +1,6 @@
 import {
   Bug,
+  Columns2,
   Command,
   Files,
   Flame,
@@ -8,6 +9,7 @@ import {
   GitBranch,
   Play,
   Puzzle,
+  Rows2,
   Save,
   Search,
   Settings,
@@ -116,6 +118,9 @@ export function App() {
   const [envs, setEnvs] = useState<PythonEnvInfo[]>([]);
   const [tabs, setTabs] = useState<OpenTab[]>([]);
   const [activePath, setActivePath] = useState<string | null>(null);
+  const [splitLayout, setSplitLayout] = useState<"none" | "horizontal" | "vertical">("none");
+  const [secondaryPath, setSecondaryPath] = useState<string | null>(null);
+  const [focusedPane, setFocusedPane] = useState<"primary" | "secondary">("primary");
   const [cursor, setCursor] = useState({ line: 1, col: 1 });
   const [jumpTarget, setJumpTarget] = useState<EditorJumpTarget | null>(null);
   const [sidebarView, setSidebarView] = useState<SidebarView>("explorer");
@@ -181,7 +186,19 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  const activeTab = tabs.find((t) => t.path === activePath) ?? null;
+  const effectiveActivePath =
+    splitLayout !== "none" && focusedPane === "secondary" && secondaryPath
+      ? secondaryPath
+      : activePath;
+  const activeTab =
+    tabs.find((t) => t.path === effectiveActivePath) ??
+    tabs.find((t) => t.path === activePath) ??
+    null;
+  const primaryTab = tabs.find((t) => t.path === activePath) ?? null;
+  const secondaryTab =
+    splitLayout !== "none"
+      ? (tabs.find((t) => t.path === secondaryPath) ?? primaryTab)
+      : null;
   const activeTabDirty = activeTab ? activeTab.content !== activeTab.savedContent : false;
   const activeIsPython = isPythonPath(activePath);
   const activeDiagnostics = activePath ? (diagnosticsByPath[activePath] ?? []) : [];
@@ -450,8 +467,13 @@ export function App() {
     async (path: string, targetLine?: number, targetCol = 1) => {
       setActiveDiff(null);
       const existing = tabs.find((t) => t.path === path);
+      const openIntoSecondary = splitLayout !== "none" && focusedPane === "secondary";
       if (existing) {
-        setActivePath(path);
+        if (openIntoSecondary) {
+          setSecondaryPath(path);
+        } else {
+          setActivePath(path);
+        }
       } else {
         try {
           const file = await pyforgeApi.readFile(path);
@@ -465,7 +487,11 @@ export function App() {
               mtime: file.mtime,
             },
           ]);
-          setActivePath(file.path);
+          if (openIntoSecondary) {
+            setSecondaryPath(file.path);
+          } else {
+            setActivePath(file.path);
+          }
         } catch (err) {
           notify(err instanceof Error ? err.message : "Could not read file", true);
           return;
@@ -477,7 +503,7 @@ export function App() {
         setJumpTarget({ line: targetLine, col: targetCol, seq: jumpCounterRef.current });
       }
     },
-    [tabs, notify],
+    [tabs, splitLayout, focusedPane, notify],
   );
 
   const handleCloseTab = (path: string) => {
@@ -493,6 +519,13 @@ export function App() {
       const next = prev.filter((t) => t.path !== path);
       if (activePath === path) {
         setActivePath(next.length > 0 ? next[next.length - 1].path : null);
+      }
+      if (secondaryPath === path) {
+        setSecondaryPath(next.length > 0 ? next[next.length - 1].path : null);
+      }
+      if (next.length === 0) {
+        setSplitLayout("none");
+        setFocusedPane("primary");
       }
       return next;
     });
@@ -660,12 +693,31 @@ export function App() {
     [renameTarget, tabs, notify],
   );
 
-  const handleContentChange = (nextContent: string) => {
-    if (!activePath) return;
+  const handleContentChangeForPath = useCallback((targetPath: string, nextContent: string) => {
     setTabs((prev) =>
-      prev.map((tab) => (tab.path === activePath ? { ...tab, content: nextContent } : tab)),
+      prev.map((tab) => (tab.path === targetPath ? { ...tab, content: nextContent } : tab)),
     );
-  };
+  }, []);
+
+  const handleToggleSplit = useCallback(
+    (mode: "horizontal" | "vertical") => {
+      if (splitLayout === mode) {
+        setSplitLayout("none");
+        setFocusedPane("primary");
+        return;
+      }
+      setSplitLayout(mode);
+      if (!secondaryPath && activePath) {
+        setSecondaryPath(activePath);
+      }
+    },
+    [splitLayout, secondaryPath, activePath],
+  );
+
+  const handleCloseSplit = useCallback(() => {
+    setSplitLayout("none");
+    setFocusedPane("primary");
+  }, []);
 
   const handleFormatActive = useCallback(async () => {
     if (!activeTab || !isPythonPath(activeTab.path)) return;
@@ -686,45 +738,51 @@ export function App() {
     }
   }, [activeTab, notify]);
 
-  const handleSave = useCallback(async (): Promise<boolean> => {
-    if (!activeTab) return false;
-    try {
-      let contentToSave = activeTab.content;
-      let formatted = false;
+  const handleSave = useCallback(
+    async (explicitPath?: string): Promise<boolean> => {
+      const targetTab = explicitPath
+        ? (tabs.find((t) => t.path === explicitPath) ?? null)
+        : activeTab;
+      if (!targetTab) return false;
+      try {
+        let contentToSave = targetTab.content;
+        let formatted = false;
 
-      if (formatOnSave && isPythonPath(activeTab.path)) {
-        try {
-          const fmt = await pyforgeApi.ruffFormat(activeTab.path, contentToSave);
-          if (fmt.available && fmt.changed) {
-            contentToSave = fmt.content;
-            formatted = true;
+        if (formatOnSave && isPythonPath(targetTab.path)) {
+          try {
+            const fmt = await pyforgeApi.ruffFormat(targetTab.path, contentToSave);
+            if (fmt.available && fmt.changed) {
+              contentToSave = fmt.content;
+              formatted = true;
+            }
+          } catch {
+            // Keep saving even if formatting fails
           }
-        } catch {
-          // Keep saving even if formatting fails
         }
-      }
 
-      const saved = await pyforgeApi.writeFile(activeTab.path, contentToSave, activeTab.mtime);
-      setTabs((prev) =>
-        prev.map((tab) =>
-          tab.path === activeTab.path
-            ? {
-                ...tab,
-                content: contentToSave,
-                savedContent: contentToSave,
-                mtime: saved.mtime,
-              }
-            : tab,
-        ),
-      );
-      notify(formatted ? `Formatted & saved ${activeTab.name}` : `Saved ${activeTab.name}`);
-      void refreshGit();
-      return true;
-    } catch (err) {
-      notify(err instanceof Error ? err.message : "Failed to save file", true);
-      return false;
-    }
-  }, [activeTab, formatOnSave, notify, refreshGit]);
+        const saved = await pyforgeApi.writeFile(targetTab.path, contentToSave, targetTab.mtime);
+        setTabs((prev) =>
+          prev.map((tab) =>
+            tab.path === targetTab.path
+              ? {
+                  ...tab,
+                  content: contentToSave,
+                  savedContent: contentToSave,
+                  mtime: saved.mtime,
+                }
+              : tab,
+          ),
+        );
+        notify(formatted ? `Formatted & saved ${targetTab.name}` : `Saved ${targetTab.name}`);
+        void refreshGit();
+        return true;
+      } catch (err) {
+        notify(err instanceof Error ? err.message : "Failed to save file", true);
+        return false;
+      }
+    },
+    [tabs, activeTab, formatOnSave, notify, refreshGit],
+  );
 
   // Auto-Save dirty active tab when enabled in Settings
   useEffect(() => {
@@ -1355,6 +1413,27 @@ export function App() {
         run: () => setSidebarView("explorer"),
       },
       {
+        id: "view.splitRight",
+        category: "View",
+        label: "Split Editor Right (Side-by-Side)",
+        disabled: !activeTab,
+        run: () => handleToggleSplit("horizontal"),
+      },
+      {
+        id: "view.splitDown",
+        category: "View",
+        label: "Split Editor Down (Stacked)",
+        disabled: !activeTab,
+        run: () => handleToggleSplit("vertical"),
+      },
+      {
+        id: "view.splitClose",
+        category: "View",
+        label: "Close Split Editor",
+        disabled: splitLayout === "none",
+        run: () => handleCloseSplit(),
+      },
+      {
         id: "view.console",
         category: "View",
         label: drawerOpen && drawerTab === "run" ? "Hide Run Console" : "Show Run Console",
@@ -1474,6 +1553,9 @@ export function App() {
       handleReloadPlugins,
       handleRunPluginCommand,
       handleFormatActive,
+      handleToggleSplit,
+      handleCloseSplit,
+      splitLayout,
       handleRun,
       handleSave,
       refreshGit,
@@ -1854,139 +1936,264 @@ export function App() {
         <main className="flex-1 flex flex-col min-w-0 bg-[#0F1115]">
           {/* Editor Tabs */}
           {tabs.length > 0 && (
-            <div className="h-9 shrink-0 border-b border-[#252B3B] bg-[#13161E] flex items-center overflow-x-auto">
-              {tabs.map((tab) => {
-                const isActive = tab.path === activePath;
-                const isDirty = tab.content !== tab.savedContent;
-                const diagCount = (diagnosticsByPath[tab.path] ?? []).length;
-                return (
-                  <div
-                    key={tab.path}
-                    onClick={() => {
-                      setActiveDiff(null);
-                      setActivePath(tab.path);
-                    }}
-                    className={`group h-full px-3 flex items-center gap-2 border-r border-[#252B3B] text-xs cursor-pointer select-none shrink-0 ${
-                      isActive
-                        ? "bg-[#0F1115] text-white border-t-2 border-t-amber-400"
-                        : "text-[#8B95AB] hover:bg-[#191E2A] hover:text-[#D5DCEB]"
-                    }`}
-                  >
-                    <span className="truncate max-w-44">{tab.name}</span>
-                    {diagCount > 0 && (
-                      <span className="px-1 rounded text-[10px] font-mono-code bg-amber-500/20 text-amber-300">
-                        {diagCount}
-                      </span>
-                    )}
-                    {isDirty && (
-                      <span
-                        title="Unsaved changes"
-                        className="h-1.5 w-1.5 rounded-full bg-amber-400 shrink-0"
-                      />
-                    )}
-                    <button
-                      type="button"
-                      aria-label={`Close ${tab.name}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleCloseTab(tab.path);
+            <div className="h-9 shrink-0 border-b border-[#252B3B] bg-[#13161E] flex items-center justify-between">
+              <div className="flex items-center h-full overflow-x-auto min-w-0">
+                {tabs.map((tab) => {
+                  const isActive = tab.path === activePath;
+                  const isDirty = tab.content !== tab.savedContent;
+                  const diagCount = (diagnosticsByPath[tab.path] ?? []).length;
+                  return (
+                    <div
+                      key={tab.path}
+                      onClick={() => {
+                        setActiveDiff(null);
+                        setFocusedPane("primary");
+                        setActivePath(tab.path);
                       }}
-                      className="p-0.5 rounded hover:bg-[#252B3B] text-[#6F7B94] hover:text-white"
+                      className={`group h-full px-3 flex items-center gap-2 border-r border-[#252B3B] text-xs cursor-pointer select-none shrink-0 ${
+                        isActive
+                          ? "bg-[#0F1115] text-white border-t-2 border-t-amber-400"
+                          : "text-[#8B95AB] hover:bg-[#191E2A] hover:text-[#D5DCEB]"
+                      }`}
                     >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </div>
-                );
-              })}
+                      <span className="truncate max-w-44">{tab.name}</span>
+                      {diagCount > 0 && (
+                        <span className="px-1 rounded text-[10px] font-mono-code bg-amber-500/20 text-amber-300">
+                          {diagCount}
+                        </span>
+                      )}
+                      {isDirty && (
+                        <span
+                          title="Unsaved changes"
+                          className="h-1.5 w-1.5 rounded-full bg-amber-400 shrink-0"
+                        />
+                      )}
+                      <button
+                        type="button"
+                        aria-label={`Close ${tab.name}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleCloseTab(tab.path);
+                        }}
+                        className="p-0.5 rounded hover:bg-[#252B3B] text-[#6F7B94] hover:text-white"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center gap-0.5 px-2 shrink-0 border-l border-[#252B3B] h-full">
+                <button
+                  type="button"
+                  title="Split Editor Right"
+                  aria-label="Split Editor Right"
+                  aria-pressed={splitLayout === "horizontal"}
+                  onClick={() => handleToggleSplit("horizontal")}
+                  className={`p-1.5 rounded transition-colors ${
+                    splitLayout === "horizontal"
+                      ? "bg-amber-500/15 text-amber-300"
+                      : "text-[#6F7B94] hover:text-white hover:bg-[#1C202C]"
+                  }`}
+                >
+                  <Columns2 className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  title="Split Editor Down"
+                  aria-label="Split Editor Down"
+                  aria-pressed={splitLayout === "vertical"}
+                  onClick={() => handleToggleSplit("vertical")}
+                  className={`p-1.5 rounded transition-colors ${
+                    splitLayout === "vertical"
+                      ? "bg-amber-500/15 text-amber-300"
+                      : "text-[#6F7B94] hover:text-white hover:bg-[#1C202C]"
+                  }`}
+                >
+                  <Rows2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
           )}
 
           {/* Code Canvas, Git Diff Viewer, or Minimal Forge Welcome */}
-          <div className="flex-1 min-h-0 relative">
-            {activeDiff ? (
-              <DiffViewer
-                diffData={activeDiff}
-                onStageToggle={(path, staged) =>
-                  staged ? void handleGitUnstage([path]) : void handleGitStage([path])
-                }
-                onOpenFile={(path) => void handleOpenFile(path)}
-                onClose={() => setActiveDiff(null)}
-              />
-            ) : activeTab ? (
-              <CodeEditor
-                filePath={activeTab.path}
-                value={activeTab.content}
-                diagnostics={activeDiagnostics}
-                breakpoints={breakpointsByPath[activeTab.path] ?? []}
-                activeDebugLine={
-                  debugSession?.status === "paused"
-                    ? (() => {
-                        const frame =
-                          debugFrames.find((f) => f.id === selectedFrameId) ?? debugFrames[0];
-                        return frame && frame.path === activeTab.path ? frame.line : null;
-                      })()
-                    : null
-                }
-                jumpTarget={jumpTarget}
-                lspClient={lspClientRef.current}
-                onToggleBreakpoint={(line) => handleToggleBreakpoint(activeTab.path, line)}
-                onNavigateDefinition={handleNavigateDefinition}
-                onFindReferences={(line, col) => void handleFindReferences(line, col)}
-                onRenameSymbol={(line, col, hint) => void handleOpenRenameSymbol(line, col, hint)}
-                onRunSelectionOrCell={(code, label) => void handleScratchpadExec(code, label)}
-                onChange={handleContentChange}
-                onSave={() => void handleSave()}
-                onRun={() => {
-                  if (activeIsPython) {
-                    void handleRun("file", activeTab.path);
-                  }
-                }}
-                onCursorChange={(line, col) => setCursor({ line, col })}
-              />
-            ) : (
-              <div className="h-full flex flex-col items-center justify-center p-8 text-center select-none">
-                <div className="h-14 w-14 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mb-4">
-                  <Flame className="h-7 w-7 text-amber-400" />
-                </div>
-                <h1 className="text-xl font-semibold tracking-tight text-white">PyForge</h1>
-                <p className="mt-1.5 text-xs text-[#8B95AB] max-w-sm leading-relaxed">
-                  A Python-first workbench built for fast editing, effortless virtual environments,
-                  Ruff intelligence, and instant execution.
-                </p>
-
-                <div className="mt-6 flex items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setWorkspaceModalOpen(true)}
-                    className="px-4 py-2 rounded-md bg-amber-500 text-[#0F1115] text-xs font-semibold hover:bg-amber-400 transition-colors"
-                  >
-                    Open Project Folder
-                  </button>
-                  {workspace && (
-                    <button
-                      type="button"
-                      onClick={() => openPalette("files")}
-                      className="px-4 py-2 rounded-md border border-[#2B3347] bg-[#181C26] text-[#D5DCEB] text-xs hover:border-amber-500/50 transition-colors"
-                    >
-                      Quick Open (Ctrl+P)
-                    </button>
-                  )}
-                </div>
-
-                {backendOnline === false && (
-                  <div className="mt-6 max-w-md rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-left text-xs text-rose-200">
-                    <div className="font-semibold text-rose-300">Backend offline</div>
-                    <p className="mt-1 text-rose-200/80">
-                      Start the Python Core Engine with{" "}
-                      <code className="font-mono-code text-amber-300">
-                        uv run --directory backend pyforge-backend
-                      </code>{" "}
-                      then refresh.
+          <div className="flex-1 min-h-0 relative flex flex-col">
+            <div
+              className={`flex-1 min-h-0 relative flex ${
+                splitLayout === "vertical" ? "flex-col" : "flex-row"
+              }`}
+            >
+              <div
+                className="flex-1 min-w-0 min-h-0 relative"
+                onMouseDown={() => setFocusedPane("primary")}
+              >
+                {activeDiff ? (
+                  <DiffViewer
+                    diffData={activeDiff}
+                    onStageToggle={(path, staged) =>
+                      staged ? void handleGitUnstage([path]) : void handleGitStage([path])
+                    }
+                    onOpenFile={(path) => void handleOpenFile(path)}
+                    onClose={() => setActiveDiff(null)}
+                  />
+                ) : primaryTab ? (
+                  <CodeEditor
+                    filePath={primaryTab.path}
+                    value={primaryTab.content}
+                    diagnostics={diagnosticsByPath[primaryTab.path] ?? []}
+                    breakpoints={breakpointsByPath[primaryTab.path] ?? []}
+                    activeDebugLine={
+                      debugSession?.status === "paused"
+                        ? (() => {
+                            const frame =
+                              debugFrames.find((f) => f.id === selectedFrameId) ?? debugFrames[0];
+                            return frame && frame.path === primaryTab.path ? frame.line : null;
+                          })()
+                        : null
+                    }
+                    jumpTarget={focusedPane === "primary" ? jumpTarget : null}
+                    lspClient={lspClientRef.current}
+                    onToggleBreakpoint={(line) => handleToggleBreakpoint(primaryTab.path, line)}
+                    onNavigateDefinition={handleNavigateDefinition}
+                    onFindReferences={(line, col) => void handleFindReferences(line, col)}
+                    onRenameSymbol={(line, col, hint) => void handleOpenRenameSymbol(line, col, hint)}
+                    onRunSelectionOrCell={(code, label) => void handleScratchpadExec(code, label)}
+                    onChange={(next) => handleContentChangeForPath(primaryTab.path, next)}
+                    onSave={() => void handleSave(primaryTab.path)}
+                    onRun={() => {
+                      if (isPythonPath(primaryTab.path)) {
+                        void handleRun("file", primaryTab.path);
+                      }
+                    }}
+                    onCursorChange={(line, col) => setCursor({ line, col })}
+                  />
+                ) : (
+                  <div className="h-full flex flex-col items-center justify-center p-8 text-center select-none">
+                    <div className="h-14 w-14 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mb-4">
+                      <Flame className="h-7 w-7 text-amber-400" />
+                    </div>
+                    <h1 className="text-xl font-semibold tracking-tight text-white">PyForge</h1>
+                    <p className="mt-1.5 text-xs text-[#8B95AB] max-w-sm leading-relaxed">
+                      A Python-first workbench built for fast editing, effortless virtual environments,
+                      Ruff intelligence, and instant execution.
                     </p>
+
+                    <div className="mt-6 flex items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setWorkspaceModalOpen(true)}
+                        className="px-4 py-2 rounded-md bg-amber-500 text-[#0F1115] text-xs font-semibold hover:bg-amber-400 transition-colors"
+                      >
+                        Open Project Folder
+                      </button>
+                      {workspace && (
+                        <button
+                          type="button"
+                          onClick={() => openPalette("files")}
+                          className="px-4 py-2 rounded-md border border-[#2B3347] bg-[#181C26] text-[#D5DCEB] text-xs hover:border-amber-500/50 transition-colors"
+                        >
+                          Quick Open (Ctrl+P)
+                        </button>
+                      )}
+                    </div>
+
+                    {backendOnline === false && (
+                      <div className="mt-6 max-w-md rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-left text-xs text-rose-200">
+                        <div className="font-semibold text-rose-300">Backend offline</div>
+                        <p className="mt-1 text-rose-200/80">
+                          Start the Python Core Engine with{" "}
+                          <code className="font-mono-code text-amber-300">
+                            uv run --directory backend pyforge-backend
+                          </code>{" "}
+                          then refresh.
+                        </p>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
-            )}
+
+              {splitLayout !== "none" && secondaryTab && (
+                <div
+                  onMouseDown={() => setFocusedPane("secondary")}
+                  className={`flex-1 min-w-0 min-h-0 flex flex-col bg-[#0F1115] ${
+                    splitLayout === "vertical"
+                      ? "border-t border-[#252B3B]"
+                      : "border-l border-[#252B3B]"
+                  } ${focusedPane === "secondary" ? "ring-1 ring-inset ring-amber-500/30" : ""}`}
+                >
+                  <div className="h-8 shrink-0 px-2 bg-[#13161E] border-b border-[#252B3B] flex items-center justify-between gap-2 select-none">
+                    <div className="flex items-center gap-1 overflow-x-auto min-w-0">
+                      {tabs.map((tab) => {
+                        const isSecActive = tab.path === secondaryTab.path;
+                        return (
+                          <button
+                            key={`sec:${tab.path}`}
+                            type="button"
+                            onClick={() => {
+                              setFocusedPane("secondary");
+                              setSecondaryPath(tab.path);
+                            }}
+                            className={`px-2 py-1 rounded text-[11px] truncate max-w-36 transition-colors ${
+                              isSecActive
+                                ? "bg-[#1F2533] text-amber-300 font-medium"
+                                : "text-[#8B95AB] hover:text-white hover:bg-[#191E2A]"
+                            }`}
+                          >
+                            {tab.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <button
+                      type="button"
+                      title="Close Split Editor"
+                      aria-label="Close Split Editor"
+                      onClick={handleCloseSplit}
+                      className="p-1 rounded text-[#6F7B94] hover:text-white hover:bg-[#252B3B] shrink-0"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="flex-1 min-h-0 relative">
+                    <CodeEditor
+                      filePath={secondaryTab.path}
+                      value={secondaryTab.content}
+                      diagnostics={diagnosticsByPath[secondaryTab.path] ?? []}
+                      breakpoints={breakpointsByPath[secondaryTab.path] ?? []}
+                      activeDebugLine={
+                        debugSession?.status === "paused"
+                          ? (() => {
+                              const frame =
+                                debugFrames.find((f) => f.id === selectedFrameId) ?? debugFrames[0];
+                              return frame && frame.path === secondaryTab.path ? frame.line : null;
+                            })()
+                          : null
+                      }
+                      jumpTarget={focusedPane === "secondary" ? jumpTarget : null}
+                      lspClient={lspClientRef.current}
+                      onToggleBreakpoint={(line) => handleToggleBreakpoint(secondaryTab.path, line)}
+                      onNavigateDefinition={handleNavigateDefinition}
+                      onFindReferences={(line, col) => void handleFindReferences(line, col)}
+                      onRenameSymbol={(line, col, hint) =>
+                        void handleOpenRenameSymbol(line, col, hint)
+                      }
+                      onRunSelectionOrCell={(code, label) => void handleScratchpadExec(code, label)}
+                      onChange={(next) => handleContentChangeForPath(secondaryTab.path, next)}
+                      onSave={() => void handleSave(secondaryTab.path)}
+                      onRun={() => {
+                        if (isPythonPath(secondaryTab.path)) {
+                          void handleRun("file", secondaryTab.path);
+                        }
+                      }}
+                      onCursorChange={(line, col) => setCursor({ line, col })}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
 
             {toast && (
               <div

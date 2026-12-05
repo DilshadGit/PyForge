@@ -156,3 +156,11 @@ Managed with **`cargo`** (`edition = "2021"`, `rust-version = "1.77.2"`).
   - Added `pyforgeApi.replaceInWorkspace()`.
   - Updated `SearchPanel.tsx` with a collapsible Replace input row, **Replace All** workspace button, and per-file **Replace** action on each file group header.
   - Wired `onFilesReplaced` in `App.tsx` to reload modified open tabs from disk, sync them to `PythonLspClient`, and show a summary toast notification.
+
+### Chapter 12: Split Editor Views (`feat/split-editor-views`)
+*Goal: View and edit two files (or two sections of the same file) side-by-side or stacked.*
+- **No new packages required:** Reused `lucide-react` (`Columns2`, `Rows2`) and `CodeEditor` sharing the same `tabs` buffer state.
+- **Frontend (`frontend/src/App.tsx`):**
+  - Added `splitLayout` (`"none" | "horizontal" | "vertical"`), `secondaryPath`, and `focusedPane` (`"primary" | "secondary"`).
+  - Shared `tabs` state between panes so editing the same file in both panes stays synchronized in real time, and `handleSave(explicitPath)` / `handleContentChangeForPath(targetPath, nextContent)` target the exact pane's file.
+  - Added **Split Editor Right** (`Columns2`) and **Split Editor Down** (`Rows2`) buttons to the editor tab bar, a secondary pane tab switcher with **Close Split** (`X`), and Command Forge entries (`Split Editor Right`, `Split Editor Down`, `Close Split Editor`).
