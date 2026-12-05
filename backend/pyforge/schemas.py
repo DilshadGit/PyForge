@@ -769,3 +769,24 @@ class PytestCoverageResponse(BaseModel):
     overall_percent: float = 0.0
     files: list[FileCoverageInfo] = Field(default_factory=list)
     error: str | None = None
+
+
+class DockerContainerInfo(BaseModel):
+    id: str
+    name: str
+    image: str
+    status: str
+    state: str = ""
+    ports: str = ""
+
+
+class DockerStatusResponse(BaseModel):
+    available: bool = True
+    has_compose: bool = False
+    containers: list[DockerContainerInfo] = Field(default_factory=list)
+    error: str | None = None
+
+
+class DockerActionResponse(BaseModel):
+    ok: bool
+    output: str = ""

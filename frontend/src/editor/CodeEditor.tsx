@@ -13,6 +13,7 @@ import { basicSetup } from "codemirror";
 import { useEffect, useRef } from "react";
 import type { LspDefinitionTarget, PythonLspClient } from "../lib/lspClient";
 import type { GitBlameLine, KeymapPreset, LintDiagnostic } from "../lib/types";
+import { coverageGutterExtension, setCoverageMissingLinesEffect } from "./coverageGutter";
 import {
   createDebugGutterExtension,
   setActiveDebugLineEffect,
@@ -22,7 +23,7 @@ import { minimalForgeTheme } from "./forgeTheme";
 import { gitBlameExtension, setGitBlameEffect } from "./gitBlame";
 import { keymapForPreset } from "./keymaps";
 import { createPythonLspExtension } from "./pythonLspExtension";
-import { ruffDiagnosticsExtension, setRuffDiagnosticsEffect } from "./ruffDiagnostics";
+import { createRuffDiagnosticsExtension, setRuffDiagnosticsEffect } from "./ruffDiagnostics";
 import { createSpellCheckExtension } from "./spellCheck";
 
 export interface EditorJumpTarget {
@@ -36,6 +37,7 @@ interface CodeEditorProps {
   value: string;
   diagnostics?: LintDiagnostic[];
   blameLines?: GitBlameLine[];
+  coverageMissingLines?: number[];
   breakpoints?: number[];
   activeDebugLine?: number | null;
   jumpTarget?: EditorJumpTarget | null;
@@ -47,6 +49,7 @@ interface CodeEditorProps {
   onFindReferences?: (line: number, col: number) => void;
   onRenameSymbol?: (line: number, col: number, symbolHint: string) => void;
   onRunSelectionOrCell?: (code: string, label: string) => void;
+  onQuickFix?: () => void;
   onChange: (nextValue: string) => void;
   onSave: () => void;
   onRun?: () => void;
@@ -144,6 +147,7 @@ export function CodeEditor({
   value,
   diagnostics = [],
   blameLines = [],
+  coverageMissingLines = [],
   breakpoints = [],
   activeDebugLine = null,
   jumpTarget = null,
@@ -155,6 +159,7 @@ export function CodeEditor({
   onFindReferences,
   onRenameSymbol,
   onRunSelectionOrCell,
+  onQuickFix,
   onChange,
   onSave,
   onRun,
@@ -177,6 +182,7 @@ export function CodeEditor({
     onRenameSymbol,
     onToggleBreakpoint,
     onRunSelectionOrCell,
+    onQuickFix,
     lspClient,
   });
   callbacksRef.current = {
@@ -189,6 +195,7 @@ export function CodeEditor({
     onRenameSymbol,
     onToggleBreakpoint,
     onRunSelectionOrCell,
+    onQuickFix,
     lspClient,
   };
 
@@ -251,7 +258,8 @@ export function CodeEditor({
     extensions.push(
       basicSetup,
       minimalForgeTheme,
-      ruffDiagnosticsExtension,
+      createRuffDiagnosticsExtension(() => callbacksRef.current.onQuickFix?.()),
+      coverageGutterExtension,
       gitBlameExtension,
       keymapCompartmentRef.current.of(keymapForPreset(keymapPreset)),
       langCompartmentRef.current.of(languageForPath(filePath)),
@@ -344,6 +352,14 @@ export function CodeEditor({
       ),
     });
   }, [spellCheckEnabled, filePath]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({
+      effects: setCoverageMissingLinesEffect.of(coverageMissingLines),
+    });
+  }, [coverageMissingLines, filePath]);
 
   useEffect(() => {
     const view = viewRef.current;

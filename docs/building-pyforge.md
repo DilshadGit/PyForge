@@ -429,3 +429,11 @@ Managed with **`cargo`** (`edition = "2021"`, `rust-version = "1.77.2"`).
 *Goal: Align all package versions to `1.6.0`, refresh `README.md`, and verify the full cross-stack test suite before tagging.*
 - **Version Alignment (`1.6.0`):** Bumped `backend/pyforge/__init__.py`, `backend/pyproject.toml`, `backend/uv.lock`, `frontend/package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, and `src-tauri/tauri.conf.json` to `1.6.0`.
 - **Documentation:** Updated `README.md` (`v1.6.0` features), `docs/build-log.md`, and `docs/building-pyforge.md`.
+
+### Chapter 43: Coverage Gutter, Docker / Compose Panel & Inline Ruff Quick-Fix (`feat/v1.7-coverage-docker-quickfix`)
+*Goal: Highlight uncovered lines directly in the editor, manage Docker containers & Compose stacks in-IDE, and offer 1-click inline Ruff fixes.*
+- **Coverage Gutter & Inline Quick-Fix (`editor/coverageGutter.ts`, `editor/ruffDiagnostics.ts`, `CodeEditor.tsx`, `index.css`):**
+  - Added `setCoverageMissingLinesEffect` + `.cm-forge-cov-missing` line highlights for uncovered Python lines after `pytest` coverage runs.
+  - Added `createRuffDiagnosticsExtension(onQuickFix)` rendering a `💡 Quick Fix` button inside hover tooltips for fixable Ruff issues.
+- **Docker / Compose Panel (`services/docker_service.py`, `api/docker_api.py`, `main.py`, `features/docker/DockerPanel.tsx`, `BottomDrawer.tsx`, `tests/test_v17_features.py`):**
+  - Added `GET /api/docker/status`, `POST /api/docker/container/{id}/{action}`, and `POST /api/docker/compose/{action}` with `DockerPanel.tsx` in the **Docker** bottom drawer tab.

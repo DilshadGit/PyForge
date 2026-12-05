@@ -473,7 +473,7 @@ export interface WorkspaceSessionState {
   breakpoints: Record<string, number[]>;
   sidebar_view: "explorer" | "search" | "git" | "debug" | "tests" | "plugins" | "packages";
   drawer_open: boolean;
-  drawer_tab: "run" | "scratchpad" | "terminal" | "database" | "http";
+  drawer_tab: "run" | "scratchpad" | "terminal" | "database" | "http" | "docker";
 }
 
 export interface PytestTestCase {
@@ -617,4 +617,25 @@ export interface PytestCoverageResponse {
   overall_percent: number;
   files: FileCoverageInfo[];
   error: string | null;
+}
+
+export interface DockerContainerInfo {
+  id: string;
+  name: string;
+  image: string;
+  status: string;
+  state: string;
+  ports: string;
+}
+
+export interface DockerStatusResponse {
+  available: boolean;
+  has_compose: boolean;
+  containers: DockerContainerInfo[];
+  error: string | null;
+}
+
+export interface DockerActionResponse {
+  ok: boolean;
+  output: string;
 }

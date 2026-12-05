@@ -1982,6 +1982,15 @@ export function App() {
         },
       },
       {
+        id: "drawer.docker",
+        category: "Tools",
+        label: "Open Docker / Compose Panel",
+        run: () => {
+          setDrawerTab("docker");
+          setDrawerOpen(true);
+        },
+      },
+      {
         id: "tests.coverage",
         category: "Tests",
         label: "Run Pytest Line Coverage",
@@ -2942,6 +2951,10 @@ export function App() {
                         value={primaryTab.content}
                         diagnostics={diagnosticsByPath[primaryTab.path] ?? []}
                         blameLines={blameByPath[primaryTab.path] ?? []}
+                        coverageMissingLines={
+                          coverageData?.files.find((f) => f.path === primaryTab.path)?.missing_lines ??
+                          []
+                        }
                         keymapPreset={userSettings.keymap_preset}
                         spellCheckEnabled={spellCheckEnabled}
                         breakpoints={breakpointsByPath[primaryTab.path] ?? []}
@@ -2961,6 +2974,7 @@ export function App() {
                         onFindReferences={(line, col) => void handleFindReferences(line, col)}
                         onRenameSymbol={(line, col, hint) => void handleOpenRenameSymbol(line, col, hint)}
                         onRunSelectionOrCell={(code, label) => void handleScratchpadExec(code, label)}
+                        onQuickFix={() => void handleFixActive()}
                         onChange={(next) => handleContentChangeForPath(primaryTab.path, next)}
                         onSave={() => void handleSave(primaryTab.path)}
                         onRun={() => {

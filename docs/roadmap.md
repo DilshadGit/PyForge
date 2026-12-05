@@ -180,3 +180,7 @@ Building an IDE from scratch can become overwhelming if you try to build every f
    - [x] **Built-in SQLite / Database Viewer** (`DatabasePanel.tsx` + `/api/db/*`).
    - [x] **Built-in HTTP / API Tester** (`HttpTesterPanel.tsx` + `/api/http/request`).
    - [x] **Pytest Coverage View** (`TestExplorerPanel.tsx` + `/api/tests/coverage`).
+7. **Seventh — Coverage Gutter, Docker & Inline Quick-Fix (`v1.7.0` ✅ Feature-Complete):**
+   - [x] **Coverage Gutter Highlights** (`coverageGutter.ts` uncovered line markers).
+   - [x] **Docker / Compose Panel** (`DockerPanel.tsx` + `/api/docker/*`).
+   - [x] **Inline Quick-Fix Lightbulb** (`ruffDiagnostics.ts` hover `💡 Quick Fix`).

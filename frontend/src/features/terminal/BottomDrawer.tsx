@@ -1,15 +1,23 @@
-import { Database, Globe, MapPin, Play, Sparkles, Square, Terminal, Trash2, X } from "lucide-react";
+import { Container, Database, Globe, MapPin, Play, Sparkles, Square, Terminal, Trash2, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { LspReferenceLocation } from "../../lib/lspClient";
 import type { RunSessionInfo, ScratchpadVar } from "../../lib/types";
 import { DatabasePanel } from "../db/DatabasePanel";
+import { DockerPanel } from "../docker/DockerPanel";
 import { HttpTesterPanel } from "../http/HttpTesterPanel";
 import { ReferencesPanel } from "../lsp/ReferencesPanel";
 import { type OutputChunk, RunErrorAlert } from "../runner/RunConsole";
 import { type ScratchpadEntry, ScratchpadPanel } from "../scratchpad/ScratchpadPanel";
 import { PtyTerminal } from "./PtyTerminal";
 
-export type BottomDrawerTab = "run" | "scratchpad" | "terminal" | "references" | "database" | "http";
+export type BottomDrawerTab =
+  | "run"
+  | "scratchpad"
+  | "terminal"
+  | "references"
+  | "database"
+  | "http"
+  | "docker";
 
 interface BottomDrawerProps {
   isOpen: boolean;
@@ -189,6 +197,19 @@ export function BottomDrawer({
             API Tester
           </button>
 
+          <button
+            type="button"
+            onClick={() => onSelectTab("docker")}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs transition-colors ${
+              activeTab === "docker"
+                ? "bg-[#1F2533] text-amber-300 font-medium"
+                : "text-[#8B95AB] hover:text-white hover:bg-[#1B202D]"
+            }`}
+          >
+            <Container className="h-3 w-3" />
+            Docker
+          </button>
+
           {activeTab === "run" && runSession && (
             <span className="ml-2 text-[11px] text-[#7E8AA3] font-mono-code truncate hidden sm:inline">
               {runSession.target}
@@ -301,6 +322,11 @@ export function BottomDrawer({
       {/* Built-in HTTP API Tester Pane */}
       <div className={activeTab === "http" ? "flex-1 min-h-0 flex flex-col" : "hidden"}>
         <HttpTesterPanel />
+      </div>
+
+      {/* Docker & Compose Panel */}
+      <div className={activeTab === "docker" ? "flex-1 min-h-0 flex flex-col" : "hidden"}>
+        <DockerPanel onNotify={onNotify} />
       </div>
     </section>
   );

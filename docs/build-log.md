@@ -218,18 +218,20 @@ A numbered, chronological index of every milestone and feature built in **PyForg
     - **Contents:** Added `DbService` (`/api/db/files`, `/api/db/tables`, read-only `/api/db/query`) + `DatabasePanel.tsx`, `http_client_service.py` (`/api/http/request`) + `HttpTesterPanel.tsx` in `BottomDrawer.tsx`, `TestExplorerService.run_coverage()` (`/api/tests/coverage` via built-in `trace`) + coverage bars in `TestExplorerPanel.tsx`, and `test_v16_features.py`.
 
 43. **`v1.6.0` Release Preparation (`v1.6.0`)**
-    - **Branch:** `chore/release-v1.6.0`
+    - **Branch:** `chore/release-v1.6.0` (merged to `main` at `a02f91c`, `tag: v1.6.0`)
     - **Contents:** Bumped versions to `1.6.0` across `backend/`, `frontend/`, and `src-tauri/` (`uv.lock` & `Cargo.lock` synced), updated `README.md` with `v1.6.0` highlights, and verified full backend/frontend/Rust checks.
+
+44. **Coverage Gutter Highlights, Docker / Compose Panel & Inline Ruff Quick-Fix (`v1.7.0`)**
+    - **Branch:** `feat/v1.7-coverage-docker-quickfix`
+    - **Contents:** Added `coverageGutter.ts` (`setCoverageMissingLinesEffect` + `.cm-forge-cov-missing`), `createRuffDiagnosticsExtension(onQuickFix)` with inline `💡 Quick Fix` button in Ruff hover tooltips, `docker_service.py` + `docker_api.py` (`/api/docker/status`, `/api/docker/container/...`, `/api/docker/compose/...`) + `DockerPanel.tsx` in `BottomDrawer.tsx`, and `test_v17_features.py`.
 
 ---
 
-## Where We Stopped (`v1.6.0` Ready to Tag)
+## Where We Stopped (`v1.7.0` Feature-Complete)
 
-- **Completed for `v1.6.0`:**
-  - [x] **Built-in SQLite / Database Viewer** (`DatabasePanel.tsx`, `/api/db/*`)
-  - [x] **Built-in HTTP / API Tester** (`HttpTesterPanel.tsx`, `/api/http/request`)
-  - [x] **Pytest Coverage View** (`TestExplorerPanel.tsx`, `/api/tests/coverage`)
-  - [x] **`v1.6.0` Version Bump & Docs** (`chore/release-v1.6.0`)
-- **Final Release Steps:**
-  1. Commit & merge `chore/release-v1.6.0` into `main`.
-  2. Tag `v1.6.0` (`git tag v1.6.0 && git push origin main v1.6.0`) and rebuild local `PyForge_1.6.0_amd64.deb`.
+- **Completed for `v1.7.0`:**
+  - [x] **Coverage Gutter Highlights** (`coverageGutter.ts`)
+  - [x] **Docker / Compose Panel** (`DockerPanel.tsx`, `/api/docker/*`)
+  - [x] **Inline Quick-Fix Lightbulb** (`ruffDiagnostics.ts`)
+- **Next:**
+  1. Commit & merge `feat/v1.7-coverage-docker-quickfix` into `main`, bump to `1.7.0` when ready to release, and rebuild local `.deb`.

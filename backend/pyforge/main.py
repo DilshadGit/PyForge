@@ -19,6 +19,7 @@ from pyforge.api import (
     db,
     debug,
     diagnostics,
+    docker_api,
     envs,
     files,
     git,
@@ -85,6 +86,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(ai.router)
     app.include_router(db.router)
     app.include_router(http_client.router)
+    app.include_router(docker_api.router)
     app.include_router(ws.router)
 
     @app.exception_handler(Exception)

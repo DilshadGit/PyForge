@@ -12,6 +12,8 @@ import type {
   DebugSessionInfo,
   DebugStackFrame,
   DebugVariable,
+  DockerActionResponse,
+  DockerStatusResponse,
   EnvPackageInstallResponse,
   EnvPackagesResponse,
   FileContentResponse,
@@ -301,6 +303,17 @@ export const pyforgeApi = {
 
   runTestsCoverage: () =>
     request<PytestCoverageResponse>("/api/tests/coverage", { method: "POST" }),
+
+  dockerStatus: () => request<DockerStatusResponse>("/api/docker/status"),
+
+  dockerContainerAction: (containerId: string, action: "start" | "stop" | "restart" | "logs") =>
+    request<DockerActionResponse>(
+      `/api/docker/container/${encodeURIComponent(containerId)}/${action}`,
+      { method: "POST" },
+    ),
+
+  dockerComposeAction: (action: "up" | "down" | "ps") =>
+    request<DockerActionResponse>(`/api/docker/compose/${action}`, { method: "POST" }),
 
   searchWorkspace: (query: string, caseSensitive = false, isRegex = false, maxResults = 200) =>
     request<SearchResponse>("/api/search", {
