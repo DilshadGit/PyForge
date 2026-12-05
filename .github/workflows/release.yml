@@ -1,0 +1,82 @@
+name: PyForge Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - platform: windows-latest
+            target: x86_64-pc-windows-msvc
+          - platform: macos-latest
+            target: aarch64-apple-darwin
+
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux WebKitGTK & AppImage dependencies
+        if: matrix.platform == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - name: Set up Python 3.12 & uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - run: uv python install 3.12
+
+      - name: Install backend dependencies
+        run: uv sync --directory backend --frozen
+
+      - name: Set up Node.js 22 & pnpm
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - run: corepack enable pnpm
+      - run: pnpm install --dir frontend --frozen-lockfile
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build Python sidecar (Unix)
+        if: matrix.platform != 'windows-latest'
+        run: ./scripts/build-sidecar.sh
+
+      - name: Build Python sidecar (Windows)
+        if: matrix.platform == 'windows-latest'
+        shell: pwsh
+        run: |
+          uv run --directory backend --with pyinstaller pyinstaller `
+            --noconfirm --clean --onefile --name pyforge-backend `
+            --collect-all pyforge --collect-all uvicorn --collect-all fastapi `
+            --collect-all pydantic --collect-all watchfiles `
+            pyforge_sidecar.py
+          New-Item -ItemType Directory -Force -Path src-tauri/binaries | Out-Null
+          Copy-Item backend/dist/pyforge-backend.exe "src-tauri/binaries/pyforge-backend-${{ matrix.target }}.exe"
+
+      - name: Build & Publish Tauri Release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: PyForge ${{ github.ref_name }}
+          releaseBody: "PyForge desktop installers for Linux, Windows, and macOS."
+          releaseDraft: true
+          prerelease: false
+          args: --ignore-version-mismatches --config src-tauri/tauri.bundle.conf.json
