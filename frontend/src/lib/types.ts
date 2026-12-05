@@ -372,7 +372,37 @@ export interface WorkspaceSessionState {
   open_tabs: string[];
   active_tab: string | null;
   breakpoints: Record<string, number[]>;
-  sidebar_view: "explorer" | "search" | "git" | "debug" | "plugins";
+  sidebar_view: "explorer" | "search" | "git" | "debug" | "tests" | "plugins";
   drawer_open: boolean;
   drawer_tab: "run" | "scratchpad" | "terminal";
+}
+
+export interface PytestTestCase {
+  node_id: string;
+  name: string;
+  file: string;
+  line: number | null;
+  outcome: "idle" | "passed" | "failed" | "skipped" | "error";
+  duration_ms: number | null;
+  message: string | null;
+  traceback_file: string | null;
+  traceback_line: number | null;
+}
+
+export interface PytestDiscoverResponse {
+  available: boolean;
+  tests: PytestTestCase[];
+  error: string | null;
+}
+
+export interface PytestRunResponse {
+  available: boolean;
+  exit_code: number;
+  passed: number;
+  failed: number;
+  skipped: number;
+  errors: number;
+  duration_ms: number;
+  results: PytestTestCase[];
+  raw_output: string;
 }

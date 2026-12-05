@@ -23,6 +23,8 @@ import type {
   LspServersResponse,
   PluginCommandResponse,
   PluginInfo,
+  PytestDiscoverResponse,
+  PytestRunResponse,
   PythonEnvInfo,
   RecentWorkspace,
   RuffCheckResponse,
@@ -399,4 +401,12 @@ export const pyforgeApi = {
 
   checkForUpdates: (force = false) =>
     request<UpdateCheckResponse>(`/api/updates/check?force=${force ? "true" : "false"}`),
+
+  discoverTests: () => request<PytestDiscoverResponse>("/api/tests/discover"),
+
+  runStructuredTests: (nodeIds: string[] = []) =>
+    request<PytestRunResponse>("/api/tests/run", {
+      method: "POST",
+      body: JSON.stringify({ node_ids: nodeIds }),
+    }),
 };

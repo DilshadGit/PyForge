@@ -233,3 +233,14 @@ Managed with **`cargo`** (`edition = "2021"`, `rust-version = "1.77.2"`).
   - `src-tauri/binaries/pyforge-backend-x86_64-unknown-linux-gnu`: PyInstaller `--onefile` sidecar smoke-tested on `GET /api/health` → `200 OK` (`{"status":"ok","version":"1.0.0","workspace":null}`).
   - `src-tauri/target/release/bundle/deb/PyForge_1.0.0_amd64.deb` (`33M`): Verified `Version: 1.0.0` and bundled `/usr/bin/pyforge-backend` + `/usr/bin/pyforge-desktop` via `dpkg -I` / `dpkg -c`.
   - `src-tauri/target/release/bundle/appimage/PyForge_1.0.0_amd64.AppImage` (`110M`): Built cleanly with `linuxdeploy`.
+
+### Chapter 19: Structured `pytest` Test Explorer (`v1.1`)
+*Goal: Discover pytest tests, display pass/fail/skip outcomes in a grouped sidebar tree, and jump directly to failing traceback lines.*
+- **No new packages required:** Used `pytest --collect-only -q`, `pytest --junitxml=...`, Python's stdlib `ast` and `xml.etree.ElementTree`, and `lucide-react`.
+- **Backend (`schemas.py`, `services/test_explorer_service.py`, `api/tests_runner.py`, `api/deps.py`, `main.py`, `tests/test_explorer.py`):**
+  - Added `PytestTestCase`, `PytestDiscoverResponse`, `PytestRunRequest`, and `PytestRunResponse` schemas, and updated `WorkspaceSessionState.sidebar_view` to include `"tests"`.
+  - Implemented `TestExplorerService.discover()` (parsing `pytest --collect-only -q` + AST test line numbers) and `TestExplorerService.run_tests()` (parsing `--junitxml` outcomes, durations, failure messages, and workspace-relative `traceback_file` / `traceback_line`).
+  - Added `GET /api/tests/discover` and `POST /api/tests/run` endpoints with integration tests in `backend/tests/test_explorer.py`.
+- **Frontend (`types.ts`, `api.ts`, `features/tests/TestExplorerPanel.tsx`, `App.tsx`):**
+  - Added `TestExplorerPanel` with file-grouped collapsible test trees, **Discover**, **Run All**, per-file **Run**, per-test **Run**, pass/fail/skip summary bar, and click-to-jump to failing traceback lines.
+  - Added the **Test Explorer** (`FlaskConical`) tab to the Activity Rail in `App.tsx` with a failure indicator dot.

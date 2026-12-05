@@ -22,6 +22,7 @@ from pyforge.services.ruff_service import RuffService
 from pyforge.services.run_service import RunService
 from pyforge.services.scratchpad_service import ScratchpadService
 from pyforge.services.search_service import SearchService
+from pyforge.services.test_explorer_service import TestExplorerService
 from pyforge.services.watcher import EventHub, WorkspaceWatcher
 
 _bearer = HTTPBearer(auto_error=False)
@@ -38,6 +39,7 @@ class AppState:
         self.watcher = WorkspaceWatcher(self.events)
         self.envs = EnvironmentService()
         self.runner = RunService(self.fs)
+        self.test_explorer = TestExplorerService(self.fs)
         self.ruff = RuffService(self.fs)
         self.search = SearchService()
         self.lsp = LspManager(self.store.get_lsp_servers())

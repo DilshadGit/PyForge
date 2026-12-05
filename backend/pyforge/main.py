@@ -28,6 +28,7 @@ from pyforge.api import (
     scratchpad,
     search,
     terminal,
+    tests_runner,
     workspace,
     ws,
 )
@@ -67,6 +68,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(files.router)
     app.include_router(envs.router)
     app.include_router(runner.router)
+    app.include_router(tests_runner.router)
     app.include_router(ruff.router)
     app.include_router(search.router)
     app.include_router(lsp.router)

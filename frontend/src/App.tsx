@@ -33,6 +33,7 @@ import {
   type PaletteMode,
 } from "./features/palette/CommandForge";
 import { PluginsPanel } from "./features/plugins/PluginsPanel";
+import { TestExplorerPanel } from "./features/tests/TestExplorerPanel";
 import { type OutputChunk } from "./features/runner/RunConsole";
 import { type ScratchpadEntry } from "./features/scratchpad/ScratchpadPanel";
 import { SearchPanel } from "./features/search/SearchPanel";
@@ -64,6 +65,8 @@ import type {
   LspServerStatusInfo,
   PluginCommandResponse,
   PluginInfo,
+  PytestRunResponse,
+  PytestTestCase,
   PythonEnvInfo,
   RecentWorkspace,
   RunMode,
@@ -93,7 +96,7 @@ interface OpenTab {
   mtime: number;
 }
 
-type SidebarView = "explorer" | "search" | "git" | "debug" | "plugins";
+type SidebarView = "explorer" | "search" | "git" | "debug" | "tests" | "plugins";
 
 function basename(path: string): string {
   const parts = path.split("/");
@@ -142,6 +145,12 @@ export function App() {
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResponse | null>(null);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
   const [crashReports, setCrashReports] = useState<CrashReportsResponse | null>(null);
+  const [testCases, setTestCases] = useState<PytestTestCase[]>([]);
+  const [lastTestRun, setLastTestRun] = useState<PytestRunResponse | null>(null);
+  const [testsDiscovering, setTestsDiscovering] = useState(false);
+  const [testsRunning, setTestsRunning] = useState(false);
+  const [testsAvailable, setTestsAvailable] = useState(true);
+  const [testsError, setTestsError] = useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteMode, setPaletteMode] = useState<PaletteMode>("files");
   const [fileIndex, setFileIndex] = useState<string[]>([]);
@@ -395,6 +404,51 @@ export function App() {
       // Ignore
     }
   }, [notify]);
+
+  const handleDiscoverTests = useCallback(async () => {
+    if (!workspace) return;
+    setTestsDiscovering(true);
+    setTestsError(null);
+    try {
+      const res = await pyforgeApi.discoverTests();
+      setTestsAvailable(res.available);
+      setTestsError(res.error);
+      setTestCases(res.tests);
+    } catch (err) {
+      setTestsError(err instanceof Error ? err.message : "Failed to discover tests");
+    } finally {
+      setTestsDiscovering(false);
+    }
+  }, [workspace]);
+
+  const handleRunStructuredTests = useCallback(
+    async (nodeIds: string[] = []) => {
+      if (!workspace) return;
+      setTestsRunning(true);
+      setTestsError(null);
+      try {
+        const res = await pyforgeApi.runStructuredTests(nodeIds);
+        setTestsAvailable(res.available);
+        setLastTestRun(res);
+        setTestCases((prev) => {
+          if (prev.length === 0) return res.results;
+          const byId = new Map(res.results.map((r) => [r.node_id, r]));
+          return prev.map((tc) => byId.get(tc.node_id) ?? tc);
+        });
+        notify(
+          `pytest: ${res.passed} passed, ${res.failed + res.errors} failed, ${res.skipped} skipped`,
+          res.failed + res.errors > 0,
+        );
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Failed to run tests";
+        setTestsError(msg);
+        notify(msg, true);
+      } finally {
+        setTestsRunning(false);
+      }
+    },
+    [workspace, notify],
+  );
 
   useEffect(() => {
     if (!backendOnline || !userSettings.auto_check_updates) return;
@@ -2054,6 +2108,29 @@ export function App() {
 
           <button
             type="button"
+            title="Test Explorer"
+            aria-label="Test Explorer"
+            aria-pressed={sidebarView === "tests"}
+            onClick={() => {
+              setSidebarView("tests");
+              if (workspace && testCases.length === 0) {
+                void handleDiscoverTests();
+              }
+            }}
+            className={`relative p-2 rounded-md transition-colors ${
+              sidebarView === "tests"
+                ? "bg-amber-500/15 text-amber-400"
+                : "text-[#6F7B94] hover:text-white hover:bg-[#1C202C]"
+            }`}
+          >
+            <FlaskConical className="h-4 w-4" />
+            {lastTestRun && lastTestRun.failed + lastTestRun.errors > 0 && (
+              <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-rose-400" />
+            )}
+          </button>
+
+          <button
+            type="button"
             title="Python Plugins"
             aria-label="Python Plugins"
             aria-pressed={sidebarView === "plugins"}
@@ -2162,6 +2239,21 @@ export function App() {
             onRemoveBreakpoint={handleToggleBreakpoint}
             onUpdateBreakpointMeta={handleUpdateBreakpointMeta}
           />
+        ) : sidebarView === "tests" ? (
+          <aside className="w-64 shrink-0 border-r border-[#252B3B] bg-[#141720] flex flex-col">
+            <TestExplorerPanel
+              workspaceOpen={Boolean(workspace)}
+              tests={testCases}
+              lastRun={lastTestRun}
+              discovering={testsDiscovering}
+              running={testsRunning}
+              available={testsAvailable}
+              error={testsError}
+              onDiscover={() => void handleDiscoverTests()}
+              onRunTests={(nodeIds) => void handleRunStructuredTests(nodeIds)}
+              onJumpToLocation={(file, line) => void handleOpenFile(file, line ?? 1, 1)}
+            />
+          </aside>
         ) : (
           <PluginsPanel
             plugins={plugins}

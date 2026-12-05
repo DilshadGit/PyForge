@@ -489,6 +489,40 @@ class WorkspaceSessionState(BaseModel):
     open_tabs: list[str] = Field(default_factory=list)
     active_tab: str | None = None
     breakpoints: dict[str, list[int]] = Field(default_factory=dict)
-    sidebar_view: Literal["explorer", "search", "git", "debug", "plugins"] = "explorer"
+    sidebar_view: Literal["explorer", "search", "git", "debug", "tests", "plugins"] = "explorer"
     drawer_open: bool = False
     drawer_tab: Literal["run", "scratchpad", "terminal"] = "run"
+
+
+class PytestTestCase(BaseModel):
+    node_id: str
+    name: str
+    file: str
+    line: int | None = None
+    outcome: Literal["idle", "passed", "failed", "skipped", "error"] = "idle"
+    duration_ms: float | None = None
+    message: str | None = None
+    traceback_file: str | None = None
+    traceback_line: int | None = None
+
+
+class PytestDiscoverResponse(BaseModel):
+    available: bool = True
+    tests: list[PytestTestCase] = Field(default_factory=list)
+    error: str | None = None
+
+
+class PytestRunRequest(BaseModel):
+    node_ids: list[str] = Field(default_factory=list)
+
+
+class PytestRunResponse(BaseModel):
+    available: bool = True
+    exit_code: int = 0
+    passed: int = 0
+    failed: int = 0
+    skipped: int = 0
+    errors: int = 0
+    duration_ms: float = 0.0
+    results: list[PytestTestCase] = Field(default_factory=list)
+    raw_output: str = ""
