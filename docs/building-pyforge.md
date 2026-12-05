@@ -393,4 +393,5 @@ Managed with **`cargo`** (`edition = "2021"`, `rust-version = "1.77.2"`).
 ### Chapter 37: `v1.4.0` Release Preparation (`chore/release-v1.4.0`)
 *Goal: Align all package versions to `1.4.0`, refresh `README.md`, and verify the full cross-stack test suite before tagging.*
 - **Version Alignment (`1.4.0`):** Bumped `backend/pyforge/__init__.py`, `backend/pyproject.toml`, `backend/uv.lock`, `frontend/package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, and `src-tauri/tauri.conf.json` to `1.4.0`.
+- **Build Polish (`frontend/vite.config.ts`):** Set `build.chunkSizeWarningLimit: 700` to silence the >500 kB notice on `vendor-codemirror-core` while keeping CodeMirror + Vim together safely.
 - **Documentation:** Updated `README.md` (`v1.4.0` features), `docs/build-log.md`, and `docs/building-pyforge.md`.
