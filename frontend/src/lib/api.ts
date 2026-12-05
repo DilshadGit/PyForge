@@ -18,6 +18,8 @@ import type {
   GitDiffResponse,
   GitStatusResponse,
   HealthResponse,
+  LspServerConfig,
+  LspServersResponse,
   PluginCommandResponse,
   PluginInfo,
   PythonEnvInfo,
@@ -366,5 +368,13 @@ export const pyforgeApi = {
     request<WorkspaceSessionState>("/api/workspace/session", {
       method: "PUT",
       body: JSON.stringify(session),
+    }),
+
+  getLspServers: () => request<LspServersResponse>("/api/lsp/servers"),
+
+  saveLspServers: (servers: LspServerConfig[]) =>
+    request<LspServersResponse>("/api/lsp/servers", {
+      method: "PUT",
+      body: JSON.stringify({ servers }),
     }),
 };

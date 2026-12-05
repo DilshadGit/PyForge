@@ -81,7 +81,7 @@ Building an IDE from scratch can become overwhelming if you try to build every f
   - [x] AST Outline view of active Python file (via `python-metrics` plugin).
   - [x] Find All References (`Shift+F12` + Bottom Drawer References panel) & Rename Symbol UI (`F2` + multi-file `WorkspaceEdit` modal).
 - [x] Integrate **Ruff** for real-time linting diagnostics (live inline wavy squiggles, hover rule tooltips, Ruff Problems popover) and Format-on-Save (`Fmt: On/Off` + manual Format).
-- [ ] Add multi-language LSP configuration UI so users can plug in servers for TypeScript, Rust, Go, C/C++, etc.
+- [x] Add multi-language LSP configuration UI so users can plug in servers for TypeScript, Rust, Go, C/C++, etc.
 
 ### Phase 4: Execution, Environments & Integrated Terminal
 *Goal: Run code, manage Python environments, and use a real shell inside PyForge.*

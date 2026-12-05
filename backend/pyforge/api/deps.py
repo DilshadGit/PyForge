@@ -39,7 +39,7 @@ class AppState:
         self.runner = RunService(self.fs)
         self.ruff = RuffService(self.fs)
         self.search = SearchService()
-        self.lsp = LspManager()
+        self.lsp = LspManager(self.store.get_lsp_servers())
         self.pty = PtyService(self.fs)
         self.dap = DapManager(self.fs)
         self.git = GitService(self.fs)

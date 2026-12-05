@@ -175,3 +175,15 @@ Managed with **`cargo`** (`edition = "2021"`, `rust-version = "1.77.2"`).
   - Added `breakpointMetaByPath` state and `handleUpdateBreakpointMeta` syncing live conditions/logpoints to active debug sessions.
   - Added inline condition/logpoint editor per breakpoint in `DebugPanel.tsx` with amber (`if ...`) and sky (`log`) badges.
   - Added **Restart Debugging (`Ctrl+Shift+F5`)** button in `DebugPanel.tsx`, global keyboard shortcut, and Command Forge command.
+
+### Chapter 14: Multi-Language LSP Configuration UI (`feat/multi-lang-lsp-config`)
+*Goal: Allow users to configure, enable/disable, and run custom Language Servers beyond Python (TypeScript, Rust, Go, C/C++, or any custom LSP).*
+- **No new packages required:** Reused SQLite `StateStore`, `LspManager` subprocess/JSON-RPC bridge, and `SettingsModal.tsx`.
+- **Backend (`schemas.py`, `db/store.py`, `lsp_manager.py`, `api/lsp.py`, `api/deps.py`):**
+  - Added `LspServerConfig`, `LspServerStatusInfo`, `LspServersResponse`, and `LspServersUpdateRequest` schemas.
+  - Added `lsp_servers` SQLite table in `StateStore` with default presets (`python`, `typescript`, `rust`, `go`, `cpp`).
+  - Generalized `LspManager` to resolve and spawn any enabled configured language server (`shutil.which` + `_find_basedpyright` for Python) and added `GET /api/lsp/servers` and `PUT /api/lsp/servers`.
+- **Frontend (`types.ts`, `api.ts`, `lspClient.ts`, `CodeEditor.tsx`, `SettingsModal.tsx`, `App.tsx`):**
+  - Generalized `PythonLspClient` with a `language` parameter connecting to `/ws/lsp/{language}`.
+  - Updated `CodeEditor.tsx` and `App.tsx` to match open file extensions against enabled & installed LSP servers and lazily connect their WebSocket clients.
+  - Added a **Language Servers (LSP)** management section in `SettingsModal.tsx` (`Ctrl+,`) with live `Running` / `Installed` / `Not found` badges, enable/disable toggles, custom server form, and delete button for custom entries.

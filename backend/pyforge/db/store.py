@@ -7,7 +7,57 @@ import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 
-from pyforge.schemas import RecentWorkspace, UserSettings, WorkspaceSessionState
+from pyforge.schemas import (
+    LspServerConfig,
+    RecentWorkspace,
+    UserSettings,
+    WorkspaceSessionState,
+)
+
+
+def default_lsp_servers() -> list[LspServerConfig]:
+    return [
+        LspServerConfig(
+            language="python",
+            command="basedpyright-langserver",
+            args=["--stdio"],
+            extensions=[".py", ".pyi"],
+            enabled=True,
+            builtin=True,
+        ),
+        LspServerConfig(
+            language="typescript",
+            command="typescript-language-server",
+            args=["--stdio"],
+            extensions=[".ts", ".tsx", ".js", ".jsx"],
+            enabled=True,
+            builtin=True,
+        ),
+        LspServerConfig(
+            language="rust",
+            command="rust-analyzer",
+            args=[],
+            extensions=[".rs"],
+            enabled=True,
+            builtin=True,
+        ),
+        LspServerConfig(
+            language="go",
+            command="gopls",
+            args=[],
+            extensions=[".go"],
+            enabled=True,
+            builtin=True,
+        ),
+        LspServerConfig(
+            language="cpp",
+            command="clangd",
+            args=[],
+            extensions=[".c", ".cpp", ".cc", ".h", ".hpp"],
+            enabled=True,
+            builtin=True,
+        ),
+    ]
 
 
 class StateStore:
@@ -47,6 +97,10 @@ class StateStore:
                 CREATE TABLE IF NOT EXISTS workspace_sessions (
                     workspace_path TEXT PRIMARY KEY,
                     session_json TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS lsp_servers (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    payload_json TEXT NOT NULL
                 );
                 """
             )
@@ -145,6 +199,33 @@ class StateStore:
                 (payload,),
             )
         return settings
+
+    def get_lsp_servers(self) -> list[LspServerConfig]:
+        with self._connect() as conn:
+            row = conn.execute("SELECT payload_json FROM lsp_servers WHERE id = 1").fetchone()
+        if not row:
+            return default_lsp_servers()
+        try:
+            raw = json.loads(row["payload_json"])
+            if not isinstance(raw, list):
+                return default_lsp_servers()
+            parsed = [LspServerConfig.model_validate(item) for item in raw]
+            return parsed if parsed else default_lsp_servers()
+        except Exception:
+            return default_lsp_servers()
+
+    def save_lsp_servers(self, servers: list[LspServerConfig]) -> list[LspServerConfig]:
+        payload = json.dumps([s.model_dump() for s in servers])
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO lsp_servers (id, payload_json)
+                VALUES (1, ?)
+                ON CONFLICT(id) DO UPDATE SET payload_json = excluded.payload_json
+                """,
+                (payload,),
+            )
+        return servers
 
     def get_workspace_session(self, workspace_path: Path) -> WorkspaceSessionState:
         with self._connect() as conn:

@@ -130,9 +130,11 @@ export class PythonLspClient {
   private docVersions = new Map<string, number>();
   private docContents = new Map<string, string>();
   private onStatusChange?: (status: LspConnectionStatus) => void;
+  private language: string;
 
-  constructor(onStatusChange?: (status: LspConnectionStatus) => void) {
+  constructor(onStatusChange?: (status: LspConnectionStatus) => void, language = "python") {
     this.onStatusChange = onStatusChange;
+    this.language = language;
   }
 
   private setStatus(next: LspConnectionStatus): void {
@@ -152,7 +154,7 @@ export class PythonLspClient {
     this.disconnect();
     this.setStatus("connecting");
 
-    const ws = new WebSocket(buildWsUrl("/ws/lsp/python"));
+    const ws = new WebSocket(buildWsUrl(`/ws/lsp/${encodeURIComponent(this.language)}`));
     this.ws = ws;
 
     ws.onmessage = (event) => {

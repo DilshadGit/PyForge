@@ -1,15 +1,106 @@
-import { Settings, X } from "lucide-react";
-import type { UserSettings } from "../../lib/types";
+import { Plus, Server, Settings, Trash2, X } from "lucide-react";
+import { useState } from "react";
+import type { LspServerConfig, LspServerStatusInfo, UserSettings } from "../../lib/types";
 
 interface SettingsModalProps {
   isOpen: boolean;
   settings: UserSettings;
+  lspServers?: LspServerStatusInfo[];
   onUpdate: (next: UserSettings) => void;
+  onSaveLspServers?: (servers: LspServerConfig[]) => Promise<void> | void;
   onClose: () => void;
 }
 
-export function SettingsModal({ isOpen, settings, onUpdate, onClose }: SettingsModalProps) {
+export function SettingsModal({
+  isOpen,
+  settings,
+  lspServers = [],
+  onUpdate,
+  onSaveLspServers,
+  onClose,
+}: SettingsModalProps) {
+  const [showAddLsp, setShowAddLsp] = useState(false);
+  const [newLang, setNewLang] = useState("");
+  const [newCommand, setNewCommand] = useState("");
+  const [newArgs, setNewArgs] = useState("--stdio");
+  const [newExts, setNewExts] = useState("");
+  const [savingLsp, setSavingLsp] = useState(false);
+
   if (!isOpen) return null;
+
+  const toConfig = (s: LspServerStatusInfo): LspServerConfig => ({
+    language: s.language,
+    command: s.command,
+    args: s.args,
+    extensions: s.extensions,
+    enabled: s.enabled,
+    builtin: s.builtin,
+  });
+
+  const handleToggleServer = async (language: string) => {
+    if (!onSaveLspServers) return;
+    setSavingLsp(true);
+    try {
+      const next = lspServers.map((s) =>
+        s.language === language ? { ...toConfig(s), enabled: !s.enabled } : toConfig(s),
+      );
+      await onSaveLspServers(next);
+    } finally {
+      setSavingLsp(false);
+    }
+  };
+
+  const handleDeleteServer = async (language: string) => {
+    if (!onSaveLspServers) return;
+    setSavingLsp(true);
+    try {
+      const next = lspServers.filter((s) => s.language !== language).map(toConfig);
+      await onSaveLspServers(next);
+    } finally {
+      setSavingLsp(false);
+    }
+  };
+
+  const handleAddServer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onSaveLspServers) return;
+    const language = newLang.trim().toLowerCase();
+    const command = newCommand.trim();
+    if (!language || !command) return;
+
+    const args = newArgs
+      .split(/\s+/)
+      .map((a) => a.trim())
+      .filter(Boolean);
+    const extensions = newExts
+      .split(",")
+      .map((ext) => ext.trim())
+      .filter(Boolean)
+      .map((ext) => (ext.startsWith(".") ? ext : `.${ext}`));
+
+    setSavingLsp(true);
+    try {
+      const filtered = lspServers.filter((s) => s.language !== language).map(toConfig);
+      await onSaveLspServers([
+        ...filtered,
+        {
+          language,
+          command,
+          args,
+          extensions,
+          enabled: true,
+          builtin: false,
+        },
+      ]);
+      setNewLang("");
+      setNewCommand("");
+      setNewArgs("--stdio");
+      setNewExts("");
+      setShowAddLsp(false);
+    } finally {
+      setSavingLsp(false);
+    }
+  };
 
   return (
     <div
@@ -18,7 +109,7 @@ export function SettingsModal({ isOpen, settings, onUpdate, onClose }: SettingsM
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-md rounded-xl border border-[#2A3144] bg-[#151821] shadow-2xl overflow-hidden">
+      <div className="w-full max-w-xl max-h-[85vh] rounded-xl border border-[#2A3144] bg-[#151821] shadow-2xl overflow-hidden flex flex-col">
         <div className="px-4 py-3 border-b border-[#252B3B] flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm font-semibold text-[#E6E9F0]">
             <Settings className="h-4 w-4 text-amber-400" />
@@ -34,7 +125,7 @@ export function SettingsModal({ isOpen, settings, onUpdate, onClose }: SettingsM
           </button>
         </div>
 
-        <div className="p-4 space-y-4 text-xs">
+        <div className="p-4 space-y-4 text-xs overflow-y-auto flex-1">
           {/* Format on Save */}
           <div className="flex items-center justify-between gap-4">
             <div>
@@ -145,6 +236,140 @@ export function SettingsModal({ isOpen, settings, onUpdate, onClose }: SettingsM
               <option value="minimal-forge-dark">Minimal Forge Dark</option>
               <option value="minimal-forge-light">Minimal Forge Light</option>
             </select>
+          </div>
+
+          {/* Multi-Language LSP Servers */}
+          <div className="pt-3 border-t border-[#252B3B] space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5 font-medium text-[#E6E9F0]">
+                <Server className="h-3.5 w-3.5 text-amber-400" />
+                <span>Language Servers (LSP)</span>
+              </div>
+              {onSaveLspServers && (
+                <button
+                  type="button"
+                  onClick={() => setShowAddLsp((v) => !v)}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[#2B3347] bg-[#0F1115] text-[11px] text-[#C5CDDE] hover:text-amber-300 hover:border-amber-500/50"
+                >
+                  <Plus className="h-3 w-3" />
+                  Add Server
+                </button>
+              )}
+            </div>
+
+            {showAddLsp && (
+              <form
+                onSubmit={(e) => void handleAddServer(e)}
+                className="p-2.5 rounded-lg border border-[#252B3B] bg-[#0F1115] space-y-2"
+              >
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    value={newLang}
+                    onChange={(e) => setNewLang(e.target.value)}
+                    placeholder="Language ID (e.g. svelte)"
+                    className="rounded border border-[#2B3347] bg-[#151821] px-2 py-1 text-[11px] text-[#E6E9F0] focus:border-amber-400 focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    value={newExts}
+                    onChange={(e) => setNewExts(e.target.value)}
+                    placeholder="Extensions (e.g. .svelte)"
+                    className="rounded border border-[#2B3347] bg-[#151821] px-2 py-1 text-[11px] font-mono-code text-[#E6E9F0] focus:border-amber-400 focus:outline-none"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    value={newCommand}
+                    onChange={(e) => setNewCommand(e.target.value)}
+                    placeholder="Command (e.g. svelteserver)"
+                    className="rounded border border-[#2B3347] bg-[#151821] px-2 py-1 text-[11px] font-mono-code text-[#E6E9F0] focus:border-amber-400 focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    value={newArgs}
+                    onChange={(e) => setNewArgs(e.target.value)}
+                    placeholder="Args (e.g. --stdio)"
+                    className="rounded border border-[#2B3347] bg-[#151821] px-2 py-1 text-[11px] font-mono-code text-[#E6E9F0] focus:border-amber-400 focus:outline-none"
+                  />
+                </div>
+                <div className="flex justify-end gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowAddLsp(false)}
+                    className="px-2 py-1 rounded text-[11px] text-[#8B95AB] hover:text-white"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingLsp || !newLang.trim() || !newCommand.trim()}
+                    className="px-2.5 py-1 rounded bg-amber-500 text-[#0F1115] text-[11px] font-semibold hover:bg-amber-400 disabled:opacity-40"
+                  >
+                    Save Server
+                  </button>
+                </div>
+              </form>
+            )}
+
+            <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+              {lspServers.map((srv) => (
+                <div
+                  key={srv.language}
+                  className="px-2.5 py-2 rounded-lg border border-[#252B3B] bg-[#0F1115] flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-semibold text-[#E6E9F0] capitalize">
+                        {srv.language}
+                      </span>
+                      <span
+                        className={`px-1.5 py-0.2 rounded text-[10px] ${
+                          srv.running
+                            ? "bg-emerald-500/20 text-emerald-300"
+                            : srv.available
+                              ? "bg-amber-500/15 text-amber-300"
+                              : "bg-[#1E2432] text-[#7E8AA3]"
+                        }`}
+                      >
+                        {srv.running ? "Running" : srv.available ? "Installed" : "Not found"}
+                      </span>
+                    </div>
+                    <div className="text-[10px] font-mono-code text-[#7E8AA3] truncate">
+                      {srv.command} {srv.args.join(" ")} · {srv.extensions.join(", ") || "no exts"}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {onSaveLspServers && (
+                      <button
+                        type="button"
+                        disabled={savingLsp}
+                        onClick={() => void handleToggleServer(srv.language)}
+                        className={`px-2 py-0.5 rounded border text-[10px] font-medium ${
+                          srv.enabled
+                            ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                            : "border-[#2B3347] bg-[#151821] text-[#6F7B94]"
+                        }`}
+                      >
+                        {srv.enabled ? "On" : "Off"}
+                      </button>
+                    )}
+                    {onSaveLspServers && !srv.builtin && (
+                      <button
+                        type="button"
+                        disabled={savingLsp}
+                        aria-label={`Remove ${srv.language} LSP`}
+                        onClick={() => void handleDeleteServer(srv.language)}
+                        className="p-1 rounded text-[#6F7B94] hover:text-rose-300"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
 

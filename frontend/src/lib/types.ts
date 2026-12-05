@@ -323,6 +323,24 @@ export interface UserSettings {
   theme: "minimal-forge-dark" | "minimal-forge-light";
 }
 
+export interface LspServerConfig {
+  language: string;
+  command: string;
+  args: string[];
+  extensions: string[];
+  enabled: boolean;
+  builtin: boolean;
+}
+
+export interface LspServerStatusInfo extends LspServerConfig {
+  available: boolean;
+  running: boolean;
+}
+
+export interface LspServersResponse {
+  servers: LspServerStatusInfo[];
+}
+
 export interface WorkspaceSessionState {
   open_tabs: string[];
   active_tab: string | null;

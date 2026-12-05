@@ -59,6 +59,8 @@ import type {
   GitStatusResponse,
   JsonRpcNotification,
   LintDiagnostic,
+  LspServerConfig,
+  LspServerStatusInfo,
   PluginCommandResponse,
   PluginInfo,
   PythonEnvInfo,
@@ -157,6 +159,7 @@ export function App() {
   const [scratchpadVars, setScratchpadVars] = useState<ScratchpadVar[]>([]);
   const [scratchpadExecuting, setScratchpadExecuting] = useState(false);
   const [lspStatus, setLspStatus] = useState<LspConnectionStatus>("disconnected");
+  const [lspServers, setLspServers] = useState<LspServerStatusInfo[]>([]);
   const [referencesLabel, setReferencesLabel] = useState("");
   const [referencesLocations, setReferencesLocations] = useState<LspReferenceLocation[]>([]);
   const [referencesLoading, setReferencesLoading] = useState(false);
@@ -173,6 +176,7 @@ export function App() {
   const runWsRef = useRef<WebSocket | null>(null);
   const debugWsRef = useRef<WebSocket | null>(null);
   const lspClientRef = useRef<PythonLspClient | null>(null);
+  const lspClientsByLangRef = useRef<Map<string, PythonLspClient>>(new Map());
   const sessionHydratedForRef = useRef<string | null>(null);
   const chunkCounterRef = useRef(0);
   const jumpCounterRef = useRef(0);
@@ -319,20 +323,23 @@ export function App() {
 
   const refreshMetadata = useCallback(async () => {
     try {
-      const [health, current, recentList, envList, pluginList, loadedSettings] = await Promise.all([
-        pyforgeApi.health(),
-        pyforgeApi.currentWorkspace(),
-        pyforgeApi.recentWorkspaces(),
-        pyforgeApi.listEnvs(),
-        pyforgeApi.listPlugins(),
-        pyforgeApi.getSettings().catch(() => DEFAULT_USER_SETTINGS),
-      ]);
+      const [health, current, recentList, envList, pluginList, loadedSettings, lspServersRes] =
+        await Promise.all([
+          pyforgeApi.health(),
+          pyforgeApi.currentWorkspace(),
+          pyforgeApi.recentWorkspaces(),
+          pyforgeApi.listEnvs(),
+          pyforgeApi.listPlugins(),
+          pyforgeApi.getSettings().catch(() => DEFAULT_USER_SETTINGS),
+          pyforgeApi.getLspServers().catch(() => ({ servers: [] })),
+        ]);
       setBackendOnline(true);
       setBackendVersion(health.version);
       setWorkspace(current);
       setRecent(recentList);
       setEnvs(envList);
       setPlugins(pluginList);
+      setLspServers(lspServersRes.servers);
       setUserSettings(loadedSettings);
       if (current) {
         void refreshFileIndex();
@@ -385,14 +392,19 @@ export function App() {
     if (!backendOnline || !workspace?.path) {
       lspClientRef.current?.disconnect();
       lspClientRef.current = null;
+      for (const client of lspClientsByLangRef.current.values()) {
+        client.disconnect();
+      }
+      lspClientsByLangRef.current.clear();
       setLspStatus("disconnected");
       return;
     }
 
     const client = new PythonLspClient((nextStatus) => {
       setLspStatus(nextStatus);
-    });
+    }, "python");
     lspClientRef.current = client;
+    lspClientsByLangRef.current.set("python", client);
     client.connect();
 
     return () => {
@@ -400,8 +412,59 @@ export function App() {
       if (lspClientRef.current === client) {
         lspClientRef.current = null;
       }
+      for (const extra of lspClientsByLangRef.current.values()) {
+        extra.disconnect();
+      }
+      lspClientsByLangRef.current.clear();
     };
   }, [backendOnline, workspace?.path]);
+
+  const getLspClientForPath = useCallback(
+    (relPath: string): PythonLspClient | null => {
+      if (!backendOnline || !workspace?.path) return null;
+      if (isPythonPath(relPath)) return lspClientRef.current;
+
+      const lower = relPath.toLowerCase();
+      const matched = lspServers.find(
+        (srv) =>
+          srv.enabled &&
+          srv.available &&
+          srv.extensions.some((ext) => lower.endsWith(ext.toLowerCase())),
+      );
+      if (!matched) return null;
+
+      let client = lspClientsByLangRef.current.get(matched.language) ?? null;
+      if (!client) {
+        client = new PythonLspClient(undefined, matched.language);
+        lspClientsByLangRef.current.set(matched.language, client);
+        client.connect();
+      }
+      return client;
+    },
+    [backendOnline, workspace?.path, lspServers],
+  );
+
+  const handleSaveLspServers = useCallback(
+    async (nextServers: LspServerConfig[]) => {
+      try {
+        const res = await pyforgeApi.saveLspServers(nextServers);
+        setLspServers(res.servers);
+        const enabledLangs = new Set(
+          res.servers.filter((s) => s.enabled).map((s) => s.language),
+        );
+        for (const [lang, client] of lspClientsByLangRef.current.entries()) {
+          if (lang !== "python" && !enabledLangs.has(lang)) {
+            client.disconnect();
+            lspClientsByLangRef.current.delete(lang);
+          }
+        }
+        notify("Saved language server configuration");
+      } catch (err) {
+        notify(err instanceof Error ? err.message : "Failed to save LSP servers", true);
+      }
+    },
+    [notify],
+  );
 
   // Keep active Python document synced to basedpyright LSP
   useEffect(() => {
@@ -2156,7 +2219,7 @@ export function App() {
                         : null
                     }
                     jumpTarget={focusedPane === "primary" ? jumpTarget : null}
-                    lspClient={lspClientRef.current}
+                    lspClient={getLspClientForPath(primaryTab.path)}
                     onToggleBreakpoint={(line) => handleToggleBreakpoint(primaryTab.path, line)}
                     onNavigateDefinition={handleNavigateDefinition}
                     onFindReferences={(line, col) => void handleFindReferences(line, col)}
@@ -2276,7 +2339,7 @@ export function App() {
                           : null
                       }
                       jumpTarget={focusedPane === "secondary" ? jumpTarget : null}
-                      lspClient={lspClientRef.current}
+                      lspClient={getLspClientForPath(secondaryTab.path)}
                       onToggleBreakpoint={(line) => handleToggleBreakpoint(secondaryTab.path, line)}
                       onNavigateDefinition={handleNavigateDefinition}
                       onFindReferences={(line, col) => void handleFindReferences(line, col)}
@@ -2453,7 +2516,9 @@ export function App() {
       <SettingsModal
         isOpen={settingsModalOpen}
         settings={userSettings}
+        lspServers={lspServers}
         onUpdate={updateUserSettings}
+        onSaveLspServers={handleSaveLspServers}
         onClose={() => setSettingsModalOpen(false)}
       />
 

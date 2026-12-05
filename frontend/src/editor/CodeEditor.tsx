@@ -198,7 +198,7 @@ export function CodeEditor({
     });
 
     const extensions: Extension[] = [];
-    if (isPythonFile(filePath)) {
+    if (isPythonFile(filePath) || lspClient) {
       extensions.push(
         createDebugGutterExtension((line) => callbacksRef.current.onToggleBreakpoint?.(line)),
       );
@@ -213,7 +213,7 @@ export function CodeEditor({
       updateListener,
     );
 
-    if (isPythonFile(filePath)) {
+    if (isPythonFile(filePath) || lspClient) {
       extensions.push(
         createPythonLspExtension({
           filePath,
@@ -238,7 +238,7 @@ export function CodeEditor({
     if (diagnostics.length > 0) {
       initialEffects.push(setRuffDiagnosticsEffect.of(diagnostics));
     }
-    if (isPythonFile(filePath)) {
+    if (isPythonFile(filePath) || lspClient) {
       initialEffects.push(setBreakpointsEffect.of(breakpoints));
       initialEffects.push(setActiveDebugLineEffect.of(activeDebugLine));
     }

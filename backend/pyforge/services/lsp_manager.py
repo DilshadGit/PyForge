@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from pyforge.schemas import LspStatusResponse
+from pyforge.schemas import LspServerConfig, LspServerStatusInfo, LspStatusResponse
 
 
 def _find_basedpyright() -> list[str] | None:
@@ -114,7 +114,8 @@ class LspSession:
         }
         await self.send_request("initialize", init_params, timeout=20.0)
         await self.send_notification("initialized", {})
-        await self.update_python_path(self.python_path)
+        if self.language == "python":
+            await self.update_python_path(self.python_path)
         self._started = True
 
     async def update_python_path(self, python_path: str) -> None:
@@ -292,9 +293,57 @@ class LspSession:
 class LspManager:
     """Coordinates language server sessions for the active PyForge workspace."""
 
-    def __init__(self) -> None:
+    def __init__(self, initial_configs: list[LspServerConfig] | None = None) -> None:
         self._sessions: dict[str, LspSession] = {}
+        self._configs: dict[str, LspServerConfig] = {}
         self._lock = asyncio.Lock()
+        if initial_configs:
+            self.set_configs(initial_configs)
+
+    def set_configs(self, configs: list[LspServerConfig]) -> None:
+        self._configs = {cfg.language.strip().lower(): cfg for cfg in configs}
+
+    def _get_config(self, language: str) -> LspServerConfig | None:
+        return self._configs.get(language.strip().lower())
+
+    def _resolve_command(self, cfg: LspServerConfig) -> list[str] | None:
+        if cfg.language == "python" and cfg.command == "basedpyright-langserver":
+            found = _find_basedpyright()
+            if found is None:
+                return None
+            return [found[0], *(cfg.args if cfg.args else ["--stdio"])]
+
+        exe = shutil.which(cfg.command)
+        if exe is None:
+            candidate = Path(cfg.command)
+            if candidate.is_file():
+                exe = str(candidate)
+        if exe is None:
+            return None
+        return [exe, *cfg.args]
+
+    def list_server_statuses(self) -> list[LspServerStatusInfo]:
+        result: list[LspServerStatusInfo] = []
+        for lang, cfg in self._configs.items():
+            session = self._sessions.get(lang)
+            cmd = self._resolve_command(cfg)
+            result.append(
+                LspServerStatusInfo(
+                    **cfg.model_dump(),
+                    available=cmd is not None,
+                    running=session.is_running if session else False,
+                )
+            )
+        return result
+
+    async def reload_configs(self, configs: list[LspServerConfig]) -> None:
+        async with self._lock:
+            self.set_configs(configs)
+            for lang in list(self._sessions):
+                cfg = self._configs.get(lang)
+                if cfg is None or not cfg.enabled:
+                    session = self._sessions.pop(lang)
+                    await session.stop()
 
     def status(
         self,
@@ -302,11 +351,22 @@ class LspManager:
         workspace_root: Path | None = None,
         python_path: str | None = None,
     ) -> LspStatusResponse:
-        cmd = _find_basedpyright() if language == "python" else None
-        session = self._sessions.get(language)
+        lang = language.strip().lower()
+        cfg = self._get_config(lang)
+        if cfg is None and lang == "python":
+            cfg = LspServerConfig(
+                language="python",
+                command="basedpyright-langserver",
+                args=["--stdio"],
+                extensions=[".py", ".pyi"],
+                enabled=True,
+                builtin=True,
+            )
+        cmd = self._resolve_command(cfg) if (cfg and cfg.enabled) else None
+        session = self._sessions.get(lang)
         return LspStatusResponse(
-            language=language,
-            server="basedpyright-langserver" if language == "python" else language,
+            language=lang,
+            server=cfg.command if cfg else lang,
             available=cmd is not None,
             running=session.is_running if session else False,
             root_uri=session.root_uri
@@ -321,34 +381,47 @@ class LspManager:
         workspace_root: Path,
         python_path: str | None = None,
     ) -> LspSession:
+        lang = language.strip().lower()
         async with self._lock:
             resolved = workspace_root.resolve()
-            existing = self._sessions.get(language)
+            existing = self._sessions.get(lang)
             if existing is not None:
                 if existing.is_running and existing.workspace_root == resolved:
-                    if python_path and existing.python_path != python_path:
+                    if lang == "python" and python_path and existing.python_path != python_path:
                         await existing.update_python_path(python_path)
                     return existing
                 await existing.stop()
-                self._sessions.pop(language, None)
+                self._sessions.pop(lang, None)
 
-            if language != "python":
-                raise LspServerUnavailableError(f"Unsupported LSP language: {language}")
+            cfg = self._get_config(lang)
+            if cfg is None and lang == "python":
+                cfg = LspServerConfig(
+                    language="python",
+                    command="basedpyright-langserver",
+                    args=["--stdio"],
+                    extensions=[".py", ".pyi"],
+                    enabled=True,
+                    builtin=True,
+                )
+            if cfg is None:
+                raise LspServerUnavailableError(f"No LSP server configured for language: {lang}")
+            if not cfg.enabled:
+                raise LspServerUnavailableError(f"LSP server for '{lang}' is disabled")
 
-            cmd = _find_basedpyright()
+            cmd = self._resolve_command(cfg)
             if cmd is None:
                 raise LspServerUnavailableError(
-                    "basedpyright-langserver is not installed in the PyForge backend environment"
+                    f"Language server '{cfg.command}' for '{lang}' is not installed or not on PATH"
                 )
 
             session = LspSession(
-                language=language,
+                language=lang,
                 command=cmd,
                 workspace_root=resolved,
                 python_path=python_path,
             )
             await session.start()
-            self._sessions[language] = session
+            self._sessions[lang] = session
             return session
 
     async def notify_python_env_changed(self, python_path: str) -> None:

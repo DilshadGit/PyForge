@@ -198,6 +198,28 @@ class LspStatusResponse(BaseModel):
     python_path: str | None = None
 
 
+class LspServerConfig(BaseModel):
+    language: str = Field(..., min_length=1, max_length=40)
+    command: str = Field(..., min_length=1)
+    args: list[str] = Field(default_factory=list)
+    extensions: list[str] = Field(default_factory=list)
+    enabled: bool = True
+    builtin: bool = False
+
+
+class LspServerStatusInfo(LspServerConfig):
+    available: bool = False
+    running: bool = False
+
+
+class LspServersResponse(BaseModel):
+    servers: list[LspServerStatusInfo]
+
+
+class LspServersUpdateRequest(BaseModel):
+    servers: list[LspServerConfig]
+
+
 class TerminalStartRequest(BaseModel):
     cols: int = Field(default=100, ge=20, le=400)
     rows: int = Field(default=24, ge=5, le=200)
