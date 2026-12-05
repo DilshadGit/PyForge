@@ -5,6 +5,7 @@ import type {
   KeymapPreset,
   LspServerConfig,
   LspServerStatusInfo,
+  PluginTheme,
   UpdateCheckResponse,
   UserSettings,
 } from "../../lib/types";
@@ -13,6 +14,7 @@ interface SettingsModalProps {
   isOpen: boolean;
   settings: UserSettings;
   lspServers?: LspServerStatusInfo[];
+  pluginThemes?: PluginTheme[];
   updateInfo?: UpdateCheckResponse | null;
   checkingUpdates?: boolean;
   onCheckUpdates?: () => Promise<void> | void;
@@ -28,6 +30,7 @@ export function SettingsModal({
   isOpen,
   settings,
   lspServers = [],
+  pluginThemes = [],
   updateInfo = null,
   checkingUpdates = false,
   onCheckUpdates,
@@ -255,6 +258,11 @@ export function SettingsModal({
             >
               <option value="minimal-forge-dark">Minimal Forge Dark</option>
               <option value="minimal-forge-light">Minimal Forge Light</option>
+              {pluginThemes.map((pt) => (
+                <option key={`${pt.plugin_id}:${pt.id}`} value={pt.id}>
+                  {pt.name} (Plugin)
+                </option>
+              ))}
             </select>
           </div>
 

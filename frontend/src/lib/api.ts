@@ -27,7 +27,9 @@ import type {
   LspServersResponse,
   PluginCommandResponse,
   PluginInfo,
+  PluginLifecycleEventResponse,
   PluginStatusWidget,
+  PluginTheme,
   PytestDiscoverResponse,
   PytestRunResponse,
   PythonEnvInfo,
@@ -434,6 +436,18 @@ export const pyforgeApi = {
     request<PluginStatusWidget[]>(
       `/api/plugins/widgets${activeFile ? `?active_file=${encodeURIComponent(activeFile)}` : ""}`,
     ),
+
+  listPluginThemes: () => request<PluginTheme[]>("/api/plugins/themes"),
+
+  dispatchPluginEvent: (
+    event: "file_open" | "file_save",
+    path: string,
+    content?: string | null,
+  ) =>
+    request<PluginLifecycleEventResponse>("/api/plugins/events", {
+      method: "POST",
+      body: JSON.stringify({ event, path, content: content ?? null }),
+    }),
 
   getSettings: () => request<UserSettings>("/api/settings"),
 

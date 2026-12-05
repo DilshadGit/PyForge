@@ -69,6 +69,7 @@ import type {
   PluginCommandResponse,
   PluginInfo,
   PluginStatusWidget,
+  PluginTheme,
   PytestRunResponse,
   PytestTestCase,
   PythonEnvInfo,
@@ -199,6 +200,7 @@ export function App() {
   const [activeDiff, setActiveDiff] = useState<GitDiffResponse | null>(null);
   const [plugins, setPlugins] = useState<PluginInfo[]>([]);
   const [pluginWidgets, setPluginWidgets] = useState<PluginStatusWidget[]>([]);
+  const [pluginThemes, setPluginThemes] = useState<PluginTheme[]>([]);
   const [pluginsLoading, setPluginsLoading] = useState(false);
   const [pluginRunningKey, setPluginRunningKey] = useState<string | null>(null);
   const [lastPluginResult, setLastPluginResult] = useState<PluginCommandResponse | null>(null);
@@ -710,6 +712,7 @@ export function App() {
           } else {
             setActivePath(file.path);
           }
+          void pyforgeApi.dispatchPluginEvent("file_open", file.path, file.content).catch(() => {});
         } catch (err) {
           notify(err instanceof Error ? err.message : "Could not read file", true);
           return;
@@ -1003,6 +1006,14 @@ export function App() {
         );
         notify(formatted ? `Formatted & saved ${targetTab.name}` : `Saved ${targetTab.name}`);
         void refreshGit();
+        void pyforgeApi
+          .dispatchPluginEvent("file_save", targetTab.path, contentToSave)
+          .then((res) => {
+            if (res.messages.length > 0) {
+              notify(res.messages[0]);
+            }
+          })
+          .catch(() => {});
         return true;
       } catch (err) {
         notify(err instanceof Error ? err.message : "Failed to save file", true);
@@ -1583,11 +1594,16 @@ export function App() {
   useEffect(() => {
     if (!backendOnline || !workspace?.path) {
       setPluginWidgets([]);
+      setPluginThemes([]);
       return;
     }
     void pyforgeApi
       .listPluginWidgets(activePath)
       .then((res) => setPluginWidgets(res))
+      .catch(() => {});
+    void pyforgeApi
+      .listPluginThemes()
+      .then((res) => setPluginThemes(res))
       .catch(() => {});
   }, [backendOnline, workspace?.path, activePath, plugins]);
 
@@ -2950,6 +2966,7 @@ export function App() {
         isOpen={settingsModalOpen}
         settings={userSettings}
         lspServers={lspServers}
+        pluginThemes={pluginThemes}
         updateInfo={updateInfo}
         checkingUpdates={checkingUpdates}
         onCheckUpdates={() => void handleCheckUpdates(true)}

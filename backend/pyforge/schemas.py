@@ -523,12 +523,33 @@ class PluginStatusWidgetSchema(BaseModel):
     tooltip: str = ""
 
 
+class PluginThemeSchema(BaseModel):
+    plugin_id: str
+    id: str
+    name: str
+    appearance: Literal["dark", "light"] = "dark"
+    background: str = "#0F1115"
+    foreground: str = "#E6E9F0"
+    accent: str = "#F59E0B"
+
+
+class PluginLifecycleEventRequest(BaseModel):
+    event: Literal["file_open", "file_save"]
+    path: str = Field(..., min_length=1)
+    content: str | None = None
+
+
+class PluginLifecycleEventResponse(BaseModel):
+    triggered: int = 0
+    messages: list[str] = Field(default_factory=list)
+
+
 class UserSettings(BaseModel):
     format_on_save: bool = True
     auto_save: bool = False
     auto_save_delay_ms: int = Field(default=1200, ge=300, le=10000)
     font_size: int = Field(default=13, ge=11, le=22)
-    theme: Literal["minimal-forge-dark", "minimal-forge-light"] = "minimal-forge-dark"
+    theme: str = "minimal-forge-dark"
     keymap_preset: Literal["default", "vscode", "pycharm", "vim"] = "default"
     crash_reporting_enabled: bool = False
     auto_check_updates: bool = True

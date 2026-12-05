@@ -61,7 +61,7 @@ Building an IDE from scratch can become overwhelming if you try to build every f
 *Goal: Make writing and navigating code feel fast, smooth, and dependable.*
 
 - [x] Integrate **CodeMirror 6** with multi-tab support, Minimal Forge theme, dirty-file dots, and `Ctrl+S` save.
-- [x] Add syntax highlighting for Python, JSON, and Markdown *(future: expand to TOML, YAML, HTML/CSS/JS/TS or Tree-sitter)*.
+- [x] Add syntax highlighting for Python, JSON, Markdown, TOML, YAML, HTML, CSS, JavaScript, and TypeScript.
 - [x] Implement essential editor features:
   - [x] Line numbers, active line highlight, bracket matching, code folding, undo/redo, multi-cursor, auto-closing brackets.
   - [x] In-file Find & Replace (CodeMirror search panel).
@@ -87,10 +87,10 @@ Building an IDE from scratch can become overwhelming if you try to build every f
 *Goal: Run code, manage Python environments, and use a real shell inside PyForge.*
 
 - [x] Build the **Python Environment Detector**: auto-discover `uv`, `.venv`, `poetry`, `conda`, and system Python interpreters.
-- [x] Create the **Smart Python Environment Ribbon** in the status bar with 1-click interpreter switching *(future: installed package viewer popover)*.
-- [x] Implement Run execution (1-click Run active `.py` file / `Ctrl+Enter`, backend support for `-m` modules & custom args) *(future: saved Run Configurations UI & `.env` loader)*.
+- [x] Create the **Smart Python Environment Ribbon** in the status bar with 1-click interpreter switching and installed package viewer / `pip install` popover.
+- [x] Implement Run execution (1-click Run active `.py` file / `Ctrl+Enter`, `-m` modules, custom args, saved Run Configurations UI, and `.env` loader).
 - [x] Build **Integrated PTY Terminal** (Linux `pty` backend with job control, `SIGWINCH` resize, automatic `.venv` activation after `~/.bashrc`, streamed over WebSockets to **`xterm.js`** in persistent bottom drawer, `` Ctrl+` ``) *(future: Windows `pywinpty`)*.
-- [x] Add 1-click **`pytest` Runner** streaming live output in the Run Console *(future: structured pass/fail test tree & jump-to-traceback)*.
+- [x] Add 1-click **`pytest` Runner** and structured **Test Explorer** sidebar (pass/fail/skip tree + jump-to-traceback).
 
 ### Phase 5: Interactive Debugging (DAP)
 *Goal: Full visual debugging experience for Python (and extensible to other languages).*
@@ -107,17 +107,17 @@ Building an IDE from scratch can become overwhelming if you try to build every f
 *Goal: Polish daily workflow and deliver what makes PyForge stand out.*
 
 - [x] **Command Forge (Command Palette):** Fuzzy search across workspace files (`Ctrl+P`) and editor/Git/Debug/Lab/Plugin actions (`Ctrl+Shift+P` or `>`).
-- [x] **Git Workbench:** Status-bar branch switcher & new-branch creation, Source Control sidebar with changed-file badge, Unified Diff Viewer, per-file/bulk stage & unstage, commit composer, and Recent Commits history *(future: side-by-side diff, hunk staging, pull/push, inline Git blame)*.
+- [x] **Git Workbench:** Status-bar branch switcher & new-branch creation, Source Control sidebar with changed-file badge, Unified & Side-by-Side Diff Viewer, per-file/bulk/hunk stage & unstage, commit composer, pull/push, inline Git blame, and Recent Commits history.
 - [x] **Live Python Scratchpad / Inline Cell Runner (`Lab`):** Persistent Python kernel inheriting active interpreter, `Shift+Enter` selection / `# %%` cell execution, Kernel Vars inspector, and Reset Kernel.
-- [x] **Themes & Editor Settings (`Ctrl+,`):** Minimal Forge Dark & Light themes, live font size slider, Format-on-Save & Auto-Save toggles *(future: preset Vim/VS Code/PyCharm keymaps)*.
+- [x] **Themes & Editor Settings (`Ctrl+,`):** Minimal Forge Dark & Light themes, live font size slider, Format-on-Save, Auto-Save, and Preset Keymaps (Default, VS Code, PyCharm, Vim).
 - [x] **Workspace State & Session Restore:** Automatically persist and restore open tabs, active tab, breakpoints, sidebar view, and bottom drawer state per workspace via SQLite (`/api/workspace/session`).
 
 ### Phase 7: Plugin System & Extensibility
 *Goal: Let users and contributors extend PyForge cleanly in Python.*
 
-- [x] Design a versioned **PyForge Plugin API** (`pyforge.plugin_sdk` v1.0: `PluginContext`, `PluginItem`, `PluginCommandResult`, dynamic Command Forge command registration) *(future: editor lifecycle hooks, custom themes, status-bar widgets)*.
+- [x] Design a versioned **PyForge Plugin API** (`pyforge.plugin_sdk` v1.0: `PluginContext`, `PluginItem`, `PluginCommandResult`, `PluginStatusWidget`, `PluginTheme`, dynamic Command Forge commands, and `on_file_open` / `on_file_save` lifecycle hooks).
 - [x] Build a plugin loader (`plugin_service.py`) with lifecycle management (enable/disable persisted in SQLite, reload) and error isolation so a buggy plugin cannot crash PyForge.
-- [x] Add `plugin.toml` manifest format and automatic discovery for built-in (`plugins/`) and workspace-local (`.pyforge/plugins/`) plugins *(future: local archive/URL plugin installer UI)*.
+- [x] Add `plugin.toml` manifest format, automatic discovery for built-in (`plugins/`) and workspace-local (`.pyforge/plugins/`) plugins, and `.zip` / URL plugin installer UI.
 - [x] Build 3 official reference plugins (`todo-scanner`, `sqlite-inspector`, `python-metrics`) to validate the SDK.
 
 ### Phase 8: Performance, Packaging & Public Release

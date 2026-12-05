@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Literal
 
 PLUGIN_API_VERSION = "1.0"
 
@@ -43,3 +44,15 @@ class PluginStatusWidget:
 
     label: str
     tooltip: str = ""
+
+
+@dataclass
+class PluginTheme:
+    """Custom workbench/editor theme returned by a plugin's get_themes() hook."""
+
+    id: str
+    name: str
+    appearance: Literal["dark", "light"] = "dark"
+    background: str = "#0F1115"
+    foreground: str = "#E6E9F0"
+    accent: str = "#F59E0B"

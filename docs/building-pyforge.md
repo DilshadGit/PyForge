@@ -318,3 +318,13 @@ Managed with **`cargo`** (`edition = "2021"`, `rust-version = "1.77.2"`).
 *Goal: Complete CodeMirror 6 web language support alongside Python, JSON, Markdown, TOML, YAML, JS, and TS.*
 - **Packages Added (`frontend/package.json`):** `@codemirror/lang-html` (`^6.4.12`) and `@codemirror/lang-css` (`^6.3.1`).
 - **Frontend (`CodeEditor.tsx`, `App.tsx`):** Added `html()` for `.html`/`.htm` and `css()` for `.css` in `languageForPath()` and `languageLabel()`.
+
+### Chapter 28: Plugin Editor Lifecycle Hooks & Custom Themes (`feat/plugin-hooks-themes`)
+*Goal: Complete `pyforge.plugin_sdk` extensibility with `on_file_open` / `on_file_save` lifecycle hooks and plugin-contributed themes.*
+- **No new packages required:** Reused `PluginService`, `UserSettings`, and `SettingsModal.tsx`.
+- **Backend (`plugin_sdk.py`, `schemas.py`, `services/plugin_service.py`, `api/plugins.py`, `tests/test_plugin_installer.py`):**
+  - Added `PluginTheme` to `pyforge.plugin_sdk` and relaxed `UserSettings.theme` to `str`.
+  - Implemented `PluginService.list_themes()` (`get_themes()`) and `dispatch_lifecycle_event()` (`on_file_open` / `on_file_save` with 2s timeout and error isolation).
+  - Added `GET /api/plugins/themes` and `POST /api/plugins/events` with integration tests.
+- **Frontend (`types.ts`, `api.ts`, `SettingsModal.tsx`, `App.tsx`, `App.test.tsx`):**
+  - Listed plugin themes in `SettingsModal.tsx` and dispatched `file_open` / `file_save` lifecycle hooks from `App.tsx`.

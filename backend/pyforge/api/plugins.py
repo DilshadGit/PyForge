@@ -9,8 +9,11 @@ from pyforge.schemas import (
     PluginCommandResponse,
     PluginInfo,
     PluginInstallRequest,
+    PluginLifecycleEventRequest,
+    PluginLifecycleEventResponse,
     PluginRunRequest,
     PluginStatusWidgetSchema,
+    PluginThemeSchema,
     PluginToggleRequest,
     PluginUninstallResponse,
 )
@@ -113,5 +116,25 @@ async def list_plugin_widgets(
     return await state.plugins.collect_status_widgets(
         workspace_root=state.workspace_root,
         active_file=active_file,
+        python_executable=state.active_env,
+    )
+
+
+@router.get("/themes", response_model=list[PluginThemeSchema])
+async def list_plugin_themes(state: AppState = Depends(get_state)) -> list[PluginThemeSchema]:
+    return state.plugins.list_themes()
+
+
+@router.post("/events", response_model=PluginLifecycleEventResponse)
+async def dispatch_plugin_event(
+    body: PluginLifecycleEventRequest,
+    workspace: Path = Depends(require_workspace),
+    state: AppState = Depends(get_state),
+) -> PluginLifecycleEventResponse:
+    return await state.plugins.dispatch_lifecycle_event(
+        event=body.event,
+        workspace_root=workspace,
+        path=body.path,
+        content=body.content,
         python_executable=state.active_env,
     )

@@ -149,3 +149,8 @@ A numbered, chronological index of every milestone and feature built in **PyForg
     - **Branch:** `feat/html-css-langs`
     - **Commit:** feat(editor): add HTML and CSS syntax highlighting in CodeMirror 6
     - **Contents:** Installed `@codemirror/lang-html` (`^6.4.12`) and `@codemirror/lang-css` (`^6.3.1`), wired `.html`/`.htm` and `.css` into `languageForPath()` in `CodeEditor.tsx` and `languageLabel()` in `App.tsx`.
+
+29. **Plugin Editor Lifecycle Hooks & Custom Themes (`v1.3`)**
+    - **Branch:** `feat/plugin-hooks-themes`
+    - **Commit:** feat(plugins): add on_file_open/on_file_save lifecycle hooks and custom plugin themes
+    - **Contents:** `PluginTheme` in `plugin_sdk.py`, `GET /api/plugins/themes`, `POST /api/plugins/events`, `PluginService.list_themes()` & `dispatch_lifecycle_event()`, custom plugin themes in `SettingsModal.tsx`, and `file_open`/`file_save` hook dispatch in `App.tsx`.

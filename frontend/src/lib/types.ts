@@ -380,6 +380,21 @@ export interface PluginStatusWidget {
   tooltip: string;
 }
 
+export interface PluginTheme {
+  plugin_id: string;
+  id: string;
+  name: string;
+  appearance: "dark" | "light";
+  background: string;
+  foreground: string;
+  accent: string;
+}
+
+export interface PluginLifecycleEventResponse {
+  triggered: number;
+  messages: string[];
+}
+
 export type KeymapPreset = "default" | "vscode" | "pycharm" | "vim";
 
 export interface UserSettings {
@@ -387,7 +402,7 @@ export interface UserSettings {
   auto_save: boolean;
   auto_save_delay_ms: number;
   font_size: number;
-  theme: "minimal-forge-dark" | "minimal-forge-light";
+  theme: string;
   keymap_preset: KeymapPreset;
   crash_reporting_enabled: boolean;
   auto_check_updates: boolean;

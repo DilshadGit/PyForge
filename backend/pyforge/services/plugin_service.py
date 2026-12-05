@@ -23,13 +23,16 @@ from pyforge.plugin_sdk import (
     PluginContext,
     PluginItem,
     PluginStatusWidget,
+    PluginTheme,
 )
 from pyforge.schemas import (
     PluginCommandInfo,
     PluginCommandResponse,
     PluginInfo,
+    PluginLifecycleEventResponse,
     PluginResultItem,
     PluginStatusWidgetSchema,
+    PluginThemeSchema,
 )
 
 
@@ -448,3 +451,78 @@ class PluginService:
             except Exception:
                 continue
         return widgets
+
+    def list_themes(self) -> list[PluginThemeSchema]:
+        themes: list[PluginThemeSchema] = []
+        for record in list(self._plugins.values()):
+            if not record.enabled or not record.loaded or record.module is None:
+                continue
+            hook = getattr(record.module, "get_themes", None)
+            if not callable(hook):
+                continue
+            try:
+                raw_list = hook()
+                if not isinstance(raw_list, list):
+                    continue
+                for item in raw_list:
+                    if isinstance(item, PluginTheme) and item.id.strip() and item.name.strip():
+                        themes.append(
+                            PluginThemeSchema(
+                                plugin_id=record.id,
+                                id=item.id.strip(),
+                                name=item.name.strip(),
+                                appearance=item.appearance,
+                                background=item.background,
+                                foreground=item.foreground,
+                                accent=item.accent,
+                            )
+                        )
+                    elif isinstance(item, dict) and item.get("id") and item.get("name"):
+                        themes.append(
+                            PluginThemeSchema(
+                                plugin_id=record.id,
+                                id=str(item["id"]).strip(),
+                                name=str(item["name"]).strip(),
+                                appearance="light"
+                                if item.get("appearance") == "light"
+                                else "dark",
+                                background=str(item.get("background") or "#0F1115"),
+                                foreground=str(item.get("foreground") or "#E6E9F0"),
+                                accent=str(item.get("accent") or "#F59E0B"),
+                            )
+                        )
+            except Exception:
+                continue
+        return themes
+
+    async def dispatch_lifecycle_event(
+        self,
+        event: Literal["file_open", "file_save"],
+        workspace_root: Path,
+        path: str,
+        content: str | None = None,
+        python_executable: str | None = None,
+    ) -> PluginLifecycleEventResponse:
+        hook_name = "on_file_open" if event == "file_open" else "on_file_save"
+        ctx = PluginContext(
+            workspace_root=workspace_root.resolve(),
+            active_file=path,
+            active_content=content,
+            python_executable=python_executable,
+        )
+        triggered = 0
+        messages: list[str] = []
+        for record in list(self._plugins.values()):
+            if not record.enabled or not record.loaded or record.module is None:
+                continue
+            hook = getattr(record.module, hook_name, None)
+            if not callable(hook):
+                continue
+            try:
+                res = await asyncio.wait_for(asyncio.to_thread(hook, ctx), timeout=2.0)
+                triggered += 1
+                if isinstance(res, str) and res.strip():
+                    messages.append(res.strip()[:200])
+            except Exception:
+                continue
+        return PluginLifecycleEventResponse(triggered=triggered, messages=messages)
