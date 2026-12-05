@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from pyforge.schemas import (
+    DebugBreakpointSpec,
     DebugEvaluateResponse,
     DebugScope,
     DebugSessionInfo,
@@ -33,7 +34,7 @@ class DapSession:
         cwd: Path,
         python_path: str,
         args: list[str],
-        breakpoints: dict[Path, list[int]],
+        breakpoints: dict[Path, list[int | DebugBreakpointSpec]],
         stop_on_entry: bool,
         just_my_code: bool,
     ) -> None:
@@ -181,13 +182,36 @@ class DapSession:
         finally:
             self._pending.pop(req_seq, None)
 
-    async def set_breakpoints(self, abs_path: Path, lines: list[int]) -> list[int]:
-        unique_lines = sorted({line for line in lines if line >= 1})
+    async def set_breakpoints(
+        self,
+        abs_path: Path,
+        specs: list[int | DebugBreakpointSpec],
+    ) -> list[int]:
+        by_line: dict[int, DebugBreakpointSpec] = {}
+        for item in specs:
+            spec = (
+                item
+                if isinstance(item, DebugBreakpointSpec)
+                else DebugBreakpointSpec(line=item)
+            )
+            if spec.line >= 1:
+                by_line[spec.line] = spec
+
+        dap_bps: list[dict[str, Any]] = []
+        for line in sorted(by_line):
+            spec = by_line[line]
+            entry: dict[str, Any] = {"line": spec.line}
+            if spec.condition and spec.condition.strip():
+                entry["condition"] = spec.condition.strip()
+            if spec.log_message and spec.log_message.strip():
+                entry["logMessage"] = spec.log_message.strip()
+            dap_bps.append(entry)
+
         resp = await self._send_request(
             "setBreakpoints",
             {
                 "source": {"path": str(abs_path.resolve())},
-                "breakpoints": [{"line": line} for line in unique_lines],
+                "breakpoints": dap_bps,
                 "sourceModified": False,
             },
         )
@@ -496,12 +520,17 @@ class DapManager:
         )
         target_rel = target_abs.relative_to(workspace_root.resolve()).as_posix()
 
-        resolved_bps: dict[Path, list[int]] = {}
+        resolved_bps: dict[Path, list[int | DebugBreakpointSpec]] = {}
         for rel_file, lines in request.breakpoints.items():
             if not lines:
                 continue
             bp_abs = self._fs_service.resolve_safe(workspace_root, rel_file)
-            resolved_bps[bp_abs] = lines
+            resolved_bps[bp_abs] = list(lines)
+        for rel_file, specs in request.breakpoint_specs.items():
+            if not specs:
+                continue
+            bp_abs = self._fs_service.resolve_safe(workspace_root, rel_file)
+            resolved_bps[bp_abs] = list(specs)
 
         session = DapSession(
             session_id=session_id,

@@ -179,6 +179,12 @@ export interface DebugVariable {
   variables_reference: number;
 }
 
+export interface DebugBreakpointSpec {
+  line: number;
+  condition?: string | null;
+  log_message?: string | null;
+}
+
 export interface DebugSessionInfo {
   session_id: string;
   target: string;

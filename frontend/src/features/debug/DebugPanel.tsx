@@ -7,7 +7,9 @@ import {
   ChevronRight,
   CircleDot,
   Pause,
+  Pencil,
   Play,
+  RotateCcw,
   Send,
   Square,
   X,
@@ -30,17 +32,25 @@ interface WatchEntry {
   isError?: boolean;
 }
 
+export interface BreakpointMeta {
+  condition?: string;
+  logMessage?: string;
+}
+
 interface DebugPanelProps {
   activeFilePath: string | null;
   session: DebugSessionInfo | null;
   frames: DebugStackFrame[];
   selectedFrameId: number | null;
   breakpointsByPath: Record<string, number[]>;
+  breakpointMetaByPath?: Record<string, Record<number, BreakpointMeta>>;
   onStartDebug: () => void;
+  onRestartDebug?: () => void;
   onAction: (action: DebugActionKind) => void;
   onSelectFrame: (frame: DebugStackFrame) => void;
   onJumpToBreakpoint: (path: string, line: number) => void;
   onRemoveBreakpoint: (path: string, line: number) => void;
+  onUpdateBreakpointMeta?: (path: string, line: number, meta: BreakpointMeta) => void;
 }
 
 export function DebugPanel({
@@ -49,17 +59,23 @@ export function DebugPanel({
   frames,
   selectedFrameId,
   breakpointsByPath,
+  breakpointMetaByPath = {},
   onStartDebug,
+  onRestartDebug,
   onAction,
   onSelectFrame,
   onJumpToBreakpoint,
   onRemoveBreakpoint,
+  onUpdateBreakpointMeta,
 }: DebugPanelProps) {
   const [scopes, setScopes] = useState<DebugScope[]>([]);
   const [expandedRefs, setExpandedRefs] = useState<Record<number, boolean>>({});
   const [varsByRef, setVarsByRef] = useState<Record<number, DebugVariable[]>>({});
   const [evalInput, setEvalInput] = useState("");
   const [watchHistory, setWatchHistory] = useState<WatchEntry[]>([]);
+  const [editingBpKey, setEditingBpKey] = useState<string | null>(null);
+  const [conditionDraft, setConditionDraft] = useState("");
+  const [logDraft, setLogDraft] = useState("");
 
   const isRunning = session?.status === "running" || session?.status === "starting";
   const isPaused = session?.status === "paused";
@@ -265,6 +281,16 @@ export function DebugPanel({
             >
               <ArrowUpFromLine className="h-3.5 w-3.5" />
             </button>
+            {onRestartDebug && (
+              <button
+                type="button"
+                title="Restart Debugging (Ctrl+Shift+F5)"
+                onClick={onRestartDebug}
+                className="flex-1 flex items-center justify-center p-1.5 rounded bg-[#1E2432] text-[#D5DCEB] hover:text-amber-300"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </button>
+            )}
             <button
               type="button"
               title="Stop Debugging (Shift+F5)"
@@ -409,30 +435,127 @@ export function DebugPanel({
               Click the editor gutter (or press F9) on any Python line.
             </div>
           ) : (
-            allBreakpoints.map((bp) => (
-              <div
-                key={`${bp.path}:${bp.line}`}
-                onClick={() => onJumpToBreakpoint(bp.path, bp.line)}
-                className="group px-3 py-1 flex items-center justify-between gap-2 text-[11px] hover:bg-[#1C202C] cursor-pointer"
-              >
-                <span className="flex items-center gap-1.5 min-w-0 font-mono-code text-[#C5CDDE]">
-                  <CircleDot className="h-3 w-3 text-rose-500 shrink-0" />
-                  <span className="truncate">{bp.path}</span>
-                  <span className="text-amber-300 shrink-0">:{bp.line}</span>
-                </span>
-                <button
-                  type="button"
-                  aria-label={`Remove breakpoint ${bp.path}:${bp.line}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onRemoveBreakpoint(bp.path, bp.line);
-                  }}
-                  className="p-0.5 rounded text-[#6F7B94] hover:text-rose-300"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </div>
-            ))
+            allBreakpoints.map((bp) => {
+              const bpKey = `${bp.path}:${bp.line}`;
+              const meta = breakpointMetaByPath[bp.path]?.[bp.line];
+              const isEditing = editingBpKey === bpKey;
+              return (
+                <div key={bpKey} className="border-b border-[#1B202C] last:border-b-0">
+                  <div
+                    onClick={() => onJumpToBreakpoint(bp.path, bp.line)}
+                    className="group px-3 py-1 flex items-center justify-between gap-2 text-[11px] hover:bg-[#1C202C] cursor-pointer"
+                  >
+                    <span className="flex items-center gap-1.5 min-w-0 font-mono-code text-[#C5CDDE]">
+                      <CircleDot
+                        className={`h-3 w-3 shrink-0 ${
+                          meta?.logMessage
+                            ? "text-sky-400"
+                            : meta?.condition
+                              ? "text-amber-400"
+                              : "text-rose-500"
+                        }`}
+                      />
+                      <span className="truncate">{bp.path}</span>
+                      <span className="text-amber-300 shrink-0">:{bp.line}</span>
+                      {meta?.condition && (
+                        <span
+                          className="px-1 rounded bg-amber-500/15 text-amber-300 text-[9px] truncate max-w-16"
+                          title={`Condition: ${meta.condition}`}
+                        >
+                          if {meta.condition}
+                        </span>
+                      )}
+                      {meta?.logMessage && (
+                        <span
+                          className="px-1 rounded bg-sky-500/15 text-sky-300 text-[9px] truncate max-w-16"
+                          title={`Logpoint: ${meta.logMessage}`}
+                        >
+                          log
+                        </span>
+                      )}
+                    </span>
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      {onUpdateBreakpointMeta && (
+                        <button
+                          type="button"
+                          title="Edit condition / logpoint"
+                          aria-label={`Edit breakpoint ${bp.path}:${bp.line}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (isEditing) {
+                              setEditingBpKey(null);
+                            } else {
+                              setEditingBpKey(bpKey);
+                              setConditionDraft(meta?.condition ?? "");
+                              setLogDraft(meta?.logMessage ?? "");
+                            }
+                          }}
+                          className="p-0.5 rounded text-[#6F7B94] hover:text-amber-300"
+                        >
+                          <Pencil className="h-3 w-3" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        aria-label={`Remove breakpoint ${bp.path}:${bp.line}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (isEditing) setEditingBpKey(null);
+                          onRemoveBreakpoint(bp.path, bp.line);
+                        }}
+                        className="p-0.5 rounded text-[#6F7B94] hover:text-rose-300"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  </div>
+                  {isEditing && onUpdateBreakpointMeta && (
+                    <form
+                      onClick={(e) => e.stopPropagation()}
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        onUpdateBreakpointMeta(bp.path, bp.line, {
+                          condition: conditionDraft.trim() || undefined,
+                          logMessage: logDraft.trim() || undefined,
+                        });
+                        setEditingBpKey(null);
+                      }}
+                      className="px-3 py-1.5 bg-[#0F1115] space-y-1.5 text-[11px]"
+                    >
+                      <input
+                        type="text"
+                        value={conditionDraft}
+                        onChange={(e) => setConditionDraft(e.target.value)}
+                        placeholder="Condition (e.g. i == 5)"
+                        className="w-full px-2 py-1 rounded bg-[#151821] border border-[#252B3B] focus:border-amber-500/70 focus:outline-none font-mono-code text-[11px] text-slate-200"
+                      />
+                      <input
+                        type="text"
+                        value={logDraft}
+                        onChange={(e) => setLogDraft(e.target.value)}
+                        placeholder="Logpoint message (e.g. val={x})"
+                        className="w-full px-2 py-1 rounded bg-[#151821] border border-[#252B3B] focus:border-sky-500/70 focus:outline-none font-mono-code text-[11px] text-slate-200"
+                      />
+                      <div className="flex justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setEditingBpKey(null)}
+                          className="px-2 py-0.5 rounded text-[10px] text-slate-400 hover:text-white"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          className="px-2 py-0.5 rounded text-[10px] font-medium bg-amber-500 text-[#0F1115] hover:bg-amber-400"
+                        >
+                          Apply
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </div>
+              );
+            })
           )}
         </section>
       </div>

@@ -71,7 +71,8 @@ async def sync_breakpoints(
     try:
         session = state.dap.get(session_id)
         abs_path = state.fs.resolve_safe(workspace, body.path)
-        verified = await session.set_breakpoints(abs_path, body.lines)
+        specs = body.breakpoints if body.breakpoints is not None else body.lines
+        verified = await session.set_breakpoints(abs_path, list(specs))
         return DebugBreakpointsResponse(path=body.path, verified_lines=verified)
     except KeyError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc

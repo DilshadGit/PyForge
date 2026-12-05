@@ -101,7 +101,7 @@ Building an IDE from scratch can become overwhelming if you try to build every f
   - [x] Clickable gutter breakpoints (`F9`) + Breakpoints overview panel + amber paused execution-line highlight (`▶`).
   - [x] Continue (`F5`), Step Over (`F10`), Step Into (`F11`), Step Out (`Shift+F11`), Pause, and Stop (`Shift+F5`).
   - [x] Call Stack viewer, expandable Locals/Globals Variable inspector, and Watch / Evaluate expression console.
-  - [ ] Conditional breakpoints, logpoints, and Debug Restart shortcut.
+  - [x] Conditional breakpoints, logpoints, and Debug Restart shortcut (`Ctrl+Shift+F5`).
 
 ### Phase 6: Developer Workflow & Signature PyForge Features
 *Goal: Polish daily workflow and deliver what makes PyForge stand out.*

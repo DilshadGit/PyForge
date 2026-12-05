@@ -164,3 +164,14 @@ Managed with **`cargo`** (`edition = "2021"`, `rust-version = "1.77.2"`).
   - Added `splitLayout` (`"none" | "horizontal" | "vertical"`), `secondaryPath`, and `focusedPane` (`"primary" | "secondary"`).
   - Shared `tabs` state between panes so editing the same file in both panes stays synchronized in real time, and `handleSave(explicitPath)` / `handleContentChangeForPath(targetPath, nextContent)` target the exact pane's file.
   - Added **Split Editor Right** (`Columns2`) and **Split Editor Down** (`Rows2`) buttons to the editor tab bar, a secondary pane tab switcher with **Close Split** (`X`), and Command Forge entries (`Split Editor Right`, `Split Editor Down`, `Close Split Editor`).
+
+### Chapter 13: Conditional Breakpoints, Logpoints & Debug Restart (`feat/debug-conditions-restart`)
+*Goal: Complete Phase 5 Interactive Debugging with expression conditions, non-breaking logpoints, and 1-click/shortcut Debug Restart.*
+- **No new packages required:** Built on existing `debugpy` DAP `SourceBreakpoint` (`condition`, `logMessage`) support and `lucide-react` (`RotateCcw`, `Pencil`).
+- **Backend (`schemas.py`, `dap_manager.py`, `api/debug.py`):**
+  - Added `DebugBreakpointSpec` (`line`, `condition`, `log_message`) and optional `breakpoint_specs` / `breakpoints` fields on `DebugStartRequest` and `DebugBreakpointsRequest` (preserving full backwards compatibility with `lines`).
+  - Updated `DapSession.set_breakpoints()` to forward `condition` and `logMessage` to `debugpy`.
+- **Frontend (`types.ts`, `api.ts`, `DebugPanel.tsx`, `App.tsx`):**
+  - Added `breakpointMetaByPath` state and `handleUpdateBreakpointMeta` syncing live conditions/logpoints to active debug sessions.
+  - Added inline condition/logpoint editor per breakpoint in `DebugPanel.tsx` with amber (`if ...`) and sky (`log`) badges.
+  - Added **Restart Debugging (`Ctrl+Shift+F5`)** button in `DebugPanel.tsx`, global keyboard shortcut, and Command Forge command.

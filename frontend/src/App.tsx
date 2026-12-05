@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CodeEditor, type EditorJumpTarget } from "./editor/CodeEditor";
-import { DebugPanel } from "./features/debug/DebugPanel";
+import { type BreakpointMeta, DebugPanel } from "./features/debug/DebugPanel";
 import { EnvRibbon } from "./features/env-ribbon/EnvRibbon";
 import { FileExplorer } from "./features/explorer/FileExplorer";
 import { BranchSwitcher } from "./features/git/BranchSwitcher";
@@ -138,6 +138,9 @@ export function App() {
   const [fileIndex, setFileIndex] = useState<string[]>([]);
   const [diagnosticsByPath, setDiagnosticsByPath] = useState<Record<string, LintDiagnostic[]>>({});
   const [breakpointsByPath, setBreakpointsByPath] = useState<Record<string, number[]>>({});
+  const [breakpointMetaByPath, setBreakpointMetaByPath] = useState<
+    Record<string, Record<number, BreakpointMeta>>
+  >({});
   const [debugSession, setDebugSession] = useState<DebugSessionInfo | null>(null);
   const [debugFrames, setDebugFrames] = useState<DebugStackFrame[]>([]);
   const [selectedFrameId, setSelectedFrameId] = useState<number | null>(null);
@@ -904,6 +907,23 @@ export function App() {
     }
   };
 
+  const buildBreakpointSpecsForPath = useCallback(
+    (
+      path: string,
+      lines: number[],
+      metaByPath: Record<string, Record<number, BreakpointMeta>> = breakpointMetaByPath,
+    ) =>
+      lines.map((line) => {
+        const meta = metaByPath[path]?.[line];
+        return {
+          line,
+          condition: meta?.condition ?? null,
+          log_message: meta?.logMessage ?? null,
+        };
+      }),
+    [breakpointMetaByPath],
+  );
+
   const handleToggleBreakpoint = useCallback(
     (path: string, line: number) => {
       setBreakpointsByPath((prev) => {
@@ -917,7 +937,10 @@ export function App() {
           debugSession &&
           (debugSession.status === "running" || debugSession.status === "paused")
         ) {
-          void pyforgeApi.syncBreakpoints(debugSession.session_id, path, nextLines).catch(() => {});
+          const specs = buildBreakpointSpecsForPath(path, nextLines);
+          void pyforgeApi
+            .syncBreakpoints(debugSession.session_id, path, nextLines, specs)
+            .catch(() => {});
         }
 
         if (nextLines.length === 0) {
@@ -928,34 +951,70 @@ export function App() {
         return { ...prev, [path]: nextLines };
       });
     },
-    [debugSession],
+    [debugSession, buildBreakpointSpecsForPath],
   );
 
-  const handleStartDebug = useCallback(async () => {
-    if (!workspace || !activeTab || !isPythonPath(activeTab.path)) {
-      notify("Open a Python file to start debugging", true);
-      return;
-    }
-    if (activeTab.content !== activeTab.savedContent) {
-      const ok = await handleSave();
-      if (!ok) return;
-    }
+  const handleUpdateBreakpointMeta = useCallback(
+    (path: string, line: number, meta: BreakpointMeta) => {
+      setBreakpointMetaByPath((prev) => {
+        const nextForPath = { ...(prev[path] ?? {}) };
+        if (!meta.condition && !meta.logMessage) {
+          delete nextForPath[line];
+        } else {
+          nextForPath[line] = meta;
+        }
+        const nextAll = { ...prev, [path]: nextForPath };
+        if (
+          debugSession &&
+          (debugSession.status === "running" || debugSession.status === "paused")
+        ) {
+          const lines = breakpointsByPath[path] ?? [];
+          const specs = buildBreakpointSpecsForPath(path, lines, nextAll);
+          void pyforgeApi
+            .syncBreakpoints(debugSession.session_id, path, lines, specs)
+            .catch(() => {});
+        }
+        return nextAll;
+      });
+    },
+    [debugSession, breakpointsByPath, buildBreakpointSpecsForPath],
+  );
 
-    debugWsRef.current?.close();
-    setSidebarView("debug");
-    setDrawerTab("run");
-    setDrawerOpen(true);
-    setOutputChunks([]);
-    setDebugFrames([]);
-    setSelectedFrameId(null);
+  const handleStartDebug = useCallback(
+    async (explicitTarget?: string) => {
+      const targetPath =
+        explicitTarget ?? (activeTab && isPythonPath(activeTab.path) ? activeTab.path : null);
+      if (!workspace || !targetPath) {
+        notify("Open a Python file to start debugging", true);
+        return;
+      }
+      const targetTab = tabs.find((t) => t.path === targetPath);
+      if (targetTab && targetTab.content !== targetTab.savedContent) {
+        const ok = await handleSave(targetTab.path);
+        if (!ok) return;
+      }
 
-    try {
-      const hasAnyBp = Object.values(breakpointsByPath).some((lines) => lines.length > 0);
-      const started = await pyforgeApi.startDebug(
-        activeTab.path,
-        breakpointsByPath,
-        !hasAnyBp,
-      );
+      debugWsRef.current?.close();
+      setSidebarView("debug");
+      setDrawerTab("run");
+      setDrawerOpen(true);
+      setOutputChunks([]);
+      setDebugFrames([]);
+      setSelectedFrameId(null);
+
+      try {
+        const hasAnyBp = Object.values(breakpointsByPath).some((lines) => lines.length > 0);
+        const breakpointSpecs = Object.fromEntries(
+          Object.entries(breakpointsByPath)
+            .filter(([, lines]) => lines.length > 0)
+            .map(([bpPath, lines]) => [bpPath, buildBreakpointSpecsForPath(bpPath, lines)]),
+        );
+        const started = await pyforgeApi.startDebug(
+          targetPath,
+          breakpointsByPath,
+          !hasAnyBp,
+          breakpointSpecs,
+        );
       setDebugSession(started);
       appendChunk(
         "system",
@@ -1018,7 +1077,16 @@ export function App() {
     } catch (err) {
       notify(err instanceof Error ? err.message : "Failed to start debugger", true);
     }
-  }, [workspace, activeTab, breakpointsByPath, handleSave, handleOpenFile, notify]);
+  }, [
+    workspace,
+    activeTab,
+    tabs,
+    breakpointsByPath,
+    buildBreakpointSpecsForPath,
+    handleSave,
+    handleOpenFile,
+    notify,
+  ]);
 
   const handleDebugAction = useCallback(
     async (action: DebugActionKind) => {
@@ -1036,6 +1104,17 @@ export function App() {
     },
     [debugSession, notify],
   );
+
+  const handleRestartDebug = useCallback(async () => {
+    const target = debugSession?.target;
+    if (
+      debugSession &&
+      (debugSession.status === "running" || debugSession.status === "paused")
+    ) {
+      await handleDebugAction("stop");
+    }
+    await handleStartDebug(target);
+  }, [debugSession, handleDebugAction, handleStartDebug]);
 
   const handleSelectDebugFrame = useCallback(
     (frame: DebugStackFrame) => {
@@ -1227,7 +1306,11 @@ export function App() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "F5") {
         event.preventDefault();
-        if (event.shiftKey) {
+        if (event.shiftKey && (event.ctrlKey || event.metaKey)) {
+          if (debugSession) {
+            void handleRestartDebug();
+          }
+        } else if (event.shiftKey) {
           if (debugSession && (debugSession.status === "running" || debugSession.status === "paused")) {
             void handleDebugAction("stop");
           }
@@ -1282,7 +1365,15 @@ export function App() {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [openPalette, drawerTab, debugSession, handleDebugAction, handleStartDebug, refreshGit]);
+  }, [
+    openPalette,
+    drawerTab,
+    debugSession,
+    handleDebugAction,
+    handleRestartDebug,
+    handleStartDebug,
+    refreshGit,
+  ]);
 
   const forgeCommands = useMemo<ForgeCommand[]>(
     () => [
@@ -1355,6 +1446,14 @@ export function App() {
           !debugSession ||
           (debugSession.status !== "running" && debugSession.status !== "paused"),
         run: () => void handleDebugAction("stop"),
+      },
+      {
+        id: "debug.restart",
+        category: "Debug",
+        label: "Restart Debugging",
+        shortcut: "Ctrl+Shift+F5",
+        disabled: !debugSession && (!activeTab || !activeIsPython),
+        run: () => void handleRestartDebug(),
       },
       {
         id: "run.file",
@@ -1547,6 +1646,7 @@ export function App() {
       handleFindReferences,
       handleOpenRenameSymbol,
       handleStartDebug,
+      handleRestartDebug,
       handleDebugAction,
       handleGitStage,
       handleScratchpadReset,
@@ -1914,11 +2014,14 @@ export function App() {
             frames={debugFrames}
             selectedFrameId={selectedFrameId}
             breakpointsByPath={breakpointsByPath}
+            breakpointMetaByPath={breakpointMetaByPath}
             onStartDebug={() => void handleStartDebug()}
+            onRestartDebug={() => void handleRestartDebug()}
             onAction={(action) => void handleDebugAction(action)}
             onSelectFrame={handleSelectDebugFrame}
             onJumpToBreakpoint={(path, line) => void handleOpenFile(path, line, 1)}
             onRemoveBreakpoint={handleToggleBreakpoint}
+            onUpdateBreakpointMeta={handleUpdateBreakpointMeta}
           />
         ) : (
           <PluginsPanel

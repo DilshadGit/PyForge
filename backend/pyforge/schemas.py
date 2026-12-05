@@ -214,11 +214,18 @@ class TerminalSessionInfo(BaseModel):
     exit_code: int | None = None
 
 
+class DebugBreakpointSpec(BaseModel):
+    line: int = Field(..., ge=1)
+    condition: str | None = None
+    log_message: str | None = None
+
+
 class DebugStartRequest(BaseModel):
     target: str = Field(..., min_length=1)
     args: list[str] = Field(default_factory=list)
     cwd: str | None = None
     breakpoints: dict[str, list[int]] = Field(default_factory=dict)
+    breakpoint_specs: dict[str, list[DebugBreakpointSpec]] = Field(default_factory=dict)
     stop_on_entry: bool = False
     just_my_code: bool = True
 
@@ -262,6 +269,7 @@ class DebugActionRequest(BaseModel):
 class DebugBreakpointsRequest(BaseModel):
     path: str = Field(..., min_length=1)
     lines: list[int] = Field(default_factory=list)
+    breakpoints: list[DebugBreakpointSpec] | None = None
 
 
 class DebugBreakpointsResponse(BaseModel):

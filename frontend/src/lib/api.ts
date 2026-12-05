@@ -1,5 +1,6 @@
 import type {
   DebugActionKind,
+  DebugBreakpointSpec,
   DebugEvaluateResponse,
   DebugScope,
   DebugSessionInfo,
@@ -222,12 +223,14 @@ export const pyforgeApi = {
     target: string,
     breakpoints: Record<string, number[]>,
     stopOnEntry = false,
+    breakpointSpecs?: Record<string, DebugBreakpointSpec[]>,
   ) =>
     request<DebugSessionInfo>("/api/debug/start", {
       method: "POST",
       body: JSON.stringify({
         target,
         breakpoints,
+        breakpoint_specs: breakpointSpecs ?? {},
         stop_on_entry: stopOnEntry,
       }),
     }),
@@ -238,12 +241,17 @@ export const pyforgeApi = {
       body: JSON.stringify({ action }),
     }),
 
-  syncBreakpoints: (sessionId: string, path: string, lines: number[]) =>
+  syncBreakpoints: (
+    sessionId: string,
+    path: string,
+    lines: number[],
+    breakpoints?: DebugBreakpointSpec[],
+  ) =>
     request<{ path: string; verified_lines: number[] }>(
       `/api/debug/${encodeURIComponent(sessionId)}/breakpoints`,
       {
         method: "POST",
-        body: JSON.stringify({ path, lines }),
+        body: JSON.stringify({ path, lines, breakpoints: breakpoints ?? null }),
       },
     ),
 
