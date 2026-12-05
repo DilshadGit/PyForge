@@ -31,6 +31,7 @@ interface BottomDrawerProps {
   onScratchpadClear: () => void;
   onClose: () => void;
   onNotify: (message: string, isError?: boolean) => void;
+  onExplainRunError?: (errorText: string) => void;
 }
 
 export function BottomDrawer({
@@ -55,6 +56,7 @@ export function BottomDrawer({
   onScratchpadClear,
   onClose,
   onNotify,
+  onExplainRunError,
 }: BottomDrawerProps) {
   const runBottomRef = useRef<HTMLDivElement | null>(null);
 
@@ -200,7 +202,11 @@ export function BottomDrawer({
 
       {/* Run Console Pane */}
       <div className={activeTab === "run" ? "flex-1 min-h-0 flex flex-col" : "hidden"}>
-        <RunErrorAlert session={runSession} chunks={runChunks} />
+        <RunErrorAlert
+          session={runSession}
+          chunks={runChunks}
+          onExplainError={onExplainRunError}
+        />
         <div className="flex-1 overflow-y-auto px-3 py-2 font-mono-code text-xs leading-5 whitespace-pre-wrap">
           {runChunks.length === 0 ? (
             <span className="text-[#5F6A82]">

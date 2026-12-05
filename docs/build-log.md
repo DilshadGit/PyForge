@@ -196,22 +196,25 @@ A numbered, chronological index of every milestone and feature built in **PyForg
     - **Contents:** Added CodeMirror 6 `spellCheck.ts` (`createSpellCheckExtension`, `findMarkdownSpellingIssues`, `isKnownWord`, `localStorage` custom Ignore dictionary, typo suggestions), `.cm-forge-spell` dotted underline styling, `Compartment` toggle + Command Forge **Spell Check: Enable / Disable** action, and `spellCheck.test.ts`.
 
 38. **`v1.4.0` Release Preparation (`v1.4.0`)**
-    - **Branch:** `chore/release-v1.4.0`
-    - **Contents:** Bumped versions to `1.4.0` across `backend/`, `frontend/`, and `src-tauri/` (`uv.lock` & `Cargo.lock` synced), updated `README.md` with `v1.4.0` highlights, and verified full backend/frontend/Rust checks.
+    - **Branch:** `chore/release-v1.4.0` (merged to `main` at `0683c93`, `tag: v1.4.0`)
+    - **Contents:** Bumped versions to `1.4.0` across `backend/`, `frontend/`, and `src-tauri/` (`uv.lock` & `Cargo.lock` synced), aligned `@tauri-apps/api` (`2.13.0`) & `@tauri-apps/plugin-dialog` (`2.9.0`), set `chunkSizeWarningLimit: 700`, updated `README.md`, and verified full backend/frontend/Rust checks.
+
+39. **Markdown Live Preview (`v1.5.0`)**
+    - **Branch:** `feat/markdown-preview`
+    - **Contents:** Created safe React-rendered `MarkdownPreview.tsx` (headings, fenced code blocks, tables, task lists, blockquotes, inline formatting, and clickable relative `.md` links that open inside PyForge), wired `Ctrl+Shift+V`, tab-bar **Preview** button, and Command Forge action in `App.tsx`, and added `MarkdownPreview.test.tsx`.
+
+40. **Editor Breadcrumbs, Go-to-Line, Workspace Ruff Fix, `requirements.txt` Export & AI Traceback Explainer (`v1.5.0`)**
+    - **Branch:** `feat/markdown-preview` (expanded for `v1.5.0` release)
+    - **Contents:** Added `EditorBreadcrumbs.tsx` (`extractPythonSymbolTrail` + `Ctrl+G` Go-to-Line modal + `EditorBreadcrumbs.test.ts`); added `POST /api/ruff/workspace-check`, `POST /api/ruff/workspace-fix`, `POST /api/envs/export-requirements` (+ Export button in `PackagesPanel.tsx`), and `POST /api/ai/explain` (`ai_service.py` for local Ollama / OpenAI-compatible APIs + **Explain (AI)** button in `RunErrorAlert` & `AiExplainModal.tsx`), with backend tests in `test_v15_features.py`.
 
 ---
 
-## Where We Stopped (`v1.4.0` Ready to Tag)
+## Where We Stopped (`v1.5.0` Feature-Complete)
 
-- **Completed for `v1.4.0`:**
-  - [x] **Ruff Auto-Fix & Linux Desktop Rendering Fix** (`feat/ruff-autofix`)
-  - [x] **In-App 1-Click Desktop Upgrade** (`feat/in-app-updater`)
-  - [x] **New Python Project Wizard** (`feat/new-project-wizard`)
-  - [x] **Python Packages Browser** (`feat/packages-browser`)
-  - [x] **Direct In-App Upgrade Button & Error Alert Banners** (`feat/upgrade-button-alerts`)
-  - [x] **Spell Check** (`feat/spell-check`)
-  - [x] **`v1.4.0` Version Bump & Docs** (`chore/release-v1.4.0`)
-- **Final Release Steps:**
-  1. Merge `chore/release-v1.4.0` into `main`.
-  2. Rebuild & upgrade local `.deb` (`PyForge_1.4.0_amd64.deb`).
-  3. Push `v1.4.0` tag (`git tag v1.4.0 && git push origin main v1.4.0`) to trigger signed GitHub Releases.
+- **Completed for `v1.5.0`:**
+  - [x] **Markdown Live Preview (`Ctrl+Shift+V`)** (`MarkdownPreview.tsx`)
+  - [x] **Editor Breadcrumbs & Go-to-Line (`Ctrl+G`)** (`EditorBreadcrumbs.tsx`)
+  - [x] **Workspace-Wide Ruff Check / Fix All & `requirements.txt` Export** (`/api/ruff/workspace-*`, `/api/envs/export-requirements`)
+  - [x] **Local AI / Traceback Explainer** (`/api/ai/explain`, `AiExplainModal.tsx`)
+- **Next:**
+  1. Commit & merge into `main`, bump to `1.5.0` when ready to release, and rebuild local `.deb`.

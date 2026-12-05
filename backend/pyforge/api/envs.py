@@ -5,7 +5,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from pyforge.api.deps import AppState, get_state, verify_token
+from pyforge.api.deps import AppState, get_state, require_workspace, verify_token
 from pyforge.schemas import (
     CatalogPackageInfo,
     EnvPackageInstallRequest,
@@ -13,6 +13,7 @@ from pyforge.schemas import (
     EnvPackagesResponse,
     EnvSelectRequest,
     PythonEnvInfo,
+    RequirementsExportResponse,
 )
 
 router = APIRouter(prefix="/api/envs", tags=["environments"], dependencies=[Depends(verify_token)])
@@ -111,5 +112,17 @@ async def uninstall_env_package(
         return await state.envs.uninstall_package(exe, body.package)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+@router.post("/export-requirements", response_model=RequirementsExportResponse)
+async def export_env_requirements(
+    workspace: Path = Depends(require_workspace),
+    state: AppState = Depends(get_state),
+) -> RequirementsExportResponse:
+    exe = state.active_env or sys.executable
+    try:
+        return await state.envs.export_requirements(exe, workspace)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc

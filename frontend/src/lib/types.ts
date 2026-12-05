@@ -543,3 +543,32 @@ export interface WorkspaceCreateResponse {
   steps: string[];
   warnings: string[];
 }
+
+export interface RuffWorkspaceResponse {
+  available: boolean;
+  fixed: boolean;
+  issue_count: number;
+  output: string;
+}
+
+export interface RequirementsExportResponse {
+  ok: boolean;
+  path: string;
+  count: number;
+}
+
+export interface AiExplainRequest {
+  error_text: string;
+  code_context?: string;
+  provider: "ollama" | "openai";
+  model: string;
+  base_url?: string;
+  api_key?: string;
+}
+
+export interface AiExplainResponse {
+  ok: boolean;
+  explanation: string;
+  model: string;
+  error: string | null;
+}

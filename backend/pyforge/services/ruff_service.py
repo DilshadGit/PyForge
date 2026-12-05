@@ -14,6 +14,7 @@ from pyforge.schemas import (
     RuffCheckResponse,
     RuffFixResponse,
     RuffFormatResponse,
+    RuffWorkspaceResponse,
 )
 from pyforge.services.fs_service import FileSystemService
 
@@ -205,4 +206,51 @@ class RuffService:
             changed=fixed != content,
             diagnostics=check_res.diagnostics,
             available=True,
+        )
+
+    async def check_workspace(
+        self,
+        workspace_root: Path,
+        fix: bool = False,
+    ) -> RuffWorkspaceResponse:
+        """Run Ruff check (and optional --fix) across the entire workspace."""
+        ruff_bin = self.find_ruff()
+        if ruff_bin is None:
+            return RuffWorkspaceResponse(available=False, fixed=fix, issue_count=0, output="")
+
+        args = ["check"]
+        if fix:
+            args.append("--fix")
+        args.extend(["--output-format=json", "."])
+        proc = await asyncio.create_subprocess_exec(
+            ruff_bin,
+            *args,
+            cwd=str(workspace_root.resolve()),
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=30.0)
+        raw = stdout.decode("utf-8", errors="replace").strip()
+        items: list[dict[str, Any]] = []
+        if raw:
+            try:
+                parsed = json.loads(raw)
+                if isinstance(parsed, list):
+                    items = parsed
+            except json.JSONDecodeError:
+                items = []
+        summary = (
+            f"{len(items)} issue(s) remaining"
+            if fix
+            else f"Found {len(items)} issue(s) in workspace"
+        )
+        if not items and stderr:
+            err_text = stderr.decode("utf-8", errors="replace").strip()
+            if err_text:
+                summary = err_text.splitlines()[-1]
+        return RuffWorkspaceResponse(
+            available=True,
+            fixed=fix,
+            issue_count=len(items),
+            output=summary,
         )

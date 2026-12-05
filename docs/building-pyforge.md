@@ -395,3 +395,18 @@ Managed with **`cargo`** (`edition = "2021"`, `rust-version = "1.77.2"`).
 - **Version Alignment (`1.4.0`):** Bumped `backend/pyforge/__init__.py`, `backend/pyproject.toml`, `backend/uv.lock`, `frontend/package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, and `src-tauri/tauri.conf.json` to `1.4.0`.
 - **Build Polish (`frontend/vite.config.ts`):** Set `build.chunkSizeWarningLimit: 700` to silence the >500 kB notice on `vendor-codemirror-core` while keeping CodeMirror + Vim together safely.
 - **Documentation:** Updated `README.md` (`v1.4.0` features), `docs/build-log.md`, and `docs/building-pyforge.md`.
+
+### Chapter 38: Markdown Live Preview (`feat/markdown-preview`)
+*Goal: Provide a side-by-side rendered Markdown preview for studying `README.md` and `docs/*.md` inside PyForge.*
+- **Frontend (`editor/MarkdownPreview.tsx`, `editor/MarkdownPreview.test.tsx`, `App.tsx`):**
+  - Built an XSS-safe React Markdown renderer supporting headings, fenced code blocks, tables, task lists, blockquotes, inline formatting, and clickable relative `.md` links that open inside PyForge.
+  - Wired `Ctrl+Shift+V`, a **Preview** button in the editor tab bar for `.md`/`.mdx` files, and a Command Forge action in `App.tsx`, with Vitest coverage in `MarkdownPreview.test.tsx`.
+
+### Chapter 39: Breadcrumbs, Go-to-Line, Workspace Ruff Fix, `requirements.txt` Export & AI Explainer (`v1.5.0`)
+*Goal: Complete the `v1.5.0` productivity suite across navigation, workspace linting, dependency export, and AI-assisted error explanation.*
+- **Frontend Navigation (`editor/EditorBreadcrumbs.tsx`, `editor/EditorBreadcrumbs.test.ts`, `App.tsx`):**
+  - Built `EditorBreadcrumbs` with `extractPythonSymbolTrail()` (showing file path + active `class`/`def` chain) and `Ctrl+G` Go-to-Line modal.
+- **Workspace Ruff & `requirements.txt` (`schemas.py`, `services/ruff_service.py`, `api/ruff.py`, `services/env_service.py`, `api/envs.py`, `PackagesPanel.tsx`):**
+  - Added `POST /api/ruff/workspace-check`, `POST /api/ruff/workspace-fix`, and `POST /api/envs/export-requirements` with Command Forge actions and an **Export `requirements.txt`** button in `PackagesPanel.tsx`.
+- **AI Traceback Explainer (`services/ai_service.py`, `api/ai.py`, `main.py`, `RunConsole.tsx`, `BottomDrawer.tsx`, `AiExplainModal.tsx`, `tests/test_v15_features.py`):**
+  - Added `POST /api/ai/explain` supporting local Ollama (`http://127.0.0.1:11434`) and OpenAI-compatible endpoints, plus an **Explain (AI)** button in `RunErrorAlert` and `AiExplainModal.tsx`.

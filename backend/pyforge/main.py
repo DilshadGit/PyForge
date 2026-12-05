@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse
 
 from pyforge import __version__
 from pyforge.api import (
+    ai,
     debug,
     diagnostics,
     envs,
@@ -79,6 +80,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(plugins.router)
     app.include_router(settings_api.router)
     app.include_router(diagnostics.router)
+    app.include_router(ai.router)
     app.include_router(ws.router)
 
     @app.exception_handler(Exception)

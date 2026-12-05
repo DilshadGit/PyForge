@@ -689,3 +689,32 @@ class WorkspaceCreateResponse(BaseModel):
     created_files: list[str] = Field(default_factory=list)
     steps: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
+
+
+class RuffWorkspaceResponse(BaseModel):
+    available: bool = True
+    fixed: bool = False
+    issue_count: int = 0
+    output: str = ""
+
+
+class RequirementsExportResponse(BaseModel):
+    ok: bool
+    path: str
+    count: int = 0
+
+
+class AiExplainRequest(BaseModel):
+    error_text: str = Field(..., min_length=1, max_length=12000)
+    code_context: str = ""
+    provider: Literal["ollama", "openai"] = "ollama"
+    model: str = "llama3.2"
+    base_url: str = ""
+    api_key: str = ""
+
+
+class AiExplainResponse(BaseModel):
+    ok: bool
+    explanation: str = ""
+    model: str = ""
+    error: str | None = None

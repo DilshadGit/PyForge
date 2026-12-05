@@ -1,4 +1,4 @@
-import { ArrowUpCircle, Download, Loader2, Package, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowUpCircle, Download, FileDown, Loader2, Package, RefreshCw, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { pyforgeApi } from "../../lib/api";
 import type { CatalogPackageInfo, EnvPackageInfo } from "../../lib/types";
@@ -94,14 +94,34 @@ export function PackagesPanel({ activeEnvExecutable, onNotify }: PackagesPanelPr
           <Package className="h-3.5 w-3.5 text-amber-400" />
           Python Packages
         </span>
-        <button
-          type="button"
-          title="Refresh packages"
-          onClick={() => void refresh()}
-          className="p-1 rounded hover:bg-[#1E2432] text-[#8B95AB] hover:text-white"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            title="Export requirements.txt to workspace"
+            onClick={() => {
+              void pyforgeApi
+                .exportRequirements()
+                .then((res) => onNotify(`Exported ${res.count} packages to ${res.path}`))
+                .catch((err) =>
+                  onNotify(
+                    err instanceof Error ? err.message : "Open a workspace to export requirements.txt",
+                    true,
+                  ),
+                );
+            }}
+            className="p-1 rounded hover:bg-[#1E2432] text-[#8B95AB] hover:text-amber-300"
+          >
+            <FileDown className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            title="Refresh packages"
+            onClick={() => void refresh()}
+            className="p-1 rounded hover:bg-[#1E2432] text-[#8B95AB] hover:text-white"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+          </button>
+        </div>
       </div>
 
       <div className="p-2 border-b border-[#252B3B] space-y-2">

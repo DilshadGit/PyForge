@@ -18,6 +18,7 @@ from pyforge.schemas import (
     EnvPackageInstallResponse,
     EnvPackagesResponse,
     PythonEnvInfo,
+    RequirementsExportResponse,
 )
 
 _PKG_SPEC_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._\-\[\],=<>!~ ]*$")
@@ -288,3 +289,12 @@ class EnvironmentService:
         return await self._run_pip_action(
             executable, spec, ["uninstall", "-y", spec], ["uninstall"]
         )
+
+    async def export_requirements(
+        self, executable: str, workspace_root: Path
+    ) -> RequirementsExportResponse:
+        pkgs_res = await self.list_packages(executable)
+        lines = [f"{pkg.name}=={pkg.version}" for pkg in pkgs_res.packages]
+        out_path = workspace_root / "requirements.txt"
+        out_path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
+        return RequirementsExportResponse(ok=True, path="requirements.txt", count=len(lines))

@@ -1,4 +1,4 @@
-import { AlertTriangle, Square, Terminal, Trash2, X } from "lucide-react";
+import { AlertTriangle, Sparkles, Square, Terminal, Trash2, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { RunSessionInfo } from "../../lib/types";
 
@@ -35,10 +35,12 @@ export function RunErrorAlert({
   session,
   chunks,
   onOpenPackages,
+  onExplainError,
 }: {
   session: RunSessionInfo | null;
   chunks: OutputChunk[];
   onOpenPackages?: () => void;
+  onExplainError?: (errorText: string) => void;
 }) {
   if (!session || session.status === "running" || session.status === "stopped") {
     return null;
@@ -47,6 +49,11 @@ export function RunErrorAlert({
     return null;
   }
   const { headline, missingModule } = extractRunErrorSummary(chunks);
+  const fullStderr = chunks
+    .filter((c) => c.stream === "stderr")
+    .map((c) => c.text)
+    .join("")
+    .trim();
   return (
     <div
       role="alert"
@@ -66,15 +73,27 @@ export function RunErrorAlert({
           )}
         </div>
       </div>
-      {missingModule && onOpenPackages && (
-        <button
-          type="button"
-          onClick={onOpenPackages}
-          className="px-2 py-1 rounded border border-amber-500/40 bg-amber-500/15 text-[11px] text-amber-300 hover:bg-amber-500/25 shrink-0"
-        >
-          Open Packages
-        </button>
-      )}
+      <div className="flex items-center gap-1.5 shrink-0">
+        {missingModule && onOpenPackages && (
+          <button
+            type="button"
+            onClick={onOpenPackages}
+            className="px-2 py-1 rounded border border-amber-500/40 bg-amber-500/15 text-[11px] text-amber-300 hover:bg-amber-500/25"
+          >
+            Open Packages
+          </button>
+        )}
+        {onExplainError && (
+          <button
+            type="button"
+            onClick={() => onExplainError(fullStderr || headline)}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded border border-sky-500/40 bg-sky-500/15 text-[11px] text-sky-300 hover:bg-sky-500/25"
+          >
+            <Sparkles className="h-3 w-3" />
+            Explain (AI)
+          </button>
+        )}
+      </div>
     </div>
   );
 }

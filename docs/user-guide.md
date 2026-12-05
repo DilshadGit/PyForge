@@ -73,7 +73,9 @@ Click **New Project** on the welcome screen (or run **New Python Project Wizard.
 - Live wavy underlines (`amber` for warnings, `rose` for errors) appear as you type in `.py` files, with hover rule badges (`F401`, `E501`, etc.).
 - Click **`Ruff: N`** in the status bar to browse and jump directly to problems, or click **Fix All (`N`)** (or run **Fix Auto-Fixable Issues in Active Python File** in Command Forge) to apply safe Ruff fixes automatically.
 - Dotted blue underlines highlight spelling typos in Markdown prose and Python comments/docstrings (hover for **Use "..."** or **Ignore**, or toggle via **Spell Check: Enable / Disable** in Command Forge).
-- Toggle **`Fmt: On/Off`** in the status bar or **Settings (`Ctrl+,`)** for automatic Ruff formatting on save.
+- Press `Ctrl+Shift+V` (or click **Preview** in the tab bar) on any `.md`/`.mdx` file to open a side-by-side **Markdown Live Preview** with clickable relative doc links.
+- Use the **Breadcrumbs** bar above the editor to see your active Python `class` / `def`, press `Ctrl+G` to jump to any line, or click **Explain (AI)** on a failed run in the Run Console to analyze tracebacks with local Ollama or an API key.
+- Toggle **`Fmt: On/Off`** in the status bar or **Settings (`Ctrl+,`)** for automatic Ruff formatting on save (or run **Fix All Auto-Fixable Issues in Workspace** via Command Forge).
 
 ### Visual Python Debugger (`debugpy`)
 1. Click the left editor gutter (or press `F9`) to place a red breakpoint dot on any line.

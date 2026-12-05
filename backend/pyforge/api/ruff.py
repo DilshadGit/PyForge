@@ -12,6 +12,7 @@ from pyforge.schemas import (
     RuffFixResponse,
     RuffFormatRequest,
     RuffFormatResponse,
+    RuffWorkspaceResponse,
 )
 from pyforge.services.fs_service import PathSecurityError
 
@@ -52,3 +53,19 @@ async def fix_file(
         return await state.ruff.fix_code(workspace, body.path, body.content)
     except PathSecurityError as exc:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+
+
+@router.post("/workspace-check", response_model=RuffWorkspaceResponse)
+async def check_workspace(
+    workspace: Path = Depends(require_workspace),
+    state: AppState = Depends(get_state),
+) -> RuffWorkspaceResponse:
+    return await state.ruff.check_workspace(workspace, fix=False)
+
+
+@router.post("/workspace-fix", response_model=RuffWorkspaceResponse)
+async def fix_workspace(
+    workspace: Path = Depends(require_workspace),
+    state: AppState = Depends(get_state),
+) -> RuffWorkspaceResponse:
+    return await state.ruff.check_workspace(workspace, fix=True)

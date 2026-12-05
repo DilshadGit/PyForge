@@ -171,3 +171,8 @@ Building an IDE from scratch can become overwhelming if you try to build every f
    - [x] **Python Packages Browser** (dedicated Activity Rail **Library** & **Installed** view with Install/Upgrade/Uninstall).
    - [x] **Direct Header/Status-Bar Upgrade Action & Error Alert Banners** (`Upgrade to v...` status-bar trigger + `RunErrorAlert` banner).
    - [x] **Spell Check for Comments, Docstrings & Markdown** (`spellCheck.ts` CodeMirror 6 extension + Command Forge toggle).
+5. **Fifth — Docs & Navigation Polish (`v1.5.0` ✅ Feature-Complete):**
+   - [x] **Markdown Live Preview (`Ctrl+Shift+V`)** (`MarkdownPreview.tsx` side-by-side preview + relative `.md` navigation).
+   - [x] **Editor Breadcrumbs & Go-to-Line (`Ctrl+G`)** (`EditorBreadcrumbs.tsx` + `Ctrl+G` dialog).
+   - [x] **Workspace-Wide Ruff Check / Fix All & `requirements.txt` Export** (`/api/ruff/workspace-*`, `/api/envs/export-requirements`).
+   - [x] **Local AI / Traceback Explainer** (`/api/ai/explain` + `AiExplainModal.tsx`).

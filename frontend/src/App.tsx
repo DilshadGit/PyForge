@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   Bug,
   Columns2,
   Command,
@@ -21,7 +22,10 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CodeEditor, type EditorJumpTarget } from "./editor/CodeEditor";
+import { EditorBreadcrumbs } from "./editor/EditorBreadcrumbs";
+import { MarkdownPreview } from "./editor/MarkdownPreview";
 import { type BreakpointMeta, DebugPanel } from "./features/debug/DebugPanel";
+import { AiExplainModal } from "./features/diagnostics/AiExplainModal";
 import { EnvRibbon } from "./features/env-ribbon/EnvRibbon";
 import { PackagesPanel } from "./features/envs/PackagesPanel";
 import { FileExplorer } from "./features/explorer/FileExplorer";
@@ -264,6 +268,7 @@ export function App() {
       : null;
   const activeTabDirty = activeTab ? activeTab.content !== activeTab.savedContent : false;
   const activeIsPython = isPythonPath(activePath);
+  const activeIsMarkdown = Boolean(activePath && /\.(md|mdx)$/i.test(activePath));
   const activeDiagnostics = activePath ? (diagnosticsByPath[activePath] ?? []) : [];
 
   const refreshFileIndex = useCallback(async () => {
@@ -987,6 +992,11 @@ export function App() {
 
   const [fixingRuff, setFixingRuff] = useState(false);
   const [spellCheckEnabled, setSpellCheckEnabled] = useState(true);
+  const [markdownPreviewOpen, setMarkdownPreviewOpen] = useState(false);
+  const [goToLineOpen, setGoToLineOpen] = useState(false);
+  const [goToLineInput, setGoToLineInput] = useState("1");
+  const [aiExplainOpen, setAiExplainOpen] = useState(false);
+  const [aiErrorText, setAiErrorText] = useState("");
 
   const handleFormatActive = useCallback(async () => {
     if (!activeTab || !isPythonPath(activeTab.path)) return;
@@ -1820,6 +1830,15 @@ export function App() {
         event.preventDefault();
         setSidebarView("git");
         void refreshGit();
+      } else if (key === "v" && event.shiftKey) {
+        event.preventDefault();
+        setMarkdownPreviewOpen((v) => !v);
+      } else if (key === "g" && !event.shiftKey) {
+        event.preventDefault();
+        if (activeTab) {
+          setGoToLineInput(String(cursor.line));
+          setGoToLineOpen(true);
+        }
       } else if (event.key === "," && !event.shiftKey) {
         event.preventDefault();
         setSettingsModalOpen((v) => !v);
@@ -1884,6 +1903,58 @@ export function App() {
         label: "Fix Auto-Fixable Issues in Active Python File",
         disabled: !activeTab || !activeIsPython || fixingRuff,
         run: () => void handleFixActive(),
+      },
+      {
+        id: "ruff.workspaceCheck",
+        category: "Ruff",
+        label: "Check Entire Workspace with Ruff",
+        disabled: !workspace,
+        run: () => {
+          void pyforgeApi
+            .ruffWorkspaceCheck()
+            .then((res) => notify(res.output || `Ruff: ${res.issue_count} issue(s)`))
+            .catch((err) => notify(err instanceof Error ? err.message : "Ruff check failed", true));
+        },
+      },
+      {
+        id: "ruff.workspaceFix",
+        category: "Ruff",
+        label: "Fix All Auto-Fixable Issues in Workspace",
+        disabled: !workspace,
+        run: () => {
+          void pyforgeApi
+            .ruffWorkspaceFix()
+            .then((res) => notify(`Workspace Ruff Fix: ${res.output}`))
+            .catch((err) => notify(err instanceof Error ? err.message : "Ruff fix failed", true));
+        },
+      },
+      {
+        id: "env.exportRequirements",
+        category: "Python",
+        label: "Export requirements.txt from Active .venv",
+        disabled: !workspace,
+        run: () => {
+          void pyforgeApi
+            .exportRequirements()
+            .then((res) => notify(`Exported ${res.count} packages to ${res.path}`))
+            .catch((err) =>
+              notify(err instanceof Error ? err.message : "Failed to export requirements.txt", true),
+            );
+        },
+      },
+      {
+        id: "ai.explain",
+        category: "AI",
+        label: "Explain Traceback / Error with AI...",
+        run: () => {
+          const lastStderr = outputChunks
+            .filter((c) => c.stream === "stderr")
+            .map((c) => c.text)
+            .join("")
+            .trim();
+          setAiErrorText(lastStderr);
+          setAiExplainOpen(true);
+        },
       },
       {
         id: "ruff.toggleFormatOnSave",
@@ -2125,6 +2196,25 @@ export function App() {
         run: () => setWorkspaceModalOpen(true),
       },
       {
+        id: "editor.markdownPreview",
+        category: "Editor",
+        label: `Markdown Live Preview: ${markdownPreviewOpen ? "Hide" : "Show"}`,
+        shortcut: "Ctrl+Shift+V",
+        disabled: !activeIsMarkdown,
+        run: () => setMarkdownPreviewOpen((v) => !v),
+      },
+      {
+        id: "editor.goToLine",
+        category: "Editor",
+        label: "Go to Line...",
+        shortcut: "Ctrl+G",
+        disabled: !activeTab,
+        run: () => {
+          setGoToLineInput(String(cursor.line));
+          setGoToLineOpen(true);
+        },
+      },
+      {
         id: "editor.toggleSpellCheck",
         category: "Editor",
         label: `Spell Check: ${spellCheckEnabled ? "Disable" : "Enable"}`,
@@ -2174,6 +2264,9 @@ export function App() {
       updateInfo,
       installingUpdate,
       spellCheckEnabled,
+      activeIsMarkdown,
+      markdownPreviewOpen,
+      cursor.line,
       handleGitStage,
       handleScratchpadReset,
       handleReloadPlugins,
@@ -2713,6 +2806,23 @@ export function App() {
               </div>
 
               <div className="flex items-center gap-0.5 px-2 shrink-0 border-l border-[#252B3B] h-full">
+                {activeIsMarkdown && (
+                  <button
+                    type="button"
+                    title="Toggle Markdown Live Preview (Ctrl+Shift+V)"
+                    aria-label="Toggle Markdown Live Preview"
+                    aria-pressed={markdownPreviewOpen}
+                    onClick={() => setMarkdownPreviewOpen((v) => !v)}
+                    className={`px-2 py-1 rounded text-[11px] inline-flex items-center gap-1 transition-colors ${
+                      markdownPreviewOpen
+                        ? "bg-amber-500/15 text-amber-300"
+                        : "text-[#8B95AB] hover:text-white hover:bg-[#1C202C]"
+                    }`}
+                  >
+                    <BookOpen className="h-3.5 w-3.5" />
+                    Preview
+                  </button>
+                )}
                 <button
                   type="button"
                   title="Split Editor Right"
@@ -2767,39 +2877,52 @@ export function App() {
                     onClose={() => setActiveDiff(null)}
                   />
                 ) : primaryTab ? (
-                  <CodeEditor
-                    filePath={primaryTab.path}
-                    value={primaryTab.content}
-                    diagnostics={diagnosticsByPath[primaryTab.path] ?? []}
-                    blameLines={blameByPath[primaryTab.path] ?? []}
-                    keymapPreset={userSettings.keymap_preset}
-                    spellCheckEnabled={spellCheckEnabled}
-                    breakpoints={breakpointsByPath[primaryTab.path] ?? []}
-                    activeDebugLine={
-                      debugSession?.status === "paused"
-                        ? (() => {
-                            const frame =
-                              debugFrames.find((f) => f.id === selectedFrameId) ?? debugFrames[0];
-                            return frame && frame.path === primaryTab.path ? frame.line : null;
-                          })()
-                        : null
-                    }
-                    jumpTarget={focusedPane === "primary" ? jumpTarget : null}
-                    lspClient={getLspClientForPath(primaryTab.path)}
-                    onToggleBreakpoint={(line) => handleToggleBreakpoint(primaryTab.path, line)}
-                    onNavigateDefinition={handleNavigateDefinition}
-                    onFindReferences={(line, col) => void handleFindReferences(line, col)}
-                    onRenameSymbol={(line, col, hint) => void handleOpenRenameSymbol(line, col, hint)}
-                    onRunSelectionOrCell={(code, label) => void handleScratchpadExec(code, label)}
-                    onChange={(next) => handleContentChangeForPath(primaryTab.path, next)}
-                    onSave={() => void handleSave(primaryTab.path)}
-                    onRun={() => {
-                      if (isPythonPath(primaryTab.path)) {
-                        void handleRun("file", primaryTab.path);
-                      }
-                    }}
-                    onCursorChange={(line, col) => setCursor({ line, col })}
-                  />
+                  <div className="h-full flex flex-col min-h-0">
+                    <EditorBreadcrumbs
+                      filePath={primaryTab.path}
+                      content={primaryTab.content}
+                      cursorLine={cursor.line}
+                      onOpenGoToLine={() => {
+                        setGoToLineInput(String(cursor.line));
+                        setGoToLineOpen(true);
+                      }}
+                    />
+                    <div className="flex-1 min-h-0">
+                      <CodeEditor
+                        filePath={primaryTab.path}
+                        value={primaryTab.content}
+                        diagnostics={diagnosticsByPath[primaryTab.path] ?? []}
+                        blameLines={blameByPath[primaryTab.path] ?? []}
+                        keymapPreset={userSettings.keymap_preset}
+                        spellCheckEnabled={spellCheckEnabled}
+                        breakpoints={breakpointsByPath[primaryTab.path] ?? []}
+                        activeDebugLine={
+                          debugSession?.status === "paused"
+                            ? (() => {
+                                const frame =
+                                  debugFrames.find((f) => f.id === selectedFrameId) ?? debugFrames[0];
+                                return frame && frame.path === primaryTab.path ? frame.line : null;
+                              })()
+                            : null
+                        }
+                        jumpTarget={focusedPane === "primary" ? jumpTarget : null}
+                        lspClient={getLspClientForPath(primaryTab.path)}
+                        onToggleBreakpoint={(line) => handleToggleBreakpoint(primaryTab.path, line)}
+                        onNavigateDefinition={handleNavigateDefinition}
+                        onFindReferences={(line, col) => void handleFindReferences(line, col)}
+                        onRenameSymbol={(line, col, hint) => void handleOpenRenameSymbol(line, col, hint)}
+                        onRunSelectionOrCell={(code, label) => void handleScratchpadExec(code, label)}
+                        onChange={(next) => handleContentChangeForPath(primaryTab.path, next)}
+                        onSave={() => void handleSave(primaryTab.path)}
+                        onRun={() => {
+                          if (isPythonPath(primaryTab.path)) {
+                            void handleRun("file", primaryTab.path);
+                          }
+                        }}
+                        onCursorChange={(line, col) => setCursor({ line, col })}
+                      />
+                    </div>
+                  </div>
                 ) : (
                   <div className="h-full flex flex-col items-center justify-center p-8 text-center select-none">
                     <div className="h-14 w-14 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mb-4">
@@ -2852,6 +2975,18 @@ export function App() {
                   </div>
                 )}
               </div>
+
+              {markdownPreviewOpen &&
+                !activeDiff &&
+                primaryTab &&
+                /\.(md|mdx)$/i.test(primaryTab.path) && (
+                  <MarkdownPreview
+                    filePath={primaryTab.path}
+                    content={primaryTab.content}
+                    onOpenRelativeFile={(relPath) => void handleOpenFile(relPath)}
+                    onClose={() => setMarkdownPreviewOpen(false)}
+                  />
+                )}
 
               {splitLayout !== "none" && secondaryTab && (
                 <div
@@ -2975,6 +3110,10 @@ export function App() {
             onScratchpadClear={() => setScratchpadEntries([])}
             onClose={() => setDrawerOpen(false)}
             onNotify={notify}
+            onExplainRunError={(errText) => {
+              setAiErrorText(errText);
+              setAiExplainOpen(true);
+            }}
           />
         </main>
       </div>
@@ -3137,6 +3276,56 @@ export function App() {
         onClose={() => setPaletteOpen(false)}
         onSelectFile={(path) => void handleOpenFile(path)}
       />
+
+      {aiExplainOpen && (
+        <AiExplainModal
+          isOpen={aiExplainOpen}
+          initialErrorText={aiErrorText}
+          codeContext={activeTab?.content ?? ""}
+          onClose={() => setAiExplainOpen(false)}
+        />
+      )}
+
+      {goToLineOpen && activeTab && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 pt-24 p-4">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const parsed = Number.parseInt(goToLineInput, 10);
+              if (!Number.isNaN(parsed) && parsed >= 1) {
+                jumpCounterRef.current += 1;
+                setJumpTarget({ line: parsed, col: 1, seq: jumpCounterRef.current });
+              }
+              setGoToLineOpen(false);
+            }}
+            className="w-full max-w-xs rounded-lg border border-[#2A3144] bg-[#151821] p-3 shadow-2xl space-y-2"
+          >
+            <label htmlFor="goto-line-input" className="block text-xs font-medium text-[#E6E9F0]">
+              Go to Line in <span className="text-amber-300">{activeTab.name}</span>
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="goto-line-input"
+                type="number"
+                min={1}
+                autoFocus
+                value={goToLineInput}
+                onChange={(e) => setGoToLineInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setGoToLineOpen(false);
+                }}
+                className="flex-1 rounded border border-[#2B3347] bg-[#0F1115] px-2.5 py-1.5 text-xs font-mono-code text-[#E6E9F0] focus:border-amber-400 focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="px-3 py-1.5 rounded bg-amber-500 text-[#0F1115] text-xs font-semibold hover:bg-amber-400"
+              >
+                Go
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       <SettingsModal
         isOpen={settingsModalOpen}

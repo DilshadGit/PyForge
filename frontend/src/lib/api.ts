@@ -1,4 +1,6 @@
 import type {
+  AiExplainRequest,
+  AiExplainResponse,
   CatalogPackageInfo,
   CrashReportsResponse,
   DebugActionKind,
@@ -36,9 +38,11 @@ import type {
   PytestRunResponse,
   PythonEnvInfo,
   RecentWorkspace,
+  RequirementsExportResponse,
   RuffCheckResponse,
   RuffFixResponse,
   RuffFormatResponse,
+  RuffWorkspaceResponse,
   RunConfig,
   RunConfigsResponse,
   RunConfigUpsertRequest,
@@ -202,6 +206,11 @@ export const pyforgeApi = {
       body: JSON.stringify({ package: pkg }),
     }),
 
+  exportRequirements: () =>
+    request<RequirementsExportResponse>("/api/envs/export-requirements", {
+      method: "POST",
+    }),
+
   startRun: (
     mode: RunMode,
     target: string,
@@ -254,6 +263,18 @@ export const pyforgeApi = {
     request<RuffFixResponse>("/api/ruff/fix", {
       method: "POST",
       body: JSON.stringify({ path, content }),
+    }),
+
+  ruffWorkspaceCheck: () =>
+    request<RuffWorkspaceResponse>("/api/ruff/workspace-check", { method: "POST" }),
+
+  ruffWorkspaceFix: () =>
+    request<RuffWorkspaceResponse>("/api/ruff/workspace-fix", { method: "POST" }),
+
+  aiExplainError: (payload: AiExplainRequest) =>
+    request<AiExplainResponse>("/api/ai/explain", {
+      method: "POST",
+      body: JSON.stringify(payload),
     }),
 
   searchWorkspace: (query: string, caseSensitive = false, isRegex = false, maxResults = 200) =>
