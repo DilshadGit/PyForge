@@ -5,12 +5,16 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import uuid
+from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
 from pyforge.schemas import RunSessionInfo, RunStartRequest
 from pyforge.services.fs_service import FileSystemService
+
+MAX_RUN_HISTORY = 2000
+MAX_RUN_SESSIONS = 20
 
 
 @dataclass
@@ -22,7 +26,7 @@ class _RunSession:
     status: Literal["running", "finished", "stopped", "error"] = "running"
     exit_code: int | None = None
     process: asyncio.subprocess.Process | None = None
-    history: list[dict[str, Any]] = field(default_factory=list)
+    history: deque[dict[str, Any]] = field(default_factory=lambda: deque(maxlen=MAX_RUN_HISTORY))
     subscribers: set[asyncio.Queue[dict[str, Any] | None]] = field(default_factory=set)
     task: asyncio.Task[None] | None = None
 
@@ -72,6 +76,7 @@ class RunService:
             target=request.target,
             command=command,
         )
+        self._prune_sessions()
         self._sessions[run_id] = session
         session.task = asyncio.create_task(
             self._execute(session, cwd),
@@ -96,6 +101,15 @@ class RunService:
     def list_sessions(self) -> list[RunSessionInfo]:
         return [session.to_info() for session in self._sessions.values()]
 
+    def _prune_sessions(self) -> None:
+        if len(self._sessions) < MAX_RUN_SESSIONS:
+            return
+        for rid, sess in list(self._sessions.items()):
+            if sess.status != "running":
+                self._sessions.pop(rid, None)
+                if len(self._sessions) < MAX_RUN_SESSIONS:
+                    break
+
     def subscribe(
         self,
         run_id: str,
@@ -103,7 +117,7 @@ class RunService:
         session = self._sessions.get(run_id)
         if session is None:
             raise KeyError(f"Run session not found: {run_id}")
-        queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
+        queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue(maxsize=512)
         is_done = session.status != "running"
         if not is_done:
             session.subscribers.add(queue)
@@ -127,11 +141,19 @@ class RunService:
     async def _emit(self, session: _RunSession, event: dict[str, Any]) -> None:
         session.history.append(event)
         for queue in list(session.subscribers):
-            await queue.put(event)
+            if queue.full():
+                with contextlib.suppress(asyncio.QueueEmpty):
+                    queue.get_nowait()
+            with contextlib.suppress(asyncio.QueueFull):
+                queue.put_nowait(event)
 
     async def _close_subscribers(self, session: _RunSession) -> None:
         for queue in list(session.subscribers):
-            await queue.put(None)
+            if queue.full():
+                with contextlib.suppress(asyncio.QueueEmpty):
+                    queue.get_nowait()
+            with contextlib.suppress(asyncio.QueueFull):
+                queue.put_nowait(None)
         session.subscribers.clear()
 
     async def _stream_pipe(

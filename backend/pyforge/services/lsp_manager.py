@@ -209,6 +209,7 @@ class LspSession:
             if not future.done():
                 future.set_exception(RuntimeError("LSP session stopped"))
         self._pending.clear()
+        self._subscribers.clear()
         self._process = None
         self._reader_task = None
 

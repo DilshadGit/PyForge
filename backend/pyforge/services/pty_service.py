@@ -21,6 +21,7 @@ from pyforge.schemas import TerminalSessionInfo, TerminalStartRequest
 from pyforge.services.fs_service import FileSystemService
 
 MAX_HISTORY_CHARS = 65_536
+MAX_PTY_SESSIONS = 20
 
 
 def _set_pty_winsize(fd: int, rows: int, cols: int) -> None:
@@ -170,6 +171,7 @@ class PtyService:
             process=proc,
             decoder=codecs.getincrementaldecoder("utf-8")("replace"),
         )
+        self._prune_sessions()
         self._sessions[term_id] = session
 
         loop = asyncio.get_running_loop()
@@ -285,6 +287,15 @@ class PtyService:
         if session is not None:
             session.subscribers.discard(queue)
 
+    def _prune_sessions(self) -> None:
+        if len(self._sessions) < MAX_PTY_SESSIONS:
+            return
+        for tid, sess in list(self._sessions.items()):
+            if sess.status != "running":
+                self._sessions.pop(tid, None)
+                if len(self._sessions) < MAX_PTY_SESSIONS:
+                    break
+
     def list_sessions(self) -> list[TerminalSessionInfo]:
         return [session.to_info() for session in self._sessions.values()]
 
@@ -306,6 +317,10 @@ class PtyService:
                     await asyncio.wait_for(session.process.wait(), timeout=1.5)
 
         self._detach_reader(session)
+        if session.wait_task is not None and not session.wait_task.done():
+            session.wait_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await session.wait_task
         return session.to_info()
 
     async def shutdown(self) -> None:

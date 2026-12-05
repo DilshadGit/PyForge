@@ -124,10 +124,10 @@ Building an IDE from scratch can become overwhelming if you try to build every f
 *Goal: Make PyForge fast, rock-solid, easy to install, and ready for real users.*
 
 - [x] **Tauri v2 Native Desktop Shell (`src-tauri/`):** Wrap frontend + managed Python backend sidecar (`cargo check`, `cargo build`, and managed sidecar `/api/health` launch verified).
-- [ ] **Performance & Stability Audit:**
+- [x] **Performance & Stability Audit:**
   - [x] Frontend bundle code-splitting (`manualChunks` separating React, CodeMirror, xterm, and Lucide icons).
-  - [ ] Startup time optimization & large-file / large-repository stress testing.
-  - [ ] Memory leak profiling on both backend and UI.
+  - [x] Startup time optimization & large-file / large-repository stress testing (`scripts/bench_perf.py`, `tests/test_perf_stability.py`).
+  - [x] Memory leak profiling on both backend and UI (bounded `RunService`/`DapManager`/`PtyService` histories & sessions, `MAX_RUN_CHUNKS` ring buffer, `CodeEditor` & `lspClient` cleanup).
 - [x] **Cross-Platform Packaging:**
   - Bundle the Python backend sidecar (`backend/pyforge_sidecar.py`, `scripts/build-sidecar.sh` via PyInstaller, `src-tauri/tauri.bundle.conf.json`).
   - Build native installers via `scripts/build-desktop.sh`: Linux (`.AppImage`, `.deb`), Windows (`.msi` / `.exe`), macOS (`.dmg`).

@@ -595,9 +595,13 @@ export function App() {
       }
       return next;
     });
-    if (isPythonPath(path)) {
-      lspClientRef.current?.closeDocument(path);
-    }
+    setDiagnosticsByPath((prev) => {
+      if (!(path in prev)) return prev;
+      const next = { ...prev };
+      delete next[path];
+      return next;
+    });
+    getLspClientForPath(path)?.closeDocument(path);
   };
 
   const handleNavigateDefinition = useCallback(
@@ -904,10 +908,15 @@ export function App() {
     }
   };
 
+  const MAX_RUN_CHUNKS = 2000;
+
   const appendChunk = (stream: OutputChunk["stream"], text: string) => {
     chunkCounterRef.current += 1;
     const id = chunkCounterRef.current;
-    setOutputChunks((prev) => [...prev, { id, stream, text }]);
+    setOutputChunks((prev) => {
+      const next = [...prev, { id, stream, text }];
+      return next.length > MAX_RUN_CHUNKS ? next.slice(next.length - MAX_RUN_CHUNKS) : next;
+    });
   };
 
   const handleRun = useCallback(

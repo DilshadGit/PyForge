@@ -212,6 +212,7 @@ export class PythonLspClient {
   disconnect(): void {
     this.rejectAllPending("LSP disconnected");
     if (this.ws) {
+      this.ws.onmessage = null;
       this.ws.onclose = null;
       this.ws.onerror = null;
       this.ws.close();
@@ -273,7 +274,13 @@ export class PythonLspClient {
         timer,
       });
 
-      this.ws?.send(JSON.stringify({ jsonrpc: "2.0", id, method, params }));
+      try {
+        this.ws?.send(JSON.stringify({ jsonrpc: "2.0", id, method, params }));
+      } catch (err) {
+        window.clearTimeout(timer);
+        this.pending.delete(id);
+        reject(err instanceof Error ? err : new Error("Failed to send LSP request"));
+      }
     });
   }
 
@@ -286,7 +293,7 @@ export class PythonLspClient {
       this.sendNotification("textDocument/didOpen", {
         textDocument: {
           uri,
-          languageId: "python",
+          languageId: this.language,
           version,
           text,
         },

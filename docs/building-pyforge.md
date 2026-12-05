@@ -198,3 +198,16 @@ Managed with **`cargo`** (`edition = "2021"`, `rust-version = "1.77.2"`).
   - Added `scripts/build-sidecar.sh` to detect the Rust host triple via `rustc -vV`, build `--onefile` `pyforge-backend`, and copy it to `src-tauri/binaries/pyforge-backend-<target-triple>`.
   - Added `src-tauri/tauri.bundle.conf.json` (`bundle.externalBin`) and `scripts/build-desktop.sh` to build `.deb` / `.AppImage` installers with the bundled sidecar.
   - Updated `src-tauri/src/sidecar.rs` to check `pyforge-backend.exe` on Windows and added unit tests for `find_free_port` and `generate_session_token`.
+
+### Chapter 16: Performance & Stability Audit (`feat/perf-stability-audit`)
+*Goal: Benchmark startup, stress-test large repositories and files, and eliminate unbounded memory/session/FD growth across backend and frontend.*
+- **No new packages required:** Used Python `collections.deque`, SQLite `WAL` mode, `scripts/bench_perf.py`, and `pytest` / `vitest`.
+- **Backend Hardening (`db/store.py`, `run_service.py`, `dap_manager.py`, `pty_service.py`, `lsp_manager.py`):**
+  - Enabled SQLite `PRAGMA journal_mode=WAL`, `PRAGMA synchronous=NORMAL`, and `PRAGMA busy_timeout=5000` in `StateStore` (cutting fresh SQLite init from ~34ms to ~14ms).
+  - Bounded `RunService` (`MAX_RUN_HISTORY=2000`, `MAX_RUN_SESSIONS=20`, bounded subscriber queues `maxsize=512`), `DapManager` (`MAX_DAP_HISTORY=2000`, `MAX_DAP_SESSIONS=20`), `PtyService` (`MAX_PTY_SESSIONS=20`, awaiting `wait_task` cancellation on `close()`), and cleared `LspSession._subscribers` on `stop()`.
+- **Benchmarks & Stress Tests (`scripts/bench_perf.py`, `backend/tests/test_perf_stability.py`):**
+  - Added automated benchmarks & pytest checks covering `AppState` startup, 5,000-file indexing & search in `SearchService`, 50,000+ line `.py` read/write & Ruff check/format, `EventHub` bounded queues, `PtyService` OS FD closure, and `RunService` history/session bounds.
+- **Frontend Hardening (`CodeEditor.tsx`, `lspClient.ts`, `App.tsx`):**
+  - Added `lastSyncedValueRef` in `CodeEditor.tsx` to avoid O(N) `doc.toString()` allocations on every keystroke for large files, and removed the redundant `filePath` language reconfigure effect.
+  - Hardened `PythonLspClient.disconnect()` (`ws.onmessage = null`) and `sendRequest()` (`try/catch` cleanup on synchronous `ws.send()` failure), and used `this.language` on document reopen.
+  - Added `MAX_RUN_CHUNKS = 2000` ring-buffer cap in `App.tsx` `appendChunk()`, and cleaned up `diagnosticsByPath` and multi-language LSP documents on tab close.

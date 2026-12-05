@@ -7,6 +7,7 @@ import contextlib
 import json
 import sys
 import uuid
+from collections import deque
 from pathlib import Path
 from typing import Any, Literal
 
@@ -20,6 +21,9 @@ from pyforge.schemas import (
     DebugVariable,
 )
 from pyforge.services.fs_service import FileSystemService
+
+MAX_DAP_HISTORY = 2000
+MAX_DAP_SESSIONS = 20
 
 
 class DapSession:
@@ -60,7 +64,7 @@ class DapSession:
         self._seq = 1
         self._pending: dict[int, asyncio.Future[dict[str, Any]]] = {}
         self._initialized_event = asyncio.Event()
-        self._history: list[dict[str, Any]] = []
+        self._history: deque[dict[str, Any]] = deque(maxlen=MAX_DAP_HISTORY)
         self._subscribers: set[asyncio.Queue[dict[str, Any] | None]] = set()
         self._bg_tasks: set[asyncio.Task[None]] = set()
 
@@ -131,15 +135,21 @@ class DapSession:
             launch_task = asyncio.create_task(
                 self._send_request("launch", launch_args, timeout=20.0),
             )
+            try:
+                await asyncio.wait_for(self._initialized_event.wait(), timeout=15.0)
 
-            await asyncio.wait_for(self._initialized_event.wait(), timeout=15.0)
+                for abs_path, lines in self.initial_breakpoints.items():
+                    if lines:
+                        await self.set_breakpoints(abs_path, lines)
 
-            for abs_path, lines in self.initial_breakpoints.items():
-                if lines:
-                    await self.set_breakpoints(abs_path, lines)
-
-            await self._send_request("configurationDone", {}, timeout=10.0)
-            await launch_task
+                await self._send_request("configurationDone", {}, timeout=10.0)
+                await launch_task
+            except Exception:
+                if not launch_task.done():
+                    launch_task.cancel()
+                with contextlib.suppress(Exception):
+                    await launch_task
+                raise
             if self.status == "starting":
                 self.status = "running"
         except Exception as exc:
@@ -544,9 +554,19 @@ class DapManager:
             stop_on_entry=request.stop_on_entry,
             just_my_code=request.just_my_code,
         )
+        self._prune_sessions()
         self._sessions[session_id] = session
         await session.start()
         return session.to_info()
+
+    def _prune_sessions(self) -> None:
+        if len(self._sessions) < MAX_DAP_SESSIONS:
+            return
+        for sid, sess in list(self._sessions.items()):
+            if sess.status in ("terminated", "error"):
+                self._sessions.pop(sid, None)
+                if len(self._sessions) < MAX_DAP_SESSIONS:
+                    break
 
     def get(self, session_id: str) -> DapSession:
         session = self._sessions.get(session_id)

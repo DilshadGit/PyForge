@@ -124,6 +124,7 @@ export function CodeEditor({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
   const langCompartmentRef = useRef(new Compartment());
+  const lastSyncedValueRef = useRef<string>(value);
 
   const callbacksRef = useRef({
     onChange,
@@ -188,7 +189,9 @@ export function CodeEditor({
 
     const updateListener = EditorView.updateListener.of((update) => {
       if (update.docChanged) {
-        callbacksRef.current.onChange(update.state.doc.toString());
+        const nextText = update.state.doc.toString();
+        lastSyncedValueRef.current = nextText;
+        callbacksRef.current.onChange(nextText);
       }
       if (update.selectionSet || update.docChanged) {
         const pos = update.state.selection.main.head;
@@ -230,6 +233,7 @@ export function CodeEditor({
       doc: value,
       extensions,
     });
+    lastSyncedValueRef.current = value;
 
     const view = new EditorView({ state, parent: host });
     viewRef.current = view;
@@ -256,9 +260,10 @@ export function CodeEditor({
 
   useEffect(() => {
     const view = viewRef.current;
-    if (!view) return;
+    if (!view || value === lastSyncedValueRef.current) return;
     const current = view.state.doc.toString();
     if (current !== value) {
+      lastSyncedValueRef.current = value;
       view.dispatch({
         changes: { from: 0, to: current.length, insert: value },
       });
@@ -296,14 +301,6 @@ export function CodeEditor({
     });
     view.focus();
   }, [jumpTarget, filePath]);
-
-  useEffect(() => {
-    const view = viewRef.current;
-    if (!view) return;
-    view.dispatch({
-      effects: langCompartmentRef.current.reconfigure(languageForPath(filePath)),
-    });
-  }, [filePath]);
 
   return <div ref={containerRef} className="h-full w-full overflow-hidden bg-[#0F1115]" />;
 }
