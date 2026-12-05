@@ -244,3 +244,15 @@ Managed with **`cargo`** (`edition = "2021"`, `rust-version = "1.77.2"`).
 - **Frontend (`types.ts`, `api.ts`, `features/tests/TestExplorerPanel.tsx`, `App.tsx`):**
   - Added `TestExplorerPanel` with file-grouped collapsible test trees, **Discover**, **Run All**, per-file **Run**, per-test **Run**, pass/fail/skip summary bar, and click-to-jump to failing traceback lines.
   - Added the **Test Explorer** (`FlaskConical`) tab to the Activity Rail in `App.tsx` with a failure indicator dot.
+
+### Chapter 20: Saved Run Configurations & `.env` Loader (`v1.1`)
+*Goal: Save named per-workspace run profiles with custom CLI arguments, working directories, and `.env` environment injection.*
+- **No new packages required:** Used a pure-Python `.env` parser (`env_loader.py`), SQLite (`StateStore`), and existing React/Lucide UI.
+- **Backend (`schemas.py`, `db/store.py`, `services/env_loader.py`, `services/run_service.py`, `services/dap_manager.py`, `api/runner.py`, `tests/test_run_configs.py`):**
+  - Added `RunConfig`, `RunConfigUpsertRequest`, `RunConfigsResponse`, and `env_file` support on `RunStartRequest` and `DebugStartRequest`.
+  - Added `run_configs` SQLite table and CRUD methods in `StateStore`.
+  - Implemented `parse_dotenv()` and `load_workspace_env()` with workspace path-traversal protection, injecting `.env` variables into `RunService` and `DapManager` (`debugpy` `launch_args["env"]`).
+  - Added `GET /api/run/configs`, `POST`/`PUT /api/run/configs`, and `DELETE /api/run/configs/{config_id}`, verified in `backend/tests/test_run_configs.py`.
+- **Frontend (`types.ts`, `api.ts`, `features/runner/RunConfigModal.tsx`, `App.tsx`):**
+  - Built `RunConfigModal` for creating, editing, deleting, and running saved profiles.
+  - Added a Run Configuration `<select>` dropdown and editor button next to the **Run** button in the top bar, plus a Command Forge entry.

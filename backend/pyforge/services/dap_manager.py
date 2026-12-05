@@ -20,6 +20,7 @@ from pyforge.schemas import (
     DebugStartRequest,
     DebugVariable,
 )
+from pyforge.services.env_loader import load_workspace_env
 from pyforge.services.fs_service import FileSystemService
 
 MAX_DAP_HISTORY = 2000
@@ -41,6 +42,7 @@ class DapSession:
         breakpoints: dict[Path, list[int | DebugBreakpointSpec]],
         stop_on_entry: bool,
         just_my_code: bool,
+        extra_env: dict[str, str] | None = None,
     ) -> None:
         self.session_id = session_id
         self.workspace_root = workspace_root.resolve()
@@ -52,6 +54,7 @@ class DapSession:
         self.initial_breakpoints = breakpoints
         self.stop_on_entry = stop_on_entry
         self.just_my_code = just_my_code
+        self.extra_env = extra_env or {}
 
         self.status: Literal["starting", "running", "paused", "terminated", "error"] = "starting"
         self.thread_id: int | None = None
@@ -131,6 +134,8 @@ class DapSession:
                 "stopOnEntry": self.stop_on_entry,
                 "justMyCode": self.just_my_code,
             }
+            if self.extra_env:
+                launch_args["env"] = self.extra_env
 
             launch_task = asyncio.create_task(
                 self._send_request("launch", launch_args, timeout=20.0),
@@ -542,6 +547,8 @@ class DapManager:
             bp_abs = self._fs_service.resolve_safe(workspace_root, rel_file)
             resolved_bps[bp_abs] = list(specs)
 
+        extra_env = load_workspace_env(self._fs_service, workspace_root, request.env_file)
+
         session = DapSession(
             session_id=session_id,
             workspace_root=workspace_root,
@@ -553,6 +560,7 @@ class DapManager:
             breakpoints=resolved_bps,
             stop_on_entry=request.stop_on_entry,
             just_my_code=request.just_my_code,
+            extra_env=extra_env,
         )
         self._prune_sessions()
         self._sessions[session_id] = session

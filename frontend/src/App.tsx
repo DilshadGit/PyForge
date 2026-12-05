@@ -13,6 +13,7 @@ import {
   Save,
   Search,
   Settings,
+  SlidersHorizontal,
   Sparkles,
   Terminal,
   X,
@@ -34,6 +35,7 @@ import {
 } from "./features/palette/CommandForge";
 import { PluginsPanel } from "./features/plugins/PluginsPanel";
 import { TestExplorerPanel } from "./features/tests/TestExplorerPanel";
+import { RunConfigModal } from "./features/runner/RunConfigModal";
 import { type OutputChunk } from "./features/runner/RunConsole";
 import { type ScratchpadEntry } from "./features/scratchpad/ScratchpadPanel";
 import { SearchPanel } from "./features/search/SearchPanel";
@@ -69,6 +71,8 @@ import type {
   PytestTestCase,
   PythonEnvInfo,
   RecentWorkspace,
+  RunConfig,
+  RunConfigUpsertRequest,
   RunMode,
   RunSessionInfo,
   RunStreamEvent,
@@ -151,6 +155,9 @@ export function App() {
   const [testsRunning, setTestsRunning] = useState(false);
   const [testsAvailable, setTestsAvailable] = useState(true);
   const [testsError, setTestsError] = useState<string | null>(null);
+  const [runConfigs, setRunConfigs] = useState<RunConfig[]>([]);
+  const [selectedRunConfigId, setSelectedRunConfigId] = useState<string | null>(null);
+  const [runConfigModalOpen, setRunConfigModalOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteMode, setPaletteMode] = useState<PaletteMode>("files");
   const [fileIndex, setFileIndex] = useState<string[]>([]);
@@ -1040,8 +1047,60 @@ export function App() {
     });
   };
 
+  useEffect(() => {
+    if (!backendOnline || !workspace?.path) {
+      setRunConfigs([]);
+      setSelectedRunConfigId(null);
+      return;
+    }
+    void pyforgeApi
+      .listRunConfigs()
+      .then((res) => setRunConfigs(res.configs))
+      .catch(() => {});
+  }, [backendOnline, workspace?.path]);
+
+  const handleSaveRunConfig = useCallback(
+    async (payload: RunConfigUpsertRequest): Promise<RunConfig | null> => {
+      try {
+        const saved = await pyforgeApi.saveRunConfig(payload);
+        setRunConfigs((prev) => {
+          const exists = prev.some((c) => c.id === saved.id);
+          return exists ? prev.map((c) => (c.id === saved.id ? saved : c)) : [...prev, saved];
+        });
+        notify(`Saved run configuration '${saved.name}'`);
+        return saved;
+      } catch (err) {
+        notify(err instanceof Error ? err.message : "Failed to save run configuration", true);
+        return null;
+      }
+    },
+    [notify],
+  );
+
+  const handleDeleteRunConfig = useCallback(
+    async (configId: string) => {
+      try {
+        await pyforgeApi.deleteRunConfig(configId);
+        setRunConfigs((prev) => prev.filter((c) => c.id !== configId));
+        if (selectedRunConfigId === configId) {
+          setSelectedRunConfigId(null);
+        }
+        notify("Deleted run configuration");
+      } catch (err) {
+        notify(err instanceof Error ? err.message : "Failed to delete run configuration", true);
+      }
+    },
+    [selectedRunConfigId, notify],
+  );
+
   const handleRun = useCallback(
-    async (mode: RunMode, target: string) => {
+    async (
+      mode: RunMode,
+      target: string,
+      args: string[] = [],
+      cwd?: string | null,
+      envFile?: string | null,
+    ) => {
       if (!workspace) {
         notify("Open a workspace first", true);
         return;
@@ -1057,7 +1116,7 @@ export function App() {
       setOutputChunks([]);
 
       try {
-        const session = await pyforgeApi.startRun(mode, target);
+        const session = await pyforgeApi.startRun(mode, target, args, cwd, envFile);
         setRunSession(session);
         appendChunk("system", `$ ${session.command.join(" ")}\n`);
 
@@ -1664,6 +1723,13 @@ export function App() {
         run: () => void handleRun("pytest", "."),
       },
       {
+        id: "run.configs",
+        category: "Run",
+        label: "Run Configurations: Manage & .env Loader",
+        disabled: !workspace,
+        run: () => setRunConfigModalOpen(true),
+      },
+      {
         id: "file.save",
         category: "File",
         label: "Save Active File",
@@ -2012,16 +2078,51 @@ export function App() {
             Debug
           </button>
 
-          <button
-            type="button"
-            disabled={!activeTab || !activeIsPython}
-            onClick={() => activeTab && void handleRun("file", activeTab.path)}
-            title="Run active Python file (Ctrl+Enter)"
-            className="flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold bg-amber-500 text-[#0F1115] hover:bg-amber-400 disabled:opacity-40 transition-colors"
-          >
-            <Play className="h-3.5 w-3.5 fill-current" />
-            Run
-          </button>
+          <div className="flex items-center gap-1">
+            <select
+              aria-label="Run Configuration"
+              disabled={!workspace}
+              value={selectedRunConfigId ?? ""}
+              onChange={(e) => setSelectedRunConfigId(e.target.value || null)}
+              className="max-w-36 rounded-md border border-[#2B3347] bg-[#1C202C] px-2 py-1 text-xs text-[#D6DCE8] focus:border-amber-400 focus:outline-none disabled:opacity-40"
+            >
+              <option value="">Active File</option>
+              {runConfigs.map((cfg) => (
+                <option key={cfg.id} value={cfg.id}>
+                  {cfg.name}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              disabled={!workspace}
+              title="Edit Run Configurations & .env"
+              aria-label="Edit Run Configurations"
+              onClick={() => setRunConfigModalOpen(true)}
+              className="p-1.5 rounded-md border border-[#2B3347] bg-[#1C202C] text-[#8B95AB] hover:text-amber-300 hover:border-amber-500/40 disabled:opacity-40"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              disabled={
+                !workspace || (!selectedRunConfigId && (!activeTab || !activeIsPython))
+              }
+              onClick={() => {
+                const cfg = runConfigs.find((c) => c.id === selectedRunConfigId);
+                if (cfg) {
+                  void handleRun(cfg.mode, cfg.target, cfg.args, cfg.cwd, cfg.env_file);
+                } else if (activeTab) {
+                  void handleRun("file", activeTab.path);
+                }
+              }}
+              title="Run selected configuration or active Python file (Ctrl+Enter)"
+              className="flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold bg-amber-500 text-[#0F1115] hover:bg-amber-400 disabled:opacity-40 transition-colors"
+            >
+              <Play className="h-3.5 w-3.5 fill-current" />
+              Run
+            </button>
+          </div>
         </div>
       </header>
 
@@ -2704,6 +2805,20 @@ export function App() {
         onUpdate={updateUserSettings}
         onSaveLspServers={handleSaveLspServers}
         onClose={() => setSettingsModalOpen(false)}
+      />
+
+      <RunConfigModal
+        isOpen={runConfigModalOpen}
+        configs={runConfigs}
+        selectedConfigId={selectedRunConfigId}
+        defaultTarget={activeTab?.path ?? "main.py"}
+        onSelectConfig={setSelectedRunConfigId}
+        onSaveConfig={handleSaveRunConfig}
+        onDeleteConfig={handleDeleteRunConfig}
+        onRunConfig={(cfg) =>
+          void handleRun(cfg.mode, cfg.target, cfg.args, cfg.cwd, cfg.env_file)
+        }
+        onClose={() => setRunConfigModalOpen(false)}
       />
 
       <RenameSymbolModal

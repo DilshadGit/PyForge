@@ -29,6 +29,9 @@ import type {
   RecentWorkspace,
   RuffCheckResponse,
   RuffFormatResponse,
+  RunConfig,
+  RunConfigsResponse,
+  RunConfigUpsertRequest,
   RunMode,
   RunSessionInfo,
   ScratchpadExecResponse,
@@ -157,10 +160,35 @@ export const pyforgeApi = {
       body: JSON.stringify({ executable }),
     }),
 
-  startRun: (mode: RunMode, target: string, args: string[] = []) =>
+  startRun: (
+    mode: RunMode,
+    target: string,
+    args: string[] = [],
+    cwd?: string | null,
+    envFile?: string | null,
+  ) =>
     request<RunSessionInfo>("/api/run/start", {
       method: "POST",
-      body: JSON.stringify({ mode, target, args }),
+      body: JSON.stringify({
+        mode,
+        target,
+        args,
+        cwd: cwd ?? null,
+        env_file: envFile ?? null,
+      }),
+    }),
+
+  listRunConfigs: () => request<RunConfigsResponse>("/api/run/configs"),
+
+  saveRunConfig: (payload: RunConfigUpsertRequest) =>
+    request<RunConfig>("/api/run/configs", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  deleteRunConfig: (configId: string) =>
+    request<{ deleted: boolean }>(`/api/run/configs/${encodeURIComponent(configId)}`, {
+      method: "DELETE",
     }),
 
   stopRun: (runId: string) =>

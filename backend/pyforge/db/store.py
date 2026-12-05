@@ -10,6 +10,7 @@ from pathlib import Path
 from pyforge.schemas import (
     LspServerConfig,
     RecentWorkspace,
+    RunConfig,
     UserSettings,
     WorkspaceSessionState,
 )
@@ -104,6 +105,12 @@ class StateStore:
                 CREATE TABLE IF NOT EXISTS lsp_servers (
                     id INTEGER PRIMARY KEY CHECK (id = 1),
                     payload_json TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS run_configs (
+                    workspace_path TEXT NOT NULL,
+                    id TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    PRIMARY KEY (workspace_path, id)
                 );
                 """
             )
@@ -259,3 +266,38 @@ class StateStore:
                 (str(workspace_path.resolve()), payload),
             )
         return session
+
+    def list_run_configs(self, workspace_path: Path) -> list[RunConfig]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT payload_json FROM run_configs WHERE workspace_path = ? ORDER BY rowid ASC",
+                (str(workspace_path.resolve()),),
+            ).fetchall()
+        configs: list[RunConfig] = []
+        for row in rows:
+            try:
+                configs.append(RunConfig.model_validate_json(row["payload_json"]))
+            except Exception:
+                continue
+        return configs
+
+    def save_run_config(self, workspace_path: Path, config: RunConfig) -> RunConfig:
+        payload = json.dumps(config.model_dump())
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO run_configs (workspace_path, id, payload_json)
+                VALUES (?, ?, ?)
+                ON CONFLICT(workspace_path, id) DO UPDATE SET payload_json = excluded.payload_json
+                """,
+                (str(workspace_path.resolve()), config.id, payload),
+            )
+        return config
+
+    def delete_run_config(self, workspace_path: Path, config_id: str) -> bool:
+        with self._connect() as conn:
+            cur = conn.execute(
+                "DELETE FROM run_configs WHERE workspace_path = ? AND id = ?",
+                (str(workspace_path.resolve()), config_id),
+            )
+            return cur.rowcount > 0

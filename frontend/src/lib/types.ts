@@ -72,6 +72,30 @@ export interface RunSessionInfo {
   exit_code: number | null;
 }
 
+export interface RunConfig {
+  id: string;
+  name: string;
+  mode: RunMode;
+  target: string;
+  args: string[];
+  cwd: string | null;
+  env_file: string | null;
+}
+
+export interface RunConfigUpsertRequest {
+  id?: string | null;
+  name: string;
+  mode: RunMode;
+  target: string;
+  args: string[];
+  cwd?: string | null;
+  env_file?: string | null;
+}
+
+export interface RunConfigsResponse {
+  configs: RunConfig[];
+}
+
 export type RunStreamEvent =
   | { type: "output"; stream: "stdout" | "stderr"; data: string }
   | { type: "exit"; status: string; exit_code: number | null }

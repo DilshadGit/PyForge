@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import os
 import uuid
 from collections import deque
 from dataclasses import dataclass, field
@@ -11,6 +12,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from pyforge.schemas import RunSessionInfo, RunStartRequest
+from pyforge.services.env_loader import load_workspace_env
 from pyforge.services.fs_service import FileSystemService
 
 MAX_RUN_HISTORY = 2000
@@ -23,6 +25,7 @@ class _RunSession:
     mode: str
     target: str
     command: list[str]
+    env: dict[str, str] | None = None
     status: Literal["running", "finished", "stopped", "error"] = "running"
     exit_code: int | None = None
     process: asyncio.subprocess.Process | None = None
@@ -70,11 +73,18 @@ class RunService:
             target_path = self._fs_service.resolve_safe(workspace_root, request.target)
             command = [python_executable, "-u", "-m", "pytest", str(target_path), *request.args]
 
+        extra_env = load_workspace_env(self._fs_service, workspace_root, request.env_file)
+        proc_env: dict[str, str] | None = None
+        if extra_env:
+            proc_env = os.environ.copy()
+            proc_env.update(extra_env)
+
         session = _RunSession(
             run_id=run_id,
             mode=request.mode,
             target=request.target,
             command=command,
+            env=proc_env,
         )
         self._prune_sessions()
         self._sessions[run_id] = session
@@ -182,6 +192,7 @@ class RunService:
             proc = await asyncio.create_subprocess_exec(
                 *session.command,
                 cwd=str(cwd),
+                env=session.env,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
             )

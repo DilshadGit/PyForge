@@ -157,6 +157,7 @@ describe("PyForge Minimal Forge UI", () => {
       log_path: "/tmp/crashes.jsonl",
       reports: [],
     });
+    vi.spyOn(pyforgeApi, "listRunConfigs").mockResolvedValue({ configs: [] });
     vi.spyOn(pyforgeApi, "saveSettings").mockImplementation(async (s) => s);
     vi.spyOn(pyforgeApi, "getWorkspaceSession").mockResolvedValue({
       open_tabs: [],

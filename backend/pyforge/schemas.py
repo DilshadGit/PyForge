@@ -91,6 +91,31 @@ class RunStartRequest(BaseModel):
     target: str = Field(..., min_length=1)
     args: list[str] = Field(default_factory=list)
     cwd: str | None = None
+    env_file: str | None = None
+
+
+class RunConfig(BaseModel):
+    id: str
+    name: str = Field(..., min_length=1, max_length=120)
+    mode: Literal["file", "module", "pytest"] = "file"
+    target: str = Field(..., min_length=1)
+    args: list[str] = Field(default_factory=list)
+    cwd: str | None = None
+    env_file: str | None = None
+
+
+class RunConfigUpsertRequest(BaseModel):
+    id: str | None = None
+    name: str = Field(..., min_length=1, max_length=120)
+    mode: Literal["file", "module", "pytest"] = "file"
+    target: str = Field(..., min_length=1)
+    args: list[str] = Field(default_factory=list)
+    cwd: str | None = None
+    env_file: str | None = None
+
+
+class RunConfigsResponse(BaseModel):
+    configs: list[RunConfig] = Field(default_factory=list)
 
 
 class RunSessionInfo(BaseModel):
@@ -246,6 +271,7 @@ class DebugStartRequest(BaseModel):
     target: str = Field(..., min_length=1)
     args: list[str] = Field(default_factory=list)
     cwd: str | None = None
+    env_file: str | None = None
     breakpoints: dict[str, list[int]] = Field(default_factory=dict)
     breakpoint_specs: dict[str, list[DebugBreakpointSpec]] = Field(default_factory=dict)
     stop_on_entry: bool = False
