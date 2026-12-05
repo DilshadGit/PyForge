@@ -34,16 +34,19 @@ Open `http://127.0.0.1:5173`, click **Open Folder**, and enter the absolute path
 | :--- | :--- |
 | `Ctrl+P` | **Command Forge** — Quick-open any workspace file |
 | `Ctrl+Shift+P` | **Command Forge** — Run editor, Git, Debug, Lab, or Plugin commands (or type `>` in `Ctrl+P`) |
-| `Ctrl+Shift+F` | **Project-Wide Search** (case-sensitive & regex toggles) |
+| `Ctrl+Shift+F` | **Project-Wide Search & Replace** (case-sensitive, regex, per-file/bulk replace) |
 | `Ctrl+Shift+G` | **Git Workbench** (Source Control sidebar) |
-| `Ctrl+,` | **PyForge Settings** (Format-on-Save, Auto-Save, Font Size, Light/Dark Theme) |
+| `Ctrl+,` | **PyForge Settings** (Format-on-Save, Auto-Save, Font Size, Themes, Keymap Presets, LSPs, Updates & Crash Logs) |
 | `Ctrl+S` | Save active file (runs Ruff Format-on-Save when enabled) |
-| `Ctrl+Enter` | Run active `.py` file in the Run Console |
+| `Ctrl+Enter` | Run active `.py` file or selected Run Configuration |
 | `Shift+Enter` | Run selected text, `# %%` cell, or current line in the **Live Python Scratchpad** |
 | `` Ctrl+` `` | Toggle the **Integrated PTY Terminal** (`xterm.js`) |
-| `F12` / `Ctrl+Click` | **Go to Definition** via `basedpyright` LSP |
+| `F12` / `Ctrl+Click` | **Go to Definition** via LSP |
+| `Shift+F12` | **Find All References** in Bottom Drawer |
+| `F2` | **Rename Symbol** across workspace |
 | `F9` | Toggle breakpoint on current line |
 | `F5` / `Shift+F5` | Start or Continue Debugging / Stop Debugging |
+| `Ctrl+Shift+F5` | **Restart Debugging** |
 | `F10` | Debugger: Step Over |
 | `F11` / `Shift+F11` | Debugger: Step Into / Step Out |
 
@@ -51,13 +54,17 @@ Open `http://127.0.0.1:5173`, click **Open Folder**, and enter the absolute path
 
 ## 3. Core Workflows
 
-### Smart Python Environment Ribbon
-Located in the bottom-left status bar next to the Git branch indicator. PyForge automatically discovers `uv`, `.venv`, `poetry`, `conda`, and system interpreters for the open workspace. Switching environments immediately updates:
+### Smart Python Environment Ribbon & Package Viewer
+Located in the bottom-left status bar next to the Git branch indicator. PyForge automatically discovers `uv`, `.venv`, `poetry`, `conda`, and system interpreters for the open workspace. Switch to the **Packages** tab in the popover to filter installed packages or run `pip install` / `uv pip install` directly into the active environment. Switching environments immediately updates:
 - **`basedpyright` LSP** type resolution and autocomplete
-- **Run & `pytest` Console**
+- **Run, Saved Run Configurations & `pytest` Test Explorer**
 - **Visual Python Debugger (`debugpy`)**
 - **Live Python Scratchpad** kernel
-- New **Integrated PTY Terminals** (automatically activates `.venv` after `~/.bashrc`)
+- New **Integrated PTY Terminals** (Linux/macOS `pty` & Windows `pywinpty`)
+
+### Saved Run Configurations, `.env` Loader & `pytest` Test Explorer
+- Click the **Run Configuration** dropdown or sliders button next to **Run** to save named profiles (`file`, `module`, or `pytest`), custom CLI args, working directory, and a `.env` file injected into both Run and Debug sessions.
+- Open the **Test Explorer** (`FlaskConical`) in the Activity Rail to discover `pytest` tests, run all/file/single tests, inspect pass/fail/skip durations, and click any failure to jump directly to the traceback line.
 
 ### Ruff Linting & Formatting
 - Live wavy underlines (`amber` for warnings, `rose` for errors) appear as you type in `.py` files, with hover rule badges (`F401`, `E501`, etc.).
@@ -73,7 +80,7 @@ Located in the bottom-left status bar next to the Git branch indicator. PyForge 
 - Code executes in a persistent Python subprocess kernel — variables persist across cells and appear live in the **Kernel Vars** inspector on the right. Click **Reset Kernel** anytime for a clean slate.
 
 ### Git Workbench (`Ctrl+Shift+G`)
-- Inspect changed & untracked files in **Source Control**, click any file to view its unified diff, stage/unstage per file or all at once, write a commit message (`Ctrl+Enter`), browse **Recent Commits**, or switch/create branches from the status-bar **Branch Switcher**.
+- Inspect changed & untracked files in **Source Control**, click any file to view its **Unified** or **Side-by-Side** diff, stage/unstage per file, per hunk (**Stage Hunk** / **Unstage Hunk**), or all at once, commit (`Ctrl+Enter`), **Pull / Push** with ahead/behind counts, view inline active-line **Git Blame**, browse **Recent Commits**, or switch/create branches from the status-bar **Branch Switcher**.
 
-### Settings & Session Restore (`Ctrl+,`)
-- User preferences (Format-on-Save, Auto-Save + delay, Font Size, Dark/Light Theme) and per-workspace sessions (open tabs, active tab, breakpoints, active sidebar & drawer state) persist automatically in local SQLite.
+### Settings, Keymap Presets & Session Restore (`Ctrl+,`)
+- User preferences (Format-on-Save, Auto-Save + delay, Font Size, Dark/Light & Plugin Themes, **Preset Keymaps** for Default / VS Code / PyCharm / Vim, multi-language LSP servers, auto-update checks, and opt-in local crash reporting) and per-workspace sessions persist automatically in local SQLite.

@@ -159,3 +159,8 @@ A numbered, chronological index of every milestone and feature built in **PyForg
     - **Branch:** `feat/windows-pywinpty`
     - **Commit:** feat(terminal): add cross-platform Windows pywinpty backend support
     - **Contents:** Platform-conditioned `pywinpty` dependency (`sys_platform == 'win32'`) in `pyproject.toml` / `uv.lock`, `_start_windows()` & `_win_read_loop()` in `PtyService`, Windows `write()` / `resize()` / `close()` support, and `test_pty_cross_platform.py`.
+
+31. **`v1.3.0` Docs Refresh & Automated Cross-Platform Release Workflow (`v1.3.0`)**
+    - **Branch:** `chore/release-v1.3.0`
+    - **Commit:** chore(release): update docs for v1.3.0 and add GitHub Release workflow
+    - **Contents:** Updated `README.md` & `docs/user-guide.md` for all `v1.1`–`v1.3` features, bumped versions to `1.3.0` across backend/frontend/Tauri (`uv.lock` synced), and added `.github/workflows/release.yml` for automated Linux, Windows, and macOS Tauri + sidecar releases on `v*` tags.

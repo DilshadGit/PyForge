@@ -336,3 +336,9 @@ Managed with **`cargo`** (`edition = "2021"`, `rust-version = "1.77.2"`).
   - Guarded POSIX-only imports (`fcntl`, `pty`, `termios`) behind `sys.platform != "win32"`.
   - Implemented `_start_windows()` (spawning `powershell.exe` / `COMSPEC` via `winpty.PtyProcess.spawn` with active `.venv` `PATH` and `VIRTUAL_ENV`), `_win_read_loop()`, and Windows `write()`, `resize()`, and `close()` paths.
   - Added mocked cross-platform unit tests in `backend/tests/test_pty_cross_platform.py`.
+
+### Chapter 30: `v1.3.0` Docs Refresh & Automated Cross-Platform Release Workflow (`chore/release-v1.3.0`)
+*Goal: Bring user documentation up to date with `v1.3.0` and automate multi-OS installer releases on GitHub.*
+- **Documentation (`README.md`, `docs/user-guide.md`):** Documented Test Explorer, Run Configs + `.env`, Git Pull/Push/Hunks/Blame/Side-by-Side Diff, Env Package Viewer, Preset Keymaps, Plugin Installer/Widgets/Hooks/Themes, 9-language highlighting, and Windows `pywinpty` support.
+- **Release Automation (`.github/workflows/release.yml`):** Added a `v*` tag-triggered GitHub Actions matrix (`ubuntu-latest`, `windows-latest`, `macos-latest`) building the PyInstaller sidecar + Tauri v2 installers via `tauri-apps/tauri-action@v0` into a draft GitHub Release.
+- **Version Alignment (`1.3.0`):** Bumped `backend/pyforge/__init__.py`, `backend/pyproject.toml`, `backend/uv.lock`, `frontend/package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json` to `1.3.0`.
