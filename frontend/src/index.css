@@ -226,3 +226,8 @@ body,
   background-color: rgba(245, 158, 11, 0.16) !important;
   box-shadow: inset 2px 0 0 #f59e0b;
 }
+
+.cm-forge-spell {
+  text-decoration: underline dotted #38bdf8;
+  text-underline-offset: 3px;
+}

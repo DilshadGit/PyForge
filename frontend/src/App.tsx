@@ -986,6 +986,7 @@ export function App() {
   }, []);
 
   const [fixingRuff, setFixingRuff] = useState(false);
+  const [spellCheckEnabled, setSpellCheckEnabled] = useState(true);
 
   const handleFormatActive = useCallback(async () => {
     if (!activeTab || !isPythonPath(activeTab.path)) return;
@@ -2124,6 +2125,18 @@ export function App() {
         run: () => setWorkspaceModalOpen(true),
       },
       {
+        id: "editor.toggleSpellCheck",
+        category: "Editor",
+        label: `Spell Check: ${spellCheckEnabled ? "Disable" : "Enable"}`,
+        run: () => {
+          setSpellCheckEnabled((prev) => {
+            const next = !prev;
+            notify(`Spell Check ${next ? "enabled" : "disabled"}`);
+            return next;
+          });
+        },
+      },
+      {
         id: "app.checkUpdates",
         category: "PyForge",
         label: "Check for Updates",
@@ -2160,6 +2173,7 @@ export function App() {
       handleInstallUpdate,
       updateInfo,
       installingUpdate,
+      spellCheckEnabled,
       handleGitStage,
       handleScratchpadReset,
       handleReloadPlugins,
@@ -2759,6 +2773,7 @@ export function App() {
                     diagnostics={diagnosticsByPath[primaryTab.path] ?? []}
                     blameLines={blameByPath[primaryTab.path] ?? []}
                     keymapPreset={userSettings.keymap_preset}
+                    spellCheckEnabled={spellCheckEnabled}
                     breakpoints={breakpointsByPath[primaryTab.path] ?? []}
                     activeDebugLine={
                       debugSession?.status === "paused"
@@ -2888,6 +2903,7 @@ export function App() {
                       diagnostics={diagnosticsByPath[secondaryTab.path] ?? []}
                       blameLines={blameByPath[secondaryTab.path] ?? []}
                       keymapPreset={userSettings.keymap_preset}
+                      spellCheckEnabled={spellCheckEnabled}
                       breakpoints={breakpointsByPath[secondaryTab.path] ?? []}
                       activeDebugLine={
                         debugSession?.status === "paused"

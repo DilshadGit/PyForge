@@ -23,6 +23,7 @@ import { gitBlameExtension, setGitBlameEffect } from "./gitBlame";
 import { keymapForPreset } from "./keymaps";
 import { createPythonLspExtension } from "./pythonLspExtension";
 import { ruffDiagnosticsExtension, setRuffDiagnosticsEffect } from "./ruffDiagnostics";
+import { createSpellCheckExtension } from "./spellCheck";
 
 export interface EditorJumpTarget {
   line: number;
@@ -39,6 +40,7 @@ interface CodeEditorProps {
   activeDebugLine?: number | null;
   jumpTarget?: EditorJumpTarget | null;
   keymapPreset?: KeymapPreset;
+  spellCheckEnabled?: boolean;
   lspClient?: PythonLspClient | null;
   onToggleBreakpoint?: (line: number) => void;
   onNavigateDefinition?: (target: LspDefinitionTarget) => void;
@@ -146,6 +148,7 @@ export function CodeEditor({
   activeDebugLine = null,
   jumpTarget = null,
   keymapPreset = "default",
+  spellCheckEnabled = true,
   lspClient = null,
   onToggleBreakpoint,
   onNavigateDefinition,
@@ -161,6 +164,7 @@ export function CodeEditor({
   const viewRef = useRef<EditorView | null>(null);
   const langCompartmentRef = useRef(new Compartment());
   const keymapCompartmentRef = useRef(new Compartment());
+  const spellCompartmentRef = useRef(new Compartment());
   const lastSyncedValueRef = useRef<string>(value);
 
   const callbacksRef = useRef({
@@ -251,6 +255,9 @@ export function CodeEditor({
       gitBlameExtension,
       keymapCompartmentRef.current.of(keymapForPreset(keymapPreset)),
       langCompartmentRef.current.of(languageForPath(filePath)),
+      spellCompartmentRef.current.of(
+        spellCheckEnabled ? createSpellCheckExtension(filePath) : [],
+      ),
       shortcuts,
       updateListener,
     );
@@ -327,6 +334,16 @@ export function CodeEditor({
       effects: setGitBlameEffect.of(blameLines),
     });
   }, [blameLines, filePath]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({
+      effects: spellCompartmentRef.current.reconfigure(
+        spellCheckEnabled ? createSpellCheckExtension(filePath) : [],
+      ),
+    });
+  }, [spellCheckEnabled, filePath]);
 
   useEffect(() => {
     const view = viewRef.current;
