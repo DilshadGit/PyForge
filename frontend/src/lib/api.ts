@@ -30,6 +30,7 @@ import type {
   PluginLifecycleEventResponse,
   PluginStatusWidget,
   PluginTheme,
+  ProjectTemplateInfo,
   PytestDiscoverResponse,
   PytestRunResponse,
   PythonEnvInfo,
@@ -49,6 +50,8 @@ import type {
   TerminalSessionInfo,
   UpdateCheckResponse,
   UserSettings,
+  WorkspaceCreateRequest,
+  WorkspaceCreateResponse,
   WorkspaceInfo,
   WorkspaceSessionState,
 } from "./types";
@@ -127,6 +130,14 @@ export const pyforgeApi = {
     request<WorkspaceInfo>("/api/workspace/open", {
       method: "POST",
       body: JSON.stringify({ path }),
+    }),
+
+  listProjectTemplates: () => request<ProjectTemplateInfo[]>("/api/workspace/templates"),
+
+  createWorkspace: (payload: WorkspaceCreateRequest) =>
+    request<WorkspaceCreateResponse>("/api/workspace/create", {
+      method: "POST",
+      body: JSON.stringify(payload),
     }),
 
   currentWorkspace: () => request<WorkspaceInfo | null>("/api/workspace/current"),

@@ -497,3 +497,41 @@ export interface PytestRunResponse {
   results: PytestTestCase[];
   raw_output: string;
 }
+
+export type ProjectFrameworkId =
+  | "python"
+  | "fastapi"
+  | "flask"
+  | "django"
+  | "typer"
+  | "datascience";
+
+export interface ProjectTemplateInfo {
+  id: ProjectFrameworkId;
+  name: string;
+  description: string;
+  packages: string[];
+  entry_file: string;
+}
+
+export interface WorkspaceCreateRequest {
+  parent_dir: string;
+  name: string;
+  framework: ProjectFrameworkId;
+  create_venv: boolean;
+  upgrade_pip: boolean;
+  install_framework_deps: boolean;
+  create_readme: boolean;
+  create_gitignore: boolean;
+  init_git: boolean;
+  create_github_repo: boolean;
+  github_private: boolean;
+  github_remote_url?: string | null;
+}
+
+export interface WorkspaceCreateResponse {
+  workspace: WorkspaceInfo;
+  created_files: string[];
+  steps: string[];
+  warnings: string[];
+}

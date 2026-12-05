@@ -17,6 +17,7 @@ from pyforge.services.fs_service import FileSystemService
 from pyforge.services.git_service import GitService
 from pyforge.services.lsp_manager import LspManager
 from pyforge.services.plugin_service import PluginService
+from pyforge.services.project_scaffold_service import ProjectScaffoldService
 from pyforge.services.pty_service import PtyService
 from pyforge.services.ruff_service import RuffService
 from pyforge.services.run_service import RunService
@@ -38,6 +39,7 @@ class AppState:
         self.events = EventHub()
         self.watcher = WorkspaceWatcher(self.events)
         self.envs = EnvironmentService()
+        self.scaffold = ProjectScaffoldService()
         self.runner = RunService(self.fs)
         self.test_explorer = TestExplorerService(self.fs)
         self.ruff = RuffService(self.fs)

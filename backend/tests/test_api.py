@@ -831,3 +831,41 @@ def test_user_settings_and_workspace_session_persistence(tmp_path: Path) -> None
         assert data["breakpoints"] == {"a.py": [3, 12]}
         assert data["sidebar_view"] == "git"
         assert data["drawer_tab"] == "scratchpad"
+
+
+def test_workspace_templates_and_create(tmp_path: Path) -> None:
+    headers = {"Authorization": "Bearer wiz-tok"}
+    parent = tmp_path / "projects"
+    parent.mkdir()
+
+    with _make_client(tmp_path, token="wiz-tok") as client:
+        tpl_res = client.get("/api/workspace/templates", headers=headers)
+        assert tpl_res.status_code == 200
+        tpl_ids = {t["id"] for t in tpl_res.json()}
+        assert {"python", "fastapi", "flask", "django", "typer", "datascience"}.issubset(tpl_ids)
+
+        create_res = client.post(
+            "/api/workspace/create",
+            json={
+                "parent_dir": str(parent),
+                "name": "demo_api",
+                "framework": "fastapi",
+                "create_venv": False,
+                "upgrade_pip": False,
+                "install_framework_deps": False,
+                "create_readme": True,
+                "create_gitignore": True,
+                "init_git": True,
+            },
+            headers=headers,
+        )
+        assert create_res.status_code == 200
+        body = create_res.json()
+        project_dir = parent / "demo_api"
+        assert body["workspace"]["name"] == "demo_api"
+        assert (project_dir / "main.py").exists()
+        assert (project_dir / "tests" / "test_main.py").exists()
+        assert (project_dir / "README.md").exists()
+        assert (project_dir / ".gitignore").exists()
+        assert (project_dir / "pyproject.toml").exists()
+        assert (project_dir / ".git").exists()

@@ -646,3 +646,36 @@ class PytestRunResponse(BaseModel):
     duration_ms: float = 0.0
     results: list[PytestTestCase] = Field(default_factory=list)
     raw_output: str = ""
+
+
+ProjectFrameworkId = Literal["python", "fastapi", "flask", "django", "typer", "datascience"]
+
+
+class ProjectTemplateInfo(BaseModel):
+    id: ProjectFrameworkId
+    name: str
+    description: str
+    packages: list[str] = Field(default_factory=list)
+    entry_file: str
+
+
+class WorkspaceCreateRequest(BaseModel):
+    parent_dir: str = Field(..., min_length=1)
+    name: str = Field(..., min_length=1, max_length=120)
+    framework: ProjectFrameworkId = "python"
+    create_venv: bool = True
+    upgrade_pip: bool = True
+    install_framework_deps: bool = True
+    create_readme: bool = True
+    create_gitignore: bool = True
+    init_git: bool = True
+    create_github_repo: bool = False
+    github_private: bool = True
+    github_remote_url: str | None = None
+
+
+class WorkspaceCreateResponse(BaseModel):
+    workspace: WorkspaceInfo
+    created_files: list[str] = Field(default_factory=list)
+    steps: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)

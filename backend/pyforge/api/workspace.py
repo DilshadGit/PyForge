@@ -5,7 +5,15 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from pyforge.api.deps import AppState, get_state, verify_token
-from pyforge.schemas import RecentWorkspace, WorkspaceInfo, WorkspaceOpenRequest
+from pyforge.schemas import (
+    ProjectTemplateInfo,
+    RecentWorkspace,
+    WorkspaceCreateRequest,
+    WorkspaceCreateResponse,
+    WorkspaceInfo,
+    WorkspaceOpenRequest,
+)
+from pyforge.services.project_scaffold_service import ProjectScaffoldError
 
 router = APIRouter(
     prefix="/api/workspace",
@@ -14,18 +22,7 @@ router = APIRouter(
 )
 
 
-@router.post("/open", response_model=WorkspaceInfo)
-async def open_workspace(
-    body: WorkspaceOpenRequest,
-    state: AppState = Depends(get_state),
-) -> WorkspaceInfo:
-    target = Path(body.path).expanduser().resolve()
-    if not target.exists() or not target.is_dir():
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Workspace directory not found: {body.path}",
-        )
-
+async def _activate_workspace(state: AppState, target: Path) -> WorkspaceInfo:
     state.workspace_root = target
     state.store.record_workspace(target)
     await state.lsp.reset_workspace()
@@ -43,6 +40,46 @@ async def open_workspace(
         {"path": str(target), "name": target.name, "active_env": active},
     )
     return WorkspaceInfo(path=str(target), name=target.name, active_env=active)
+
+
+@router.get("/templates", response_model=list[ProjectTemplateInfo])
+async def list_project_templates(
+    state: AppState = Depends(get_state),
+) -> list[ProjectTemplateInfo]:
+    return state.scaffold.list_templates()
+
+
+@router.post("/create", response_model=WorkspaceCreateResponse)
+async def create_workspace(
+    body: WorkspaceCreateRequest,
+    state: AppState = Depends(get_state),
+) -> WorkspaceCreateResponse:
+    try:
+        target, created_files, steps, warnings = await state.scaffold.create_project(body)
+    except ProjectScaffoldError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+    workspace_info = await _activate_workspace(state, target)
+    return WorkspaceCreateResponse(
+        workspace=workspace_info,
+        created_files=created_files,
+        steps=steps,
+        warnings=warnings,
+    )
+
+
+@router.post("/open", response_model=WorkspaceInfo)
+async def open_workspace(
+    body: WorkspaceOpenRequest,
+    state: AppState = Depends(get_state),
+) -> WorkspaceInfo:
+    target = Path(body.path).expanduser().resolve()
+    if not target.exists() or not target.is_dir():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Workspace directory not found: {body.path}",
+        )
+    return await _activate_workspace(state, target)
 
 
 @router.get("/current", response_model=WorkspaceInfo | None)

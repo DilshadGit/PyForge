@@ -41,6 +41,7 @@ import { type ScratchpadEntry } from "./features/scratchpad/ScratchpadPanel";
 import { SearchPanel } from "./features/search/SearchPanel";
 import { SettingsModal } from "./features/settings/SettingsModal";
 import { BottomDrawer, type BottomDrawerTab } from "./features/terminal/BottomDrawer";
+import { NewProjectModal } from "./features/workspace/NewProjectModal";
 import { WorkspaceModal } from "./features/workspace/WorkspaceModal";
 import { buildWsUrl, pyforgeApi } from "./lib/api";
 import {
@@ -167,6 +168,7 @@ export function App() {
   const [runSession, setRunSession] = useState<RunSessionInfo | null>(null);
   const [outputChunks, setOutputChunks] = useState<OutputChunk[]>([]);
   const [workspaceModalOpen, setWorkspaceModalOpen] = useState(false);
+  const [newProjectModalOpen, setNewProjectModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [userSettings, setUserSettings] = useState<UserSettings>(DEFAULT_USER_SETTINGS);
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResponse | null>(null);
@@ -2102,6 +2104,12 @@ export function App() {
           })),
         ),
       {
+        id: "workspace.new",
+        category: "Workspace",
+        label: "New Python Project Wizard...",
+        run: () => setNewProjectModalOpen(true),
+      },
+      {
         id: "workspace.open",
         category: "Workspace",
         label: "Open Project Folder...",
@@ -2746,8 +2754,15 @@ export function App() {
                     <div className="mt-6 flex items-center gap-2.5">
                       <button
                         type="button"
-                        onClick={() => setWorkspaceModalOpen(true)}
+                        onClick={() => setNewProjectModalOpen(true)}
                         className="px-4 py-2 rounded-md bg-amber-500 text-[#0F1115] text-xs font-semibold hover:bg-amber-400 transition-colors"
+                      >
+                        New Project
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setWorkspaceModalOpen(true)}
+                        className="px-4 py-2 rounded-md border border-[#2B3347] bg-[#181C26] text-[#D5DCEB] text-xs hover:border-amber-500/50 transition-colors"
                       >
                         Open Project Folder
                       </button>
@@ -3027,6 +3042,25 @@ export function App() {
         currentPath={workspace?.path ?? null}
         onClose={() => setWorkspaceModalOpen(false)}
         onOpenPath={handleOpenWorkspace}
+      />
+
+      <NewProjectModal
+        isOpen={newProjectModalOpen}
+        defaultParentDir={
+          workspace?.path ? workspace.path.split("/").slice(0, -1).join("/") || "/" : null
+        }
+        onClose={() => setNewProjectModalOpen(false)}
+        onCreated={async (res, entryFile) => {
+          setTabs([]);
+          setActivePath(null);
+          await refreshMetadata();
+          await handleOpenFile(entryFile);
+          if (res.warnings.length > 0) {
+            notify(`Created ${res.workspace.name} (${res.warnings[0]})`, true);
+          } else {
+            notify(`Created ${res.workspace.name}`);
+          }
+        }}
       />
 
       <CommandForge
