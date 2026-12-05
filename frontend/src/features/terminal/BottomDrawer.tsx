@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import type { LspReferenceLocation } from "../../lib/lspClient";
 import type { RunSessionInfo, ScratchpadVar } from "../../lib/types";
 import { ReferencesPanel } from "../lsp/ReferencesPanel";
-import type { OutputChunk } from "../runner/RunConsole";
+import { type OutputChunk, RunErrorAlert } from "../runner/RunConsole";
 import { type ScratchpadEntry, ScratchpadPanel } from "../scratchpad/ScratchpadPanel";
 import { PtyTerminal } from "./PtyTerminal";
 
@@ -199,32 +199,31 @@ export function BottomDrawer({
       </div>
 
       {/* Run Console Pane */}
-      <div
-        className={`${
-          activeTab === "run" ? "flex-1" : "hidden"
-        } overflow-y-auto px-3 py-2 font-mono-code text-xs leading-5 whitespace-pre-wrap`}
-      >
-        {runChunks.length === 0 ? (
-          <span className="text-[#5F6A82]">
-            Click Run (or press Ctrl+Enter) on any Python file to stream live output here.
-          </span>
-        ) : (
-          runChunks.map((chunk) => (
-            <span
-              key={chunk.id}
-              className={
-                chunk.stream === "stderr"
-                  ? "text-rose-400"
-                  : chunk.stream === "system"
-                    ? "text-amber-300/80"
-                    : "text-[#DDE3F0]"
-              }
-            >
-              {chunk.text}
+      <div className={activeTab === "run" ? "flex-1 min-h-0 flex flex-col" : "hidden"}>
+        <RunErrorAlert session={runSession} chunks={runChunks} />
+        <div className="flex-1 overflow-y-auto px-3 py-2 font-mono-code text-xs leading-5 whitespace-pre-wrap">
+          {runChunks.length === 0 ? (
+            <span className="text-[#5F6A82]">
+              Click Run (or press Ctrl+Enter) on any Python file to stream live output here.
             </span>
-          ))
-        )}
-        <div ref={runBottomRef} />
+          ) : (
+            runChunks.map((chunk) => (
+              <span
+                key={chunk.id}
+                className={
+                  chunk.stream === "stderr"
+                    ? "text-rose-400"
+                    : chunk.stream === "system"
+                      ? "text-amber-300/80"
+                      : "text-[#DDE3F0]"
+                }
+              >
+                {chunk.text}
+              </span>
+            ))
+          )}
+          <div ref={runBottomRef} />
+        </div>
       </div>
 
       {/* Live Python Scratchpad Pane */}

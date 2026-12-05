@@ -2123,6 +2123,19 @@ export function App() {
         label: "Open Project Folder...",
         run: () => setWorkspaceModalOpen(true),
       },
+      {
+        id: "app.checkUpdates",
+        category: "PyForge",
+        label: "Check for Updates",
+        run: () => void handleCheckUpdates(true),
+      },
+      {
+        id: "app.upgrade",
+        category: "PyForge",
+        label: "Upgrade & Restart PyForge",
+        disabled: !updateInfo?.update_available || installingUpdate,
+        run: () => void handleInstallUpdate(),
+      },
     ],
     [
       activeTab,
@@ -2143,6 +2156,10 @@ export function App() {
       handleStartDebug,
       handleRestartDebug,
       handleDebugAction,
+      handleCheckUpdates,
+      handleInstallUpdate,
+      updateInfo,
+      installingUpdate,
       handleGitStage,
       handleScratchpadReset,
       handleReloadPlugins,
@@ -3039,11 +3056,16 @@ export function App() {
           {updateInfo?.update_available && updateInfo.latest_version && (
             <button
               type="button"
-              onClick={() => setSettingsModalOpen(true)}
-              className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[10px] font-medium hover:bg-amber-500/30"
-              title={`PyForge v${updateInfo.latest_version} is available`}
+              disabled={installingUpdate}
+              onClick={() => void handleInstallUpdate()}
+              className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[10px] font-medium hover:bg-amber-500/30 disabled:opacity-50"
+              title={`Click to upgrade to PyForge v${updateInfo.latest_version}`}
             >
-              Update v{updateInfo.latest_version}
+              {installingUpdate
+                ? updateProgress !== null
+                  ? `Installing ${updateProgress}%...`
+                  : "Downloading..."
+                : `Upgrade to v${updateInfo.latest_version}`}
             </button>
           )}
         </div>
