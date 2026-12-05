@@ -204,17 +204,24 @@ A numbered, chronological index of every milestone and feature built in **PyForg
     - **Contents:** Created safe React-rendered `MarkdownPreview.tsx` (headings, fenced code blocks, tables, task lists, blockquotes, inline formatting, and clickable relative `.md` links that open inside PyForge), wired `Ctrl+Shift+V`, tab-bar **Preview** button, and Command Forge action in `App.tsx`, and added `MarkdownPreview.test.tsx`.
 
 40. **Editor Breadcrumbs, Go-to-Line, Workspace Ruff Fix, `requirements.txt` Export & AI Traceback Explainer (`v1.5.0`)**
-    - **Branch:** `feat/markdown-preview` (expanded for `v1.5.0` release)
+    - **Branch:** `feat/markdown-preview` (merged to `main` at `87c7879`)
+    - **Commit:** `feat(v1.5): add Markdown Preview, Breadcrumbs, Ctrl+G, Workspace Ruff Fix, requirements.txt Export, and AI Explainer`
     - **Contents:** Added `EditorBreadcrumbs.tsx` (`extractPythonSymbolTrail` + `Ctrl+G` Go-to-Line modal + `EditorBreadcrumbs.test.ts`); added `POST /api/ruff/workspace-check`, `POST /api/ruff/workspace-fix`, `POST /api/envs/export-requirements` (+ Export button in `PackagesPanel.tsx`), and `POST /api/ai/explain` (`ai_service.py` for local Ollama / OpenAI-compatible APIs + **Explain (AI)** button in `RunErrorAlert` & `AiExplainModal.tsx`), with backend tests in `test_v15_features.py`.
+
+41. **`v1.5.0` Release Preparation (`v1.5.0`)**
+    - **Branch:** `chore/release-v1.5.0`
+    - **Contents:** Bumped versions to `1.5.0` across `backend/`, `frontend/`, and `src-tauri/` (`uv.lock` & `Cargo.lock` synced), updated `README.md` with `v1.5.0` highlights, and verified full backend/frontend/Rust checks.
 
 ---
 
-## Where We Stopped (`v1.5.0` Feature-Complete)
+## Where We Stopped (`v1.5.0` Ready to Tag)
 
 - **Completed for `v1.5.0`:**
-  - [x] **Markdown Live Preview (`Ctrl+Shift+V`)** (`MarkdownPreview.tsx`)
-  - [x] **Editor Breadcrumbs & Go-to-Line (`Ctrl+G`)** (`EditorBreadcrumbs.tsx`)
-  - [x] **Workspace-Wide Ruff Check / Fix All & `requirements.txt` Export** (`/api/ruff/workspace-*`, `/api/envs/export-requirements`)
-  - [x] **Local AI / Traceback Explainer** (`/api/ai/explain`, `AiExplainModal.tsx`)
-- **Next:**
-  1. Commit & merge into `main`, bump to `1.5.0` when ready to release, and rebuild local `.deb`.
+  - [x] **Markdown Live Preview (`Ctrl+Shift+V`)**
+  - [x] **Editor Breadcrumbs & Go-to-Line (`Ctrl+G`)**
+  - [x] **Workspace-Wide Ruff Check / Fix All & `requirements.txt` Export**
+  - [x] **Local AI / Traceback Explainer**
+  - [x] **`v1.5.0` Version Bump & Docs** (`chore/release-v1.5.0`)
+- **Final Release Steps:**
+  1. Commit & merge `chore/release-v1.5.0` into `main`.
+  2. Tag `v1.5.0` (`git tag v1.5.0 && git push origin main v1.5.0`) and rebuild local `PyForge_1.5.0_amd64.deb`.

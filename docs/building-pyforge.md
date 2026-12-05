@@ -410,3 +410,8 @@ Managed with **`cargo`** (`edition = "2021"`, `rust-version = "1.77.2"`).
   - Added `POST /api/ruff/workspace-check`, `POST /api/ruff/workspace-fix`, and `POST /api/envs/export-requirements` with Command Forge actions and an **Export `requirements.txt`** button in `PackagesPanel.tsx`.
 - **AI Traceback Explainer (`services/ai_service.py`, `api/ai.py`, `main.py`, `RunConsole.tsx`, `BottomDrawer.tsx`, `AiExplainModal.tsx`, `tests/test_v15_features.py`):**
   - Added `POST /api/ai/explain` supporting local Ollama (`http://127.0.0.1:11434`) and OpenAI-compatible endpoints, plus an **Explain (AI)** button in `RunErrorAlert` and `AiExplainModal.tsx`.
+
+### Chapter 40: `v1.5.0` Release Preparation (`chore/release-v1.5.0`)
+*Goal: Align all package versions to `1.5.0`, refresh `README.md`, and verify the full cross-stack test suite before tagging.*
+- **Version Alignment (`1.5.0`):** Bumped `backend/pyforge/__init__.py`, `backend/pyproject.toml`, `backend/uv.lock`, `frontend/package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, and `src-tauri/tauri.conf.json` to `1.5.0`.
+- **Documentation:** Updated `README.md` (`v1.5.0` features), `docs/build-log.md`, and `docs/building-pyforge.md`.
