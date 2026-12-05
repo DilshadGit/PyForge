@@ -1,21 +1,26 @@
-"""Cross-session Linux PTY terminal manager with automatic Python venv activation."""
+"""Cross-platform PTY terminal manager (Linux/macOS pty & Windows pywinpty) with venv activation."""
 
 from __future__ import annotations
 
 import asyncio
 import codecs
 import contextlib
-import fcntl
+import importlib
 import os
-import pty
+import shutil
 import signal
 import struct
+import sys
 import tempfile
-import termios
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
+
+if sys.platform != "win32":
+    import fcntl
+    import pty
+    import termios
 
 from pyforge.schemas import TerminalSessionInfo, TerminalStartRequest
 from pyforge.services.fs_service import FileSystemService
@@ -25,6 +30,8 @@ MAX_PTY_SESSIONS = 20
 
 
 def _set_pty_winsize(fd: int, rows: int, cols: int) -> None:
+    if sys.platform == "win32":
+        return
     packed = struct.pack("HHHH", rows, cols, 0, 0)
     with contextlib.suppress(OSError):
         fcntl.ioctl(fd, termios.TIOCSWINSZ, packed)
@@ -51,9 +58,10 @@ class _PtySession:
     cwd: str
     active_env: str | None
     virtual_env: str | None
-    master_fd: int
-    process: asyncio.subprocess.Process
     decoder: codecs.IncrementalDecoder
+    master_fd: int | None = None
+    process: asyncio.subprocess.Process | None = None
+    win_process: Any = None
     status: Literal["running", "exited", "closed"] = "running"
     exit_code: int | None = None
     history: str = ""
@@ -92,10 +100,6 @@ class PtyService:
             if request.cwd
             else workspace_root.resolve()
         )
-        shell = os.environ.get("SHELL") or "/bin/bash"
-        if not Path(shell).exists():
-            shell = "/bin/sh"
-
         env = os.environ.copy()
         env["TERM"] = "xterm-256color"
         env["COLORTERM"] = "truecolor"
@@ -109,6 +113,20 @@ class PtyService:
         if virtual_env:
             env["VIRTUAL_ENV"] = virtual_env
             env["VIRTUAL_ENV_PROMPT"] = f"({Path(virtual_env).name}) "
+
+        if sys.platform == "win32":
+            return await self._start_windows(
+                term_id=term_id,
+                cwd_path=cwd_path,
+                env=env,
+                python_executable=python_executable,
+                virtual_env=virtual_env,
+                request=request,
+            )
+
+        shell = os.environ.get("SHELL") or "/bin/bash"
+        if not Path(shell).exists():
+            shell = "/bin/sh"
 
         shell_args = [shell, "-i"]
         rc_path: Path | None = None
@@ -182,8 +200,85 @@ class PtyService:
         )
         return session.to_info()
 
+    async def _start_windows(
+        self,
+        term_id: str,
+        cwd_path: Path,
+        env: dict[str, str],
+        python_executable: str | None,
+        virtual_env: str | None,
+        request: TerminalStartRequest,
+    ) -> TerminalSessionInfo:
+        try:
+            winpty_mod = importlib.import_module("winpty")
+        except ImportError as exc:
+            raise RuntimeError(
+                "pywinpty is required for integrated terminal support on Windows"
+            ) from exc
+
+        shell = shutil.which("powershell.exe") or os.environ.get("COMSPEC") or "cmd.exe"
+        safe_cols = max(20, min(400, request.cols))
+        safe_rows = max(5, min(200, request.rows))
+        win_proc = winpty_mod.PtyProcess.spawn(
+            [shell],
+            cwd=str(cwd_path),
+            env=env,
+            dimensions=(safe_rows, safe_cols),
+        )
+        session = _PtySession(
+            term_id=term_id,
+            shell=shell,
+            cwd=str(cwd_path),
+            active_env=python_executable,
+            virtual_env=virtual_env,
+            win_process=win_proc,
+            decoder=codecs.getincrementaldecoder("utf-8")("replace"),
+        )
+        self._prune_sessions()
+        self._sessions[term_id] = session
+        session.wait_task = asyncio.create_task(
+            self._win_read_loop(session),
+            name=f"pyforge-winpty-{term_id}",
+        )
+        return session.to_info()
+
+    async def _win_read_loop(self, session: _PtySession) -> None:
+        win_proc = session.win_process
+        try:
+            while session.status == "running":
+                try:
+                    chunk = await asyncio.to_thread(win_proc.read, 4096)
+                except EOFError:
+                    break
+                except OSError:
+                    break
+                if not chunk:
+                    break
+                text = (
+                    chunk
+                    if isinstance(chunk, str)
+                    else session.decoder.decode(chunk, final=False)
+                )
+                if text:
+                    self._publish(session, {"type": "output", "data": text}, append_history=text)
+        except asyncio.CancelledError:
+            return
+        finally:
+            exit_code = getattr(win_proc, "exitstatus", None)
+            session.exit_code = exit_code if isinstance(exit_code, int) else None
+            if session.status == "running":
+                session.status = "exited"
+            self._publish(
+                session,
+                {"type": "exit", "status": session.status, "exit_code": session.exit_code},
+            )
+            for queue in list(session.subscribers):
+                with contextlib.suppress(asyncio.QueueFull):
+                    queue.put_nowait(None)
+            session.subscribers.clear()
+
     def _on_master_readable(self, session: _PtySession) -> None:
-        if session.fd_closed:
+        if session.fd_closed or session.master_fd is None:
             return
         try:
             raw = os.read(session.master_fd, 4096)
@@ -202,7 +297,8 @@ class PtyService:
             self._publish(session, {"type": "output", "data": text}, append_history=text)
 
     def _detach_reader(self, session: _PtySession) -> None:
-        if session.fd_closed:
+        if session.fd_closed or session.master_fd is None:
+            session.fd_closed = True
             return
         loop = asyncio.get_running_loop()
         with contextlib.suppress(Exception):
@@ -231,6 +327,7 @@ class PtyService:
                 queue.put_nowait(event)
 
     async def _wait_for_exit(self, session: _PtySession) -> None:
+        assert session.process is not None
         exit_code = await session.process.wait()
         # Drain any final buffered output briefly
         await asyncio.sleep(0.03)
@@ -253,19 +350,31 @@ class PtyService:
 
     def write(self, term_id: str, data: str) -> None:
         session = self._sessions.get(term_id)
-        if session is None or session.fd_closed or session.status != "running":
+        if session is None or session.status != "running":
+            return
+        if session.win_process is not None:
+            with contextlib.suppress(OSError, EOFError):
+                session.win_process.write(data)
+            return
+        if session.fd_closed or session.master_fd is None:
             return
         with contextlib.suppress(OSError):
             os.write(session.master_fd, data.encode("utf-8"))
 
     def resize(self, term_id: str, cols: int, rows: int) -> None:
         session = self._sessions.get(term_id)
-        if session is None or session.fd_closed or session.status != "running":
+        if session is None or session.status != "running":
             return
         safe_cols = max(20, min(400, cols))
         safe_rows = max(5, min(200, rows))
+        if session.win_process is not None:
+            with contextlib.suppress(OSError):
+                session.win_process.setwinsize(safe_rows, safe_cols)
+            return
+        if session.fd_closed or session.master_fd is None:
+            return
         _set_pty_winsize(session.master_fd, safe_rows, safe_cols)
-        if session.process.returncode is None:
+        if session.process is not None and session.process.returncode is None:
             with contextlib.suppress(OSError):
                 os.killpg(session.process.pid, signal.SIGWINCH)
 
@@ -305,7 +414,10 @@ class PtyService:
             raise KeyError(f"Terminal session not found: {term_id}")
 
         session.status = "closed"
-        if session.process.returncode is None:
+        if session.win_process is not None:
+            with contextlib.suppress(OSError):
+                session.win_process.terminate()
+        elif session.process is not None and session.process.returncode is None:
             with contextlib.suppress(OSError):
                 os.killpg(session.process.pid, signal.SIGHUP)
             try:

@@ -328,3 +328,11 @@ Managed with **`cargo`** (`edition = "2021"`, `rust-version = "1.77.2"`).
   - Added `GET /api/plugins/themes` and `POST /api/plugins/events` with integration tests.
 - **Frontend (`types.ts`, `api.ts`, `SettingsModal.tsx`, `App.tsx`, `App.test.tsx`):**
   - Listed plugin themes in `SettingsModal.tsx` and dispatched `file_open` / `file_save` lifecycle hooks from `App.tsx`.
+
+### Chapter 29: Cross-Platform Windows `pywinpty` Terminal (`feat/windows-pywinpty`)
+*Goal: Support PyForge's integrated terminal on Windows using `pywinpty` alongside Linux/macOS `pty`.*
+- **Packages Added (`backend/pyproject.toml`, `backend/uv.lock`):** `pywinpty>=2.0.14; sys_platform == 'win32'`.
+- **Backend (`services/pty_service.py`, `tests/test_pty_cross_platform.py`):**
+  - Guarded POSIX-only imports (`fcntl`, `pty`, `termios`) behind `sys.platform != "win32"`.
+  - Implemented `_start_windows()` (spawning `powershell.exe` / `COMSPEC` via `winpty.PtyProcess.spawn` with active `.venv` `PATH` and `VIRTUAL_ENV`), `_win_read_loop()`, and Windows `write()`, `resize()`, and `close()` paths.
+  - Added mocked cross-platform unit tests in `backend/tests/test_pty_cross_platform.py`.

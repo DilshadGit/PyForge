@@ -89,7 +89,7 @@ Building an IDE from scratch can become overwhelming if you try to build every f
 - [x] Build the **Python Environment Detector**: auto-discover `uv`, `.venv`, `poetry`, `conda`, and system Python interpreters.
 - [x] Create the **Smart Python Environment Ribbon** in the status bar with 1-click interpreter switching and installed package viewer / `pip install` popover.
 - [x] Implement Run execution (1-click Run active `.py` file / `Ctrl+Enter`, `-m` modules, custom args, saved Run Configurations UI, and `.env` loader).
-- [x] Build **Integrated PTY Terminal** (Linux `pty` backend with job control, `SIGWINCH` resize, automatic `.venv` activation after `~/.bashrc`, streamed over WebSockets to **`xterm.js`** in persistent bottom drawer, `` Ctrl+` ``) *(future: Windows `pywinpty`)*.
+- [x] Build **Integrated PTY Terminal** (Linux/macOS `pty` & Windows `pywinpty` backend with job control, resize, automatic `.venv` activation, streamed over WebSockets to **`xterm.js`** in persistent bottom drawer, `` Ctrl+` ``).
 - [x] Add 1-click **`pytest` Runner** and structured **Test Explorer** sidebar (pass/fail/skip tree + jump-to-traceback).
 
 ### Phase 5: Interactive Debugging (DAP)

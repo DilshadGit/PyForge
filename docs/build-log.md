@@ -154,3 +154,8 @@ A numbered, chronological index of every milestone and feature built in **PyForg
     - **Branch:** `feat/plugin-hooks-themes`
     - **Commit:** feat(plugins): add on_file_open/on_file_save lifecycle hooks and custom plugin themes
     - **Contents:** `PluginTheme` in `plugin_sdk.py`, `GET /api/plugins/themes`, `POST /api/plugins/events`, `PluginService.list_themes()` & `dispatch_lifecycle_event()`, custom plugin themes in `SettingsModal.tsx`, and `file_open`/`file_save` hook dispatch in `App.tsx`.
+
+30. **Windows `pywinpty` Terminal Backend (`v1.3`)**
+    - **Branch:** `feat/windows-pywinpty`
+    - **Commit:** feat(terminal): add cross-platform Windows pywinpty backend support
+    - **Contents:** Platform-conditioned `pywinpty` dependency (`sys_platform == 'win32'`) in `pyproject.toml` / `uv.lock`, `_start_windows()` & `_win_read_loop()` in `PtyService`, Windows `write()` / `resize()` / `close()` support, and `test_pty_cross_platform.py`.

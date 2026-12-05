@@ -9,6 +9,7 @@ dependencies = [
     "fastapi>=0.115.0",
     "pydantic>=2.10.0",
     "pydantic-settings>=2.7.0",
+    "pywinpty>=2.0.14; sys_platform == 'win32'",
     "uvicorn[standard]>=0.34.0",
     "watchfiles>=1.0.0",
 ]
