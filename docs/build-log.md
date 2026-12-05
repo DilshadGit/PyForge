@@ -191,17 +191,27 @@ A numbered, chronological index of every milestone and feature built in **PyForg
     - **Contents:** Made the status-bar `Upgrade to vX.Y.Z` badge trigger 1-click `handleInstallUpdate()` with live download progress, added `Check for Updates` / `Upgrade & Restart PyForge` Command Forge commands, and added `extractRunErrorSummary()` + `RunErrorAlert` banners in `RunConsole.tsx` / `BottomDrawer.tsx`.
 
 37. **Markdown & Python Comment/Docstring Spell Check (`v1.4.0`)**
-    - **Branch:** `feat/spell-check`
+    - **Branch:** `feat/spell-check` (merged to `main` at `325039f`)
+    - **Commit:** `feat(editor): add spell check for Markdown and Python comments/docstrings`
     - **Contents:** Added CodeMirror 6 `spellCheck.ts` (`createSpellCheckExtension`, `findMarkdownSpellingIssues`, `isKnownWord`, `localStorage` custom Ignore dictionary, typo suggestions), `.cm-forge-spell` dotted underline styling, `Compartment` toggle + Command Forge **Spell Check: Enable / Disable** action, and `spellCheck.test.ts`.
+
+38. **`v1.4.0` Release Preparation (`v1.4.0`)**
+    - **Branch:** `chore/release-v1.4.0`
+    - **Contents:** Bumped versions to `1.4.0` across `backend/`, `frontend/`, and `src-tauri/` (`uv.lock` & `Cargo.lock` synced), updated `README.md` with `v1.4.0` highlights, and verified full backend/frontend/Rust checks.
 
 ---
 
-## Where We Stopped (`v1.4.0` Next Steps)
+## Where We Stopped (`v1.4.0` Ready to Tag)
 
-- **Done so far for `v1.4.0`:**
-  - [x] **New Python Project Wizard** (`feat/new-project-wizard`, merged to `main`).
-  - [x] **Python Packages Browser** (`feat/packages-browser`, merged to `main`).
-  - [x] **Direct In-App Upgrade Button & Error Alert Banners** (`feat/upgrade-button-alerts`, merged to `main`).
-  - [x] **Spell Check** (`feat/spell-check`, ready to commit & merge to `main`).
-- **Next to build for `v1.4.0`:**
-  1. **Finalize `v1.4.0` Release:** Bump versions to `1.4.0`, rebuild & upgrade local `.deb`, and push tag `v1.4.0` (after adding `TAURI_SIGNING_PRIVATE_KEY` from `/home/monika/.tauri/pyforge.key` to GitHub Secrets).
+- **Completed for `v1.4.0`:**
+  - [x] **Ruff Auto-Fix & Linux Desktop Rendering Fix** (`feat/ruff-autofix`)
+  - [x] **In-App 1-Click Desktop Upgrade** (`feat/in-app-updater`)
+  - [x] **New Python Project Wizard** (`feat/new-project-wizard`)
+  - [x] **Python Packages Browser** (`feat/packages-browser`)
+  - [x] **Direct In-App Upgrade Button & Error Alert Banners** (`feat/upgrade-button-alerts`)
+  - [x] **Spell Check** (`feat/spell-check`)
+  - [x] **`v1.4.0` Version Bump & Docs** (`chore/release-v1.4.0`)
+- **Final Release Steps:**
+  1. Merge `chore/release-v1.4.0` into `main`.
+  2. Rebuild & upgrade local `.deb` (`PyForge_1.4.0_amd64.deb`).
+  3. Push `v1.4.0` tag (`git tag v1.4.0 && git push origin main v1.4.0`) to trigger signed GitHub Releases.

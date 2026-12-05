@@ -389,3 +389,8 @@ Managed with **`cargo`** (`edition = "2021"`, `rust-version = "1.77.2"`).
   - Built a CodeMirror 6 `ViewPlugin` + `hoverTooltip` extension with English + Python vocabulary, inflection stemming, common typo suggestions (`Use "..."`), and a persistent **Ignore** list (`localStorage`).
   - Scoped `.md`/`.mdx`/`.txt` checks to prose (skipping fenced code blocks, inline code, and URLs) and `.py`/`.pyi` checks via `syntaxTree` to comments and multi-word strings/docstrings.
   - Added `.cm-forge-spell` styling, `Compartment` toggle in `CodeEditor.tsx`, **Spell Check: Enable / Disable** in Command Forge, and unit tests in `spellCheck.test.ts`.
+
+### Chapter 37: `v1.4.0` Release Preparation (`chore/release-v1.4.0`)
+*Goal: Align all package versions to `1.4.0`, refresh `README.md`, and verify the full cross-stack test suite before tagging.*
+- **Version Alignment (`1.4.0`):** Bumped `backend/pyforge/__init__.py`, `backend/pyproject.toml`, `backend/uv.lock`, `frontend/package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, and `src-tauri/tauri.conf.json` to `1.4.0`.
+- **Documentation:** Updated `README.md` (`v1.4.0` features), `docs/build-log.md`, and `docs/building-pyforge.md`.

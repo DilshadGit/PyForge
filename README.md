@@ -2,22 +2,22 @@
 
 An original, Python-first Code Editor & IDE built with a decoupled **Python (FastAPI)** core engine, a **React + TypeScript + CodeMirror 6** Minimal Forge UI, and a **Tauri v2** native desktop shell.
 
-## Key Features Built (`v1.3.0`)
+## Key Features Built (`v1.4.0`)
 
-- **Minimal Forge Editor:** CodeMirror 6 with multi-tab & split-pane editing, syntax highlighting for Python, JSON, Markdown, TOML, YAML, HTML, CSS, JavaScript, and TypeScript, Minimal Forge Dark/Light & plugin themes, Preset Keymaps (Default, VS Code, PyCharm, Vim), Auto-Save, and per-workspace Session Restore.
-- **Python & Multi-Language Intelligence:** `basedpyright` LSP (autocomplete, hover type cards, `F12` Go to Definition, `Shift+F12` Find All References, `F2` Rename Symbol), configurable multi-language LSPs (TypeScript, Rust, Go, C/C++, custom), and live **Ruff** lint squiggles & Format-on-Save.
-- **Smart Python Environment Ribbon:** Auto-discovers `uv`, `.venv`, `poetry`, `conda`, and system interpreters, plus an **Installed Packages** viewer & `pip`/`uv pip` installer popover.
-- **Execution, Test Explorer & Live Lab:** Saved **Run Configurations** with `.env` loader, structured **`pytest` Test Explorer** with jump-to-traceback, persistent **Live Python Scratchpad** (`Shift+Enter` `# %%` cells + Kernel Vars), and cross-platform **Integrated PTY Terminal** (Linux/macOS `pty` & Windows `pywinpty` → `xterm.js`, `` Ctrl+` ``).
+- **Minimal Forge Editor:** CodeMirror 6 with multi-tab & split-pane editing, syntax highlighting for Python, JSON, Markdown, TOML, YAML, HTML, CSS, JavaScript, and TypeScript, Minimal Forge Dark/Light & plugin themes, Preset Keymaps (Default, VS Code, PyCharm, Vim), Spell Check (Markdown & Python comments/docstrings), Auto-Save, and per-workspace Session Restore.
+- **Python & Multi-Language Intelligence:** `basedpyright` LSP (autocomplete, hover type cards, `F12` Go to Definition, `Shift+F12` Find All References, `F2` Rename Symbol), configurable multi-language LSPs (TypeScript, Rust, Go, C/C++, custom), and live **Ruff** lint squiggles, **Fix All** auto-fix, & Format-on-Save.
+- **New Python Project Wizard & Packages Browser:** Create Python projects from 6 framework templates (Plain Python, FastAPI, Flask, Django, Typer CLI, Data Science) with auto `.venv`, latest `pip`, `README.md`/`.gitignore`, and Git/GitHub setup; browse, install, upgrade, and uninstall Python libraries from the **Python Packages** Activity Rail view or **Environment Ribbon**.
+- **Execution, Test Explorer & Live Lab:** Saved **Run Configurations** with `.env` loader, Run Console error alert banners, structured **`pytest` Test Explorer** with jump-to-traceback, persistent **Live Python Scratchpad** (`Shift+Enter` `# %%` cells + Kernel Vars), and cross-platform **Integrated PTY Terminal** (Linux/macOS `pty` & Windows `pywinpty` → `xterm.js`, `` Ctrl+` ``).
 - **Visual Python Debugger:** `debugpy` (DAP) with clickable breakpoint gutter (`F9`), conditional breakpoints & logpoints, stepping (`F5`/`F10`/`F11`), Debug Restart (`Ctrl+Shift+F5`), Call Stack, Locals/Globals, and Watch/Evaluate.
 - **Git Workbench:** Source Control sidebar (`Ctrl+Shift+G`), Unified & Side-by-Side Diff Viewer, file & per-hunk stage/unstage, commit composer, Pull/Push, inline active-line Git Blame, Recent Commits, and Branch Switcher.
-- **Command Forge, Plugins & Diagnostics:** `Ctrl+P` / `Ctrl+Shift+P` palette, `v1.0` Python Plugin SDK (`plugin.toml`, `.zip`/URL installer, status-bar widgets, custom themes, `on_file_open`/`on_file_save` hooks) with 3 built-in plugins, opt-in crash logs, and GitHub Releases update checks.
+- **Command Forge, Plugins & In-App Updater:** `Ctrl+P` / `Ctrl+Shift+P` palette, `v1.0` Python Plugin SDK (`plugin.toml`, `.zip`/URL installer, status-bar widgets, custom themes, `on_file_open`/`on_file_save` hooks) with 3 built-in plugins, opt-in crash logs, and signed GitHub Releases 1-click **Upgrade & Restart**.
 
 ## Documentation
 
 - [Installation Guide](docs/install-pyforge.md) — Installing on Linux, Windows, macOS, or running in dev mode
 - [User Guide](docs/user-guide.md) — Quick start, keyboard shortcuts, and workflows
 - [Commands Reference](docs/Command.md) — Dev mode, Tauri desktop, packaging, and test/benchmark commands
-- [Build Log & Branch History](docs/build-log.md) — Chronological index of Steps 1–31
+- [Build Log & Branch History](docs/build-log.md) — Chronological index of Steps 1–38
 - [Desktop Build Guide (Tauri v2)](docs/desktop-build.md) — Installing Rust/WebKitGTK and building native `.deb`, `.AppImage`, `.msi`, & `.dmg` apps
 - [Plugin Developer Guide](docs/plugin-development.md) — Authoring Python plugins with `plugin.toml` & `pyforge.plugin_sdk`
 - [Roadmap & Progress](docs/roadmap.md) — Phase 0–8 checklist and milestone history
