@@ -120,6 +120,23 @@ function languageLabel(path: string | null): string {
   if (lower.endsWith(".json")) return "JSON";
   if (lower.endsWith(".md") || lower.endsWith(".markdown")) return "Markdown";
   if (lower.endsWith(".toml")) return "TOML";
+  if (lower.endsWith(".yaml") || lower.endsWith(".yml")) return "YAML";
+  if (
+    lower.endsWith(".ts") ||
+    lower.endsWith(".tsx") ||
+    lower.endsWith(".mts") ||
+    lower.endsWith(".cts")
+  ) {
+    return "TypeScript";
+  }
+  if (
+    lower.endsWith(".js") ||
+    lower.endsWith(".jsx") ||
+    lower.endsWith(".mjs") ||
+    lower.endsWith(".cjs")
+  ) {
+    return "JavaScript";
+  }
   return "Text";
 }
 

@@ -32,12 +32,14 @@ export default defineConfig(({ mode }) => {
             if (id.includes("@xterm/")) return "vendor-xterm";
             if (
               id.includes("@codemirror/lang-") ||
+              id.includes("@codemirror/legacy-modes") ||
               id.includes("@lezer/python") ||
               id.includes("@lezer/json") ||
               id.includes("@lezer/markdown") ||
               id.includes("@lezer/html") ||
               id.includes("@lezer/css") ||
-              id.includes("@lezer/javascript")
+              id.includes("@lezer/javascript") ||
+              id.includes("@lezer/yaml")
             ) {
               return "vendor-codemirror-langs";
             }

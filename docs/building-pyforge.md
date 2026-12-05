@@ -267,3 +267,10 @@ Managed with **`cargo`** (`edition = "2021"`, `rust-version = "1.77.2"`).
 - **Frontend (`types.ts`, `api.ts`, `GitPanel.tsx`, `DiffViewer.tsx`, `App.tsx`):**
   - Added **Pull** and **Push** buttons with ahead/behind counts in the Source Control header (`GitPanel.tsx`).
   - Updated `parseUnifiedDiff()` in `DiffViewer.tsx` to build per-hunk patches and render **Stage Hunk** / **Unstage Hunk** buttons on `@@ ... @@` hunk headers.
+
+### Chapter 22: TOML / YAML / JS / TS Syntax Highlighting (`feat/editor-extra-langs`)
+*Goal: Expand CodeMirror 6 syntax highlighting beyond Python/JSON/Markdown to cover `pyproject.toml`, YAML configs, and JavaScript/TypeScript files.*
+- **Packages Added (`frontend/package.json`):** `@codemirror/lang-javascript` (`^6.2.5`), `@codemirror/lang-yaml` (`^6.1.3`), and `@codemirror/legacy-modes` (`^6.5.5`).
+- **Frontend (`CodeEditor.tsx`, `App.tsx`, `vite.config.ts`):**
+  - Extended `languageForPath()` in `CodeEditor.tsx` with `StreamLanguage.define(toml)` for `.toml`, `yaml()` for `.yaml`/`.yml`, and `javascript({ typescript, jsx })` for `.js`/`.jsx`/`.mjs`/`.cjs`/`.ts`/`.tsx`/`.mts`/`.cts`.
+  - Updated `languageLabel()` in `App.tsx` for status-bar language display and added `@codemirror/legacy-modes` + `@lezer/yaml` to `vendor-codemirror-langs` in `vite.config.ts`.

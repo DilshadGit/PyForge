@@ -1,6 +1,10 @@
+import { javascript } from "@codemirror/lang-javascript";
 import { json } from "@codemirror/lang-json";
 import { markdown } from "@codemirror/lang-markdown";
 import { python } from "@codemirror/lang-python";
+import { yaml } from "@codemirror/lang-yaml";
+import { StreamLanguage } from "@codemirror/language";
+import { toml } from "@codemirror/legacy-modes/mode/toml";
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { basicSetup } from "codemirror";
@@ -99,6 +103,24 @@ function languageForPath(path: string): Extension {
   }
   if (lower.endsWith(".md") || lower.endsWith(".markdown")) {
     return markdown();
+  }
+  if (lower.endsWith(".toml")) {
+    return StreamLanguage.define(toml);
+  }
+  if (lower.endsWith(".yaml") || lower.endsWith(".yml")) {
+    return yaml();
+  }
+  if (lower.endsWith(".tsx")) {
+    return javascript({ typescript: true, jsx: true });
+  }
+  if (lower.endsWith(".ts") || lower.endsWith(".mts") || lower.endsWith(".cts")) {
+    return javascript({ typescript: true });
+  }
+  if (lower.endsWith(".jsx")) {
+    return javascript({ jsx: true });
+  }
+  if (lower.endsWith(".js") || lower.endsWith(".mjs") || lower.endsWith(".cjs")) {
+    return javascript();
   }
   return [];
 }

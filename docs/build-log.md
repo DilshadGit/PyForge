@@ -91,5 +91,9 @@ A numbered, chronological index of every milestone and feature built in **PyForg
     - **Contents:** `env_loader.py` (`parse_dotenv` + `load_workspace_env`), `run_configs` SQLite table, `.env` injection in `RunService` & `DapManager`, `/api/run/configs` CRUD endpoints, `RunConfigModal.tsx`, and top-bar Run Configuration selector.
 
 22. **Git Pull/Push & Hunk Staging (`v1.2`)**
-    - **Branch:** `feat/git-pull-push-hunks`
+    - **Branch:** `feat/git-pull-push-hunks` (`67137c0`)
     - **Contents:** `POST /api/git/pull`, `POST /api/git/push`, `POST /api/git/stage-hunk` (`git apply --cached`), Pull/Push buttons with ahead/behind counts in `GitPanel.tsx`, per-hunk **Stage Hunk** / **Unstage Hunk** buttons in `DiffViewer.tsx`, and integration tests in `backend/tests/test_git_sync_hunks.py`.
+
+23. **TOML / YAML / JS / TS Syntax Highlighting (`v1.2`)**
+    - **Branch:** `feat/editor-extra-langs`
+    - **Contents:** Installed `@codemirror/lang-javascript`, `@codemirror/lang-yaml`, and `@codemirror/legacy-modes` (`toml` via `StreamLanguage`), wired `.toml`, `.yaml`/`.yml`, `.js`/`.jsx`/`.mjs`/`.cjs`, and `.ts`/`.tsx`/`.mts`/`.cts` into `CodeEditor.tsx`, `languageLabel()` in `App.tsx`, and `vendor-codemirror-langs` in `vite.config.ts`.
