@@ -46,7 +46,12 @@ export default defineConfig(({ mode }) => {
             if (
               id.includes("@codemirror/") ||
               id.includes("@lezer/") ||
-              id.includes("/codemirror/")
+              id.includes("/codemirror/") ||
+              id.includes("@replit/codemirror-vim") ||
+              id.includes("style-mod") ||
+              id.includes("w3c-keyname") ||
+              id.includes("crelt") ||
+              id.includes("@marijn/")
             ) {
               return "vendor-codemirror-core";
             }
@@ -54,7 +59,7 @@ export default defineConfig(({ mode }) => {
             if (id.includes("react-dom") || id.includes("/react/") || id.includes("scheduler")) {
               return "vendor-react";
             }
-            return "vendor-misc";
+            return undefined;
           },
         },
       },
