@@ -313,3 +313,8 @@ Managed with **`cargo`** (`edition = "2021"`, `rust-version = "1.77.2"`).
 - **Frontend (`types.ts`, `api.ts`, `PluginsPanel.tsx`, `App.tsx`):**
   - Added an **Install Workspace Plugin (.zip / URL)** form and per-plugin **Uninstall** button in `PluginsPanel.tsx`.
   - Rendered active plugin status widgets in the Status Bar in `App.tsx`.
+
+### Chapter 27: HTML & CSS Syntax Highlighting (`feat/html-css-langs`)
+*Goal: Complete CodeMirror 6 web language support alongside Python, JSON, Markdown, TOML, YAML, JS, and TS.*
+- **Packages Added (`frontend/package.json`):** `@codemirror/lang-html` (`^6.4.12`) and `@codemirror/lang-css` (`^6.3.1`).
+- **Frontend (`CodeEditor.tsx`, `App.tsx`):** Added `html()` for `.html`/`.htm` and `css()` for `.css` in `languageForPath()` and `languageLabel()`.

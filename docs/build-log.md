@@ -144,3 +144,8 @@ A numbered, chronological index of every milestone and feature built in **PyForg
     - **Branch:** `feat/plugin-installer-widgets`
     - **Commit:** feat(plugins): add workspace plugin zip/URL installer and status-bar widgets
     - **Contents:** `PluginService.install_from_archive()` (zip-slip safe extraction from local `.zip` or HTTP/HTTPS URL), `uninstall_workspace_plugin()`, `PluginStatusWidget` (`get_status_widget(ctx)` SDK hook), `/api/plugins/install`, `/api/plugins/{id}`, `/api/plugins/widgets`, `PluginsPanel.tsx` installer/uninstall UI, and Status Bar widget rendering.
+
+28. **HTML & CSS Syntax Highlighting (`v1.3`)**
+    - **Branch:** `feat/html-css-langs`
+    - **Commit:** feat(editor): add HTML and CSS syntax highlighting in CodeMirror 6
+    - **Contents:** Installed `@codemirror/lang-html` (`^6.4.12`) and `@codemirror/lang-css` (`^6.3.1`), wired `.html`/`.htm` and `.css` into `languageForPath()` in `CodeEditor.tsx` and `languageLabel()` in `App.tsx`.

@@ -1,3 +1,5 @@
+import { css } from "@codemirror/lang-css";
+import { html } from "@codemirror/lang-html";
 import { javascript } from "@codemirror/lang-javascript";
 import { json } from "@codemirror/lang-json";
 import { markdown } from "@codemirror/lang-markdown";
@@ -125,6 +127,12 @@ function languageForPath(path: string): Extension {
   }
   if (lower.endsWith(".js") || lower.endsWith(".mjs") || lower.endsWith(".cjs")) {
     return javascript();
+  }
+  if (lower.endsWith(".html") || lower.endsWith(".htm")) {
+    return html();
+  }
+  if (lower.endsWith(".css")) {
+    return css();
   }
   return [];
 }

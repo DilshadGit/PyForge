@@ -140,6 +140,8 @@ function languageLabel(path: string | null): string {
   ) {
     return "JavaScript";
   }
+  if (lower.endsWith(".html") || lower.endsWith(".htm")) return "HTML";
+  if (lower.endsWith(".css")) return "CSS";
   return "Text";
 }
 
