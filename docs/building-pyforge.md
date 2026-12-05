@@ -1,0 +1,158 @@
+# Building PyForge: The Complete Step-by-Step Engineering Book
+
+> **Project:** PyForge — An original, Python-first Code Editor & IDE (MIT License)  
+> **Repository Layout:** `backend/` (Python FastAPI Core Engine) · `frontend/` (React + TypeScript + CodeMirror 6 UI) · `plugins/` (Built-in Python Plugins) · `src-tauri/` (Tauri v2 Native Desktop Shell) · `docs/` (Architecture & Guides)
+
+This book documents **every step taken from the initial walking skeleton to the current state**, including all architectural decisions, every package installed (and *why* it was chosen), and the exact changes made in each milestone.
+
+---
+
+## Part I — Technology Stack & Package Inventory
+
+### 1. Backend Python Packages (`backend/pyproject.toml`)
+
+Managed with **`uv`** (`requires-python >= 3.12`) and **`hatchling`** as the build backend.
+
+| Package | Version Constraint | Why It Was Installed |
+| :--- | :--- | :--- |
+| `fastapi` | `>=0.115.0` | High-performance async REST + WebSocket framework for the decoupled Python Core Engine. Provides automatic OpenAPI schemas and lifespan management. |
+| `uvicorn[standard]` | `>=0.34.0` | ASGI server powering FastAPI with WebSocket support (`websockets`/`wsproto`) and clean `timeout_graceful_shutdown`. |
+| `pydantic` | `>=2.10.0` | Typed request/response validation and serialization across all API endpoints and WebSocket payloads. |
+| `pydantic-settings` | `>=2.7.0` | Environment-driven configuration (`PYFORGE_HOST`, `PYFORGE_PORT`, `PYFORGE_TOKEN`, `PYFORGE_DATA_DIR`, `PYFORGE_DEV_MODE`). |
+| `watchfiles` | `>=1.0.0` | Rust-backed filesystem watcher (`notify`) that streams `fs.changed` events over `/ws/events` with low CPU overhead. |
+| `basedpyright` | `>=1.40.2` | Fast, strict Python Language Server (LSP) providing type-aware autocomplete, hover signatures, Go to Definition, Find All References, and Rename Symbol. |
+| `debugpy` | `>=1.8.22` | Microsoft's Debug Adapter Protocol (DAP) server for Python breakpoints, stepping, call stacks, variable inspection, and expression evaluation. |
+
+**Backend Dev Dependencies (`[dependency-groups].dev`):**
+
+| Package | Version Constraint | Why It Was Installed |
+| :--- | :--- | :--- |
+| `pytest` | `>=8.3.0` | Core test runner for backend API, LSP, DAP, Git, PTY, and plugin integration tests. |
+| `pytest-asyncio` | `>=0.25.0` | Async test support (`asyncio_mode = "auto"`) for testing FastAPI lifespans and WebSockets. |
+| `httpx` | `>=0.28.0` | Required by FastAPI/Starlette `TestClient` for in-process HTTP and WebSocket testing. |
+| `ruff` | `>=0.11.0` | Ultra-fast Python linter and formatter used both in CI/dev and directly by PyForge's live inline lint squiggles & Format-on-Save. |
+
+---
+
+### 2. Frontend npm Packages (`frontend/package.json`)
+
+Managed with **`pnpm`** (`type: "module"`).
+
+| Package | Version | Why It Was Installed |
+| :--- | :--- | :--- |
+| `react`, `react-dom` | `^19.1.0` | Component UI framework for the Minimal Forge workbench. |
+| `codemirror` | `^6.0.1` | Core CodeMirror 6 editor (`basicSetup`) chosen for its modular extension architecture and fast virtualized rendering. |
+| `@codemirror/state`, `@codemirror/view` | `^6.5.2`, `^6.36.4` | Editor state management, compartments, keymaps, hover tooltips, gutter decorations, and custom themes. |
+| `@codemirror/autocomplete`, `@codemirror/language` | `^6.20.4`, `^6.10.8` | Autocomplete popup UI and language/syntax infrastructure. |
+| `@codemirror/lang-python`, `@codemirror/lang-json`, `@codemirror/lang-markdown` | `^6.1.6`, `^6.0.1`, `^6.3.2` | First-class syntax highlighting and folding for Python, JSON, and Markdown. |
+| `@lezer/highlight` | `^1.2.1` | Syntax token highlighting tags used by the Minimal Forge Dark/Light CodeMirror themes. |
+| `@xterm/xterm`, `@xterm/addon-fit` | `^6.0.0`, `^0.11.0` | Real terminal emulator widget and auto-resize addon connected to the Linux PTY WebSocket. |
+| `lucide-react` | `^0.487.0` | Crisp, lightweight SVG icon set used across the Activity Rail, Explorer, Debugger, Git, and Status Bar. |
+| `@tauri-apps/api`, `@tauri-apps/plugin-dialog` | `^2.12.5`, `^2.8.4` | Tauri v2 IPC bridge (`invoke`) and native OS folder-picker dialog when running as a desktop app. |
+
+**Frontend Dev Dependencies:**
+
+| Package | Version | Why It Was Installed |
+| :--- | :--- | :--- |
+| `typescript` | `^5.8.2` | Strict static type checking (`tsc -b --noEmit`). |
+| `vite`, `@vitejs/plugin-react` | `^6.2.3`, `^4.3.4` | Fast dev server with `/api` and `/ws` proxy to `127.0.0.1:8765`, plus Rollup production bundler. |
+| `tailwindcss`, `@tailwindcss/vite` | `^4.1.0` | Utility-first CSS styling with zero-runtime Vite integration. |
+| `vitest`, `jsdom`, `@testing-library/react`, `@testing-library/jest-dom` | `^3.1.1`, `^26.0.0`, `^16.3.0`, `^6.6.3` | Fast unit and component test suite in a simulated DOM environment. |
+| `@tauri-apps/cli` | `^2.12.6` | CLI (`pnpm tauri dev` / `pnpm tauri build`) to run and package the Tauri v2 desktop app. |
+
+---
+
+### 3. Desktop Shell Rust Crates (`src-tauri/Cargo.toml`)
+
+Managed with **`cargo`** (`edition = "2021"`, `rust-version = "1.77.2"`).
+
+| Crate | Version | Why It Was Installed |
+| :--- | :--- | :--- |
+| `tauri` | `2` | Tauri v2 native desktop runtime wrapping the WebKitGTK webview and managing app lifecycle (`RunEvent::Exit`). |
+| `tauri-build` | `2` | Build script codegen for Tauri configuration, icons, and capabilities. |
+| `tauri-plugin-dialog` | `2` | Native OS file/folder picker dialog exposed to the frontend. |
+| `serde`, `serde_json` | `1` | Serialization for the `get_backend_connection` IPC command returning `{ baseUrl, token }` to the frontend. |
+| `rand` | `0.8` | Cryptographic random 32-byte hex session token generated per desktop launch for backend auth. |
+
+---
+
+## Part II — Step-by-Step Build Chronicles
+
+### Chapter 1: Walking Skeleton (`270ce41`)
+*Goal: Prove the decoupled Python-backend + React/CodeMirror-UI architecture end to end.*
+- **Backend (`backend/pyforge/`):**
+  - Created FastAPI app (`main.py`) with `lifespan` startup/shutdown, `/api/health`, and Bearer/WebSocket token middleware.
+  - Added `StateStore` (`db/store.py`) backed by SQLite for recent workspaces.
+  - Built path-traversal-safe File System APIs (`readFile`, `writeFile` with `mtime` conflict guard, create/rename/delete, lazy directory tree) and `watchfiles` WebSocket broadcasting (`fs.changed` on `/ws/events`).
+  - Built Python Environment Detector (`uv`, `.venv`, `poetry`, `conda`, system interpreters) and live Run / `pytest` runner streaming stdout/stderr over WebSocket.
+- **Frontend (`frontend/src/`):**
+  - Built Minimal Forge dark theme layout: Activity Rail, File Explorer sidebar, multi-tab CodeMirror 6 editor with dirty indicators and `Ctrl+S` save, Run Console bottom drawer, and Smart Python Environment Ribbon in the status bar.
+
+### Chapter 2: Editor Productivity (`b584b63`, `5c1cd74`)
+*Goal: Make daily code navigation, linting, and formatting fast.*
+- **Ruff Integration:** Added `/api/ruff/check` and `/api/ruff/format` endpoints, live inline wavy lint squiggles (`ruffDiagnostics.ts`), hover rule tooltips, a Status Bar Problems popover (`ProblemsPopover.tsx`), and Format-on-Save.
+- **Project-Wide Search (`Ctrl+Shift+F`):** Added `/api/search` powered by `ripgrep` (with pure-Python fallback), case-sensitive and regex toggles, and click-to-jump results (`SearchPanel.tsx`).
+- **Command Forge (`Ctrl+P` / `Ctrl+Shift+P`):** Built fuzzy file finder and command palette (`CommandForge.tsx`).
+
+### Chapter 3: Python Intelligence (`c884d68`, `511708f`)
+*Goal: Upgrade from text editing to type-aware Python IDE intelligence.*
+- **Backend (`lsp_manager.py`):** Implemented `LspManager` managing a `basedpyright-langserver` subprocess and bridging JSON-RPC 2.0 over `WS /ws/lsp/python`.
+- **Frontend (`lspClient.ts`, `pythonLspExtension.ts`):**
+  - Built `PythonLspClient` tracking open document versions (`didOpen`, `didChange`, `didClose`) and automatic re-sync on reconnect.
+  - Wired `.`-triggered & explicit autocomplete (ranking public members above `_private` and `__dunder__`), Markdown hover type cards, and `F12` / `Ctrl+Click` Go to Definition (including jumping into `.venv` packages).
+
+### Chapter 4: Integrated PTY Terminal (`af69ea7`)
+*Goal: Provide a real interactive Linux shell inside PyForge.*
+- **Backend:** Added Linux `pty` + `termios` + `fcntl` (`SIGWINCH`) terminal session manager over `WS /ws/terminal`, automatically activating the selected Python virtualenv after `~/.bashrc`.
+- **Frontend (`PtyTerminal.tsx`, `BottomDrawer.tsx`):** Integrated `xterm.js` (`@xterm/xterm` + `@xterm/addon-fit`) in a persistent bottom drawer toggled with `` Ctrl+` ``.
+
+### Chapter 5: Visual Python Debugger (`97fe031`)
+*Goal: Full interactive debugging without leaving the editor.*
+- **Backend (`dap_manager.py`):** Built a Debug Adapter Protocol (DAP) client driving `debugpy` using the active Environment Ribbon interpreter, exposing `/api/debug/*` and `WS /ws/debug/{session_id}`.
+- **Frontend (`debugGutter.ts`, `DebugPanel.tsx`):** Added clickable gutter breakpoints (`F9`), amber paused execution-line highlight (`▶`), stepping controls (`F5` Continue, `F10` Step Over, `F11` Step Into, `Shift+F11` Step Out, `Shift+F5` Stop), Call Stack viewer, expandable Locals/Globals inspector, and Watch/Evaluate console.
+
+### Chapter 6: Git Workbench (`a6c970a`)
+*Goal: Source control, diff review, and branch switching built in.*
+- **Backend:** Added Git service wrapping `git status`, `git diff`, `git add`/`reset`, `git commit`, `git log`, and `git checkout`/`checkout -b`.
+- **Frontend (`GitPanel.tsx`, `DiffViewer.tsx`, `BranchSwitcher.tsx`):** Built Source Control sidebar (`Ctrl+Shift+G`) with changed-file badge, Unified Diff Viewer, per-file/bulk stage & unstage, commit composer, Recent Commits list, and status-bar Branch Switcher.
+
+### Chapter 7: Python Plugin System & Live Scratchpad (`1d202cf`)
+*Goal: Make PyForge extensible in pure Python and interactive for data/script exploration.*
+- **Plugin System (`pyforge.plugin_sdk` v1.0, `plugin_service.py`):** Added `plugin.toml` manifest discovery for built-in (`plugins/`) and workspace-local (`.pyforge/plugins/`) plugins, SQLite-persisted enable/disable lifecycle, error isolation, and 3 reference plugins: `todo-scanner`, `sqlite-inspector`, and `python-metrics`.
+- **Live Python Scratchpad (`ScratchpadPanel.tsx`):** Added a persistent Python kernel inheriting the active interpreter, `Shift+Enter` execution for selections or `# %%` cells, Kernel Vars inspector, and Reset Kernel.
+
+### Chapter 8: CI, Settings, Session Restore & Docs (`246ade0`)
+*Goal: Harden quality, persistence, bundle size, and documentation.*
+- **GitHub Actions CI (`.github/workflows/ci.yml`):** Automated backend `ruff` + `pytest` and frontend `typecheck` + `vitest` + `build` on every push/PR.
+- **SQLite Settings & Session Restore:** Persisted user preferences (`Ctrl+,` `SettingsModal.tsx`: Dark/Light theme, font size, Format-on-Save, Auto-Save) and per-workspace open tabs, active tab, breakpoints, sidebar view, and bottom drawer state.
+- **Vite Code-Splitting:** Configured `manualChunks` in `frontend/vite.config.ts` separating `vendor-react`, `vendor-codemirror-core`, `vendor-codemirror-langs`, `vendor-xterm`, and `vendor-icons`.
+- **Core Documentation:** Authored `docs/user-guide.md`, `docs/plugin-development.md`, and updated `README.md`.
+
+### Chapter 9: Tauri v2 Native Desktop Shell (`d0e22d6`, `2210c87`)
+*Goal: Package PyForge as a native desktop application with a managed Python backend.*
+- **Desktop Shell (`src-tauri/`):**
+  - Created `Cargo.toml`, `build.rs`, `tauri.conf.json` (1400×900 window, Minimal Forge background, `.deb`/`.AppImage` targets), `capabilities/default.json`, and Minimal Forge flame icons.
+  - Implemented `SidecarManager` (`sidecar.rs`) to pick a free `127.0.0.1` port, generate a 32-byte hex session token, locate `pyforge-backend` (bundled binary → `backend/.venv/bin/pyforge-backend` → `uv run`), poll `GET /api/health`, and terminate the backend cleanly on `RunEvent::Exit`.
+- **Frontend Bridge (`tauriBridge.ts`, `WorkspaceModal.tsx`, `App.tsx`):** Added Tauri runtime detection, backend connection bootstrap, native folder picker button, and `Desktop v0.9.0` status bar indicator.
+- **Verification:** Locked 417 crates in `src-tauri/Cargo.lock`, verified `cargo check`, `cargo test`, `cargo build`, and smoke-tested `pyforge-desktop` under `xvfb-run` (`GET /api/health` → `200 OK`).
+
+### Chapter 10: Find All References & Rename Symbol (`72a8ce9`)
+*Goal: Complete core Python LSP refactoring and navigation.*
+- **Backend (`lsp_manager.py`):** Declared `references` and `rename` (`prepareSupport: true`) client capabilities in `initialize`.
+- **LSP Client (`lspClient.ts`, `lspClient.test.ts`):** Added `references()`, `prepareRename()`, `rename()`, and `applyLspTextEdits()` (reverse-offset multi-edit applier with unit tests).
+- **UI & Keymaps (`pythonLspExtension.ts`, `ReferencesPanel.tsx`, `RenameSymbolModal.tsx`, `BottomDrawer.tsx`, `App.tsx`):**
+  - `Shift+F12` opens the Bottom Drawer **References** tab with grouped file/line matches and click-to-jump navigation.
+  - `F2` validates via `prepareRename`, opens `RenameSymbolModal`, and applies `WorkspaceEdit` across open tabs and unopened workspace files.
+  - Added both actions to Command Forge (`Ctrl+Shift+P`).
+
+### Chapter 11: Project-Wide Search & Replace (`feat/project-search-replace`)
+*Goal: Replace text or regex matches across all workspace files or individual files directly from the Search sidebar.*
+- **No new packages required:** Reused Python's built-in `re` module and existing FastAPI/React/Lucide stack.
+- **Backend (`schemas.py`, `search_service.py`, `api/search.py`, `tests/test_api.py`):**
+  - Added `SearchReplaceRequest`, `SearchReplaceFileResult`, and `SearchReplaceResponse` schemas.
+  - Implemented `SearchService.replace_all()` supporting case-sensitive/insensitive matching, literal and regex replacement, optional `paths` scoping (per-file or workspace-wide), and workspace path-traversal protection.
+  - Added `POST /api/search/replace` endpoint with `422` invalid-regex and `400` path-escape handling, plus integration tests in `test_api.py`.
+- **Frontend (`types.ts`, `api.ts`, `SearchPanel.tsx`, `App.tsx`):**
+  - Added `pyforgeApi.replaceInWorkspace()`.
+  - Updated `SearchPanel.tsx` with a collapsible Replace input row, **Replace All** workspace button, and per-file **Replace** action on each file group header.
+  - Wired `onFilesReplaced` in `App.tsx` to reload modified open tabs from disk, sync them to `PythonLspClient`, and show a summary toast notification.

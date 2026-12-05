@@ -66,7 +66,7 @@ Building an IDE from scratch can become overwhelming if you try to build every f
   - [x] Line numbers, active line highlight, bracket matching, code folding, undo/redo, multi-cursor, auto-closing brackets.
   - [x] In-file Find & Replace (CodeMirror search panel).
   - [x] Project-wide fast search (`Ctrl+Shift+F`, powered by `ripgrep` with pure-Python fallback, case & regex toggles, jump-to-line).
-  - [ ] Project-wide Search & Replace across multiple files.
+  - [x] Project-wide Search & Replace across multiple files (`POST /api/search/replace` + collapsible Replace UI in Search sidebar).
 - [ ] Add split views (side-by-side / stacked editor groups).
 - [x] Implement Auto-Save (configurable delay) and persistent user settings (`Ctrl+,` Settings modal backed by SQLite `/api/settings`).
 

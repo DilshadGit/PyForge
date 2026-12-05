@@ -27,6 +27,7 @@ import type {
   RunSessionInfo,
   ScratchpadExecResponse,
   ScratchpadStatusResponse,
+  SearchReplaceResponse,
   SearchResponse,
   TerminalSessionInfo,
   UserSettings,
@@ -180,6 +181,24 @@ export const pyforgeApi = {
         case_sensitive: caseSensitive,
         is_regex: isRegex,
         max_results: maxResults,
+      }),
+    }),
+
+  replaceInWorkspace: (
+    query: string,
+    replace: string,
+    caseSensitive = false,
+    isRegex = false,
+    paths?: string[],
+  ) =>
+    request<SearchReplaceResponse>("/api/search/replace", {
+      method: "POST",
+      body: JSON.stringify({
+        query,
+        replace,
+        case_sensitive: caseSensitive,
+        is_regex: isRegex,
+        paths: paths ?? null,
       }),
     }),
 

@@ -121,6 +121,19 @@ export interface SearchResponse {
   engine: "ripgrep" | "python";
 }
 
+export interface SearchReplaceFileResult {
+  path: string;
+  replacements: number;
+}
+
+export interface SearchReplaceResponse {
+  query: string;
+  replace: string;
+  files_changed: number;
+  total_replacements: number;
+  results: SearchReplaceFileResult[];
+}
+
 export interface FileIndexResponse {
   files: string[];
   truncated: boolean;

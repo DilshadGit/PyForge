@@ -163,6 +163,27 @@ class SearchResponse(BaseModel):
     engine: Literal["ripgrep", "python"]
 
 
+class SearchReplaceRequest(BaseModel):
+    query: str = Field(..., min_length=1)
+    replace: str = ""
+    case_sensitive: bool = False
+    is_regex: bool = False
+    paths: list[str] | None = None
+
+
+class SearchReplaceFileResult(BaseModel):
+    path: str
+    replacements: int
+
+
+class SearchReplaceResponse(BaseModel):
+    query: str
+    replace: str
+    files_changed: int
+    total_replacements: int
+    results: list[SearchReplaceFileResult]
+
+
 class FileIndexResponse(BaseModel):
     files: list[str]
     truncated: bool = False

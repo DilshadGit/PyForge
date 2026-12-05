@@ -220,6 +220,28 @@ def test_ruff_check_format_and_project_search(tmp_path: Path) -> None:
         )
         assert bad_regex.status_code == 422
 
+        # Project-wide search & replace updates matching files safely
+        replace_res = client.post(
+            "/api/search/replace",
+            json={"query": "Calc", "replace": "Math", "case_sensitive": True},
+            headers=headers,
+        )
+        assert replace_res.status_code == 200
+        rep_data = replace_res.json()
+        assert rep_data["files_changed"] == 1
+        assert rep_data["total_replacements"] == 1
+        assert (workspace / "README.md").read_text(encoding="utf-8") == (
+            "# PyForge Demo\nHello Math\n"
+        )
+
+        # Path traversal in replace paths is rejected
+        bad_replace = client.post(
+            "/api/search/replace",
+            json={"query": "Math", "replace": "X", "paths": ["../escape.txt"]},
+            headers=headers,
+        )
+        assert bad_replace.status_code == 400
+
         # File index for Command Forge Ctrl+P
         index_res = client.get("/api/search/files", headers=headers)
         assert index_res.status_code == 200

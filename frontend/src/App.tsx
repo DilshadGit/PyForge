@@ -1785,6 +1785,32 @@ export function App() {
             workspaceName={workspace?.name ?? null}
             focusSignal={searchFocusSignal}
             onJumpToMatch={(path, line, col) => void handleOpenFile(path, line, col)}
+            onFilesReplaced={(paths, totalReplacements, filesChanged) => {
+              notify(
+                `Replaced ${totalReplacements} ${
+                  totalReplacements === 1 ? "occurrence" : "occurrences"
+                } across ${filesChanged} ${filesChanged === 1 ? "file" : "files"}`,
+              );
+              const openSet = new Set(paths);
+              void (async () => {
+                for (const tab of tabs) {
+                  if (!openSet.has(tab.path)) continue;
+                  try {
+                    const fresh = await pyforgeApi.readFile(tab.path);
+                    setTabs((prev) =>
+                      prev.map((t) =>
+                        t.path === tab.path
+                          ? { ...t, content: fresh.content, savedContent: fresh.content, mtime: fresh.mtime }
+                          : t,
+                      ),
+                    );
+                    lspClientRef.current?.syncDocument(tab.path, fresh.content);
+                  } catch {
+                    // Ignore transient reload error
+                  }
+                }
+              })();
+            }}
           />
         ) : sidebarView === "git" ? (
           <GitPanel

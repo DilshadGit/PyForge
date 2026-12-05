@@ -6,7 +6,13 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from pyforge.api.deps import AppState, get_state, require_workspace, verify_token
-from pyforge.schemas import FileIndexResponse, SearchRequest, SearchResponse
+from pyforge.schemas import (
+    FileIndexResponse,
+    SearchReplaceRequest,
+    SearchReplaceResponse,
+    SearchRequest,
+    SearchResponse,
+)
 
 router = APIRouter(prefix="/api/search", tags=["search"], dependencies=[Depends(verify_token)])
 
@@ -23,6 +29,26 @@ async def search_workspace(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"Invalid regular expression: {exc}",
+        ) from exc
+
+
+@router.post("/replace", response_model=SearchReplaceResponse)
+async def replace_in_workspace(
+    body: SearchReplaceRequest,
+    workspace: Path = Depends(require_workspace),
+    state: AppState = Depends(get_state),
+) -> SearchReplaceResponse:
+    try:
+        return state.search.replace_all(workspace, body)
+    except re.error as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Invalid regular expression: {exc}",
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
         ) from exc
 
 

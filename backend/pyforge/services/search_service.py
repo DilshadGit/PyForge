@@ -10,7 +10,15 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from pyforge.schemas import FileIndexResponse, SearchMatch, SearchRequest, SearchResponse
+from pyforge.schemas import (
+    FileIndexResponse,
+    SearchMatch,
+    SearchReplaceFileResult,
+    SearchReplaceRequest,
+    SearchReplaceResponse,
+    SearchRequest,
+    SearchResponse,
+)
 
 IGNORED_DIRS = frozenset(
     {
@@ -167,4 +175,65 @@ class SearchService:
             matches=matches,
             truncated=truncated,
             engine="python",
+        )
+
+    def replace_all(
+        self,
+        workspace_root: Path,
+        request: SearchReplaceRequest,
+    ) -> SearchReplaceResponse:
+        root = workspace_root.resolve()
+        flags = 0 if request.case_sensitive else re.IGNORECASE
+        pattern_text = request.query if request.is_regex else re.escape(request.query)
+        pattern = re.compile(pattern_text, flags)
+
+        candidates: list[Path] = []
+        if request.paths is not None:
+            seen: set[Path] = set()
+            for rel_path in request.paths:
+                resolved = (root / rel_path).resolve()
+                if not resolved.is_relative_to(root) or resolved == root:
+                    raise ValueError(f"Path escapes workspace root: {rel_path}")
+                if resolved.is_file() and resolved not in seen:
+                    seen.add(resolved)
+                    candidates.append(resolved)
+        else:
+            for dirpath, dirnames, filenames in os.walk(root):
+                dirnames[:] = sorted(
+                    d for d in dirnames if d not in IGNORED_DIRS and not d.startswith(".")
+                )
+                for filename in sorted(filenames):
+                    if filename.startswith("."):
+                        continue
+                    candidates.append(Path(dirpath) / filename)
+
+        results: list[SearchReplaceFileResult] = []
+        total_replacements = 0
+        literal_replace = request.replace
+
+        for full in candidates:
+            try:
+                if full.stat().st_size > MAX_SCAN_FILE_BYTES:
+                    continue
+                original = full.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+
+            if request.is_regex:
+                updated, count = pattern.subn(literal_replace, original)
+            else:
+                updated, count = pattern.subn(lambda _m: literal_replace, original)
+
+            if count > 0 and updated != original:
+                full.write_text(updated, encoding="utf-8")
+                rel = full.relative_to(root).as_posix()
+                results.append(SearchReplaceFileResult(path=rel, replacements=count))
+                total_replacements += count
+
+        return SearchReplaceResponse(
+            query=request.query,
+            replace=request.replace,
+            files_changed=len(results),
+            total_replacements=total_replacements,
+            results=results,
         )
