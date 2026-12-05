@@ -211,3 +211,16 @@ Managed with **`cargo`** (`edition = "2021"`, `rust-version = "1.77.2"`).
   - Added `lastSyncedValueRef` in `CodeEditor.tsx` to avoid O(N) `doc.toString()` allocations on every keystroke for large files, and removed the redundant `filePath` language reconfigure effect.
   - Hardened `PythonLspClient.disconnect()` (`ws.onmessage = null`) and `sendRequest()` (`try/catch` cleanup on synchronous `ws.send()` failure), and used `this.language` on document reopen.
   - Added `MAX_RUN_CHUNKS = 2000` ring-buffer cap in `App.tsx` `appendChunk()`, and cleaned up `diagnosticsByPath` and multi-language LSP documents on tab close.
+
+### Chapter 17: Auto-Update & Opt-In Crash Reporting (`feat/updates-crash-reporting`)
+*Goal: Complete Phase 8 with privacy-first opt-in local crash logging and non-intrusive GitHub Releases update checks.*
+- **No new packages required:** Used Python's `urllib.request`, `traceback`, `UserSettings` in SQLite, and React `ErrorBoundary`.
+- **Backend (`schemas.py`, `services/diagnostics_service.py`, `api/diagnostics.py`, `api/deps.py`, `main.py`, `tests/test_diagnostics.py`):**
+  - Extended `UserSettings` with `crash_reporting_enabled: bool = False` (strictly opt-in) and `auto_check_updates: bool = True`.
+  - Implemented `CrashLogService` writing bounded JSONL entries (`MAX_CRASH_ENTRIES = 100`) to `data_dir/crashes.jsonl`, plus a global FastAPI exception handler in `main.py`.
+  - Implemented `UpdateCheckService` querying GitHub Releases (`DilshadGit/PyForge`) with a 15-minute in-memory cache and graceful offline fallback.
+  - Added `/api/diagnostics/crashes` (`GET`, `POST`, `DELETE`) and `/api/updates/check` (`GET`).
+- **Frontend (`types.ts`, `api.ts`, `ErrorBoundary.tsx`, `main.tsx`, `SettingsModal.tsx`, `App.tsx`):**
+  - Wrapped `<App />` in `ErrorBoundary` with **Copy Details** and **Reload PyForge** recovery UI.
+  - Added global `window` `error` and `unhandledrejection` listeners when opt-in crash reporting is enabled.
+  - Added startup update check, a status-bar `Update vX.Y.Z` pill when a newer release is available, and an **Updates & Crash Reporting** section in `SettingsModal.tsx` with **Check Now**, **View Logs**, and **Clear** controls.

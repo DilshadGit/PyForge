@@ -140,6 +140,22 @@ describe("PyForge Minimal Forge UI", () => {
       auto_save_delay_ms: 1200,
       font_size: 13,
       theme: "minimal-forge-dark",
+      crash_reporting_enabled: false,
+      auto_check_updates: true,
+    });
+    vi.spyOn(pyforgeApi, "checkForUpdates").mockResolvedValue({
+      current_version: "0.1.0",
+      latest_version: "0.1.0",
+      update_available: false,
+      release_url: null,
+      release_notes: null,
+      checked_at: "2026-12-05T00:00:00Z",
+      error: null,
+    });
+    vi.spyOn(pyforgeApi, "getCrashReports").mockResolvedValue({
+      enabled: false,
+      log_path: "/tmp/crashes.jsonl",
+      reports: [],
     });
     vi.spyOn(pyforgeApi, "saveSettings").mockImplementation(async (s) => s);
     vi.spyOn(pyforgeApi, "getWorkspaceSession").mockResolvedValue({

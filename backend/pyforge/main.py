@@ -3,17 +3,20 @@
 from __future__ import annotations
 
 import sys
+import traceback
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from pyforge import __version__
 from pyforge.api import (
     debug,
+    diagnostics,
     envs,
     files,
     git,
@@ -73,7 +76,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(scratchpad.router)
     app.include_router(plugins.router)
     app.include_router(settings_api.router)
+    app.include_router(diagnostics.router)
     app.include_router(ws.router)
+
+    @app.exception_handler(Exception)
+    async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+        state: AppState | None = getattr(app.state, "pyforge", None)
+        if state is not None:
+            try:
+                if state.store.get_user_settings().crash_reporting_enabled:
+                    state.crashes.record(
+                        source="backend",
+                        message=str(exc) or exc.__class__.__name__,
+                        stack=traceback.format_exc(),
+                        context={"method": request.method, "path": request.url.path},
+                    )
+            except Exception:
+                pass
+        return JSONResponse(status_code=500, content={"detail": "Internal server error"})
 
     return app
 

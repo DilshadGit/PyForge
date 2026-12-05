@@ -321,6 +321,33 @@ export interface UserSettings {
   auto_save_delay_ms: number;
   font_size: number;
   theme: "minimal-forge-dark" | "minimal-forge-light";
+  crash_reporting_enabled: boolean;
+  auto_check_updates: boolean;
+}
+
+export interface CrashReportEntry {
+  id: string;
+  timestamp: string;
+  source: "frontend" | "backend";
+  message: string;
+  stack: string;
+  context: Record<string, string>;
+}
+
+export interface CrashReportsResponse {
+  enabled: boolean;
+  log_path: string;
+  reports: CrashReportEntry[];
+}
+
+export interface UpdateCheckResponse {
+  current_version: string;
+  latest_version: string | null;
+  update_available: boolean;
+  release_url: string | null;
+  release_notes: string | null;
+  checked_at: string;
+  error: string | null;
 }
 
 export interface LspServerConfig {

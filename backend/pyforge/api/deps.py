@@ -11,6 +11,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pyforge.config import Settings
 from pyforge.db.store import StateStore
 from pyforge.services.dap_manager import DapManager
+from pyforge.services.diagnostics_service import CrashLogService, UpdateCheckService
 from pyforge.services.env_service import EnvironmentService
 from pyforge.services.fs_service import FileSystemService
 from pyforge.services.git_service import GitService
@@ -44,6 +45,8 @@ class AppState:
         self.dap = DapManager(self.fs)
         self.git = GitService(self.fs)
         self.scratchpad = ScratchpadService()
+        self.crashes = CrashLogService(settings.data_dir / "crashes.jsonl")
+        self.updates = UpdateCheckService()
         self.plugins = PluginService(self.store)
         self.plugins.reload()
         self.workspace_root: Path | None = None

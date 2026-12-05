@@ -1,4 +1,5 @@
 import type {
+  CrashReportsResponse,
   DebugActionKind,
   DebugBreakpointSpec,
   DebugEvaluateResponse,
@@ -33,6 +34,7 @@ import type {
   SearchReplaceResponse,
   SearchResponse,
   TerminalSessionInfo,
+  UpdateCheckResponse,
   UserSettings,
   WorkspaceInfo,
   WorkspaceSessionState,
@@ -377,4 +379,24 @@ export const pyforgeApi = {
       method: "PUT",
       body: JSON.stringify({ servers }),
     }),
+
+  getCrashReports: () => request<CrashReportsResponse>("/api/diagnostics/crashes"),
+
+  reportCrash: (
+    message: string,
+    stack = "",
+    context: Record<string, string> = {},
+  ) =>
+    request<{ recorded: boolean }>("/api/diagnostics/crashes", {
+      method: "POST",
+      body: JSON.stringify({ source: "frontend", message, stack, context }),
+    }),
+
+  clearCrashReports: () =>
+    request<CrashReportsResponse>("/api/diagnostics/crashes", {
+      method: "DELETE",
+    }),
+
+  checkForUpdates: (force = false) =>
+    request<UpdateCheckResponse>(`/api/updates/check?force=${force ? "true" : "false"}`),
 };

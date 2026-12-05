@@ -131,7 +131,7 @@ Building an IDE from scratch can become overwhelming if you try to build every f
 - [x] **Cross-Platform Packaging:**
   - Bundle the Python backend sidecar (`backend/pyforge_sidecar.py`, `scripts/build-sidecar.sh` via PyInstaller, `src-tauri/tauri.bundle.conf.json`).
   - Build native installers via `scripts/build-desktop.sh`: Linux (`.AppImage`, `.deb`), Windows (`.msi` / `.exe`), macOS (`.dmg`).
-- [ ] **Auto-Update & Crash Reporting:** Opt-in crash logs and clean update mechanism.
+- [x] **Auto-Update & Crash Reporting:** Opt-in local crash logs (`crashes.jsonl`, `ErrorBoundary`, global error/rejection capture) and GitHub Releases update check (`GET /api/updates/check`, status-bar badge, Settings controls).
 - [x] **Core Documentation:** User Guide (`docs/user-guide.md`), Plugin Developer Guide (`docs/plugin-development.md`), and updated `README.md` *(future: demo videos & v1.0 release announcement)*.
 
 ---
@@ -147,4 +147,4 @@ Building an IDE from scratch can become overwhelming if you try to build every f
 | **Milestone 5 — Visual Debugger** | Phase 5 | ✅ Done | `debugpy` DAP client, clickable breakpoint gutter (`F9`), stepping (`F5`/`F10`/`F11`), Call Stack, Locals/Globals, Watch/Evaluate. |
 | **Milestone 6 — Git Workbench** | Phase 6 | ✅ Done | Source Control sidebar, Unified Diff Viewer, stage/unstage/commit, Recent Commits, status-bar Branch Switcher. |
 | **Milestone 7 — Plugins & Scratchpad** | Phases 6–7 | ✅ Done | Versioned Python Plugin SDK (`plugin.toml`), Plugins sidebar, 3 official plugins, Live Python Scratchpad + `Shift+Enter` `# %%` Cell Runner. |
-| **Milestone 8 — Packaging & v1.0** | Phase 8 + Polish | ⬜ Next | GitHub Actions CI, bundle splitting, settings/session restore, Tauri v2 desktop shell, installers, and user/plugin docs. |
+| **Milestone 8 — Packaging & v1.0** | Phase 8 + Polish | ✅ Done | GitHub Actions CI, bundle splitting, settings/session restore, Tauri v2 desktop shell, installers, perf audit, opt-in crash logs, update checks, and docs. |

@@ -444,6 +444,45 @@ class UserSettings(BaseModel):
     auto_save_delay_ms: int = Field(default=1200, ge=300, le=10000)
     font_size: int = Field(default=13, ge=11, le=22)
     theme: Literal["minimal-forge-dark", "minimal-forge-light"] = "minimal-forge-dark"
+    crash_reporting_enabled: bool = False
+    auto_check_updates: bool = True
+
+
+class CrashReportCreate(BaseModel):
+    source: Literal["frontend", "backend"] = "frontend"
+    message: str = Field(min_length=1, max_length=4000)
+    stack: str = Field(default="", max_length=16000)
+    context: dict[str, str] = Field(default_factory=dict)
+
+
+class CrashReportEntry(BaseModel):
+    id: str
+    timestamp: str
+    source: Literal["frontend", "backend"]
+    message: str
+    stack: str = ""
+    context: dict[str, str] = Field(default_factory=dict)
+
+
+class CrashReportsResponse(BaseModel):
+    enabled: bool
+    log_path: str
+    reports: list[CrashReportEntry] = Field(default_factory=list)
+
+
+class CrashReportRecordResponse(BaseModel):
+    recorded: bool
+    entry: CrashReportEntry | None = None
+
+
+class UpdateCheckResponse(BaseModel):
+    current_version: str
+    latest_version: str | None = None
+    update_available: bool = False
+    release_url: str | None = None
+    release_notes: str | None = None
+    checked_at: str
+    error: str | None = None
 
 
 class WorkspaceSessionState(BaseModel):

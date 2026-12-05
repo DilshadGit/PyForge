@@ -49,6 +49,7 @@ import {
 } from "./lib/lspClient";
 import { bootstrapTauriBackend, isTauriRuntime } from "./lib/tauriBridge";
 import type {
+  CrashReportsResponse,
   DebugActionKind,
   DebugSessionInfo,
   DebugStackFrame,
@@ -69,6 +70,7 @@ import type {
   RunSessionInfo,
   RunStreamEvent,
   ScratchpadVar,
+  UpdateCheckResponse,
   UserSettings,
   WorkspaceInfo,
 } from "./lib/types";
@@ -79,6 +81,8 @@ const DEFAULT_USER_SETTINGS: UserSettings = {
   auto_save_delay_ms: 1200,
   font_size: 13,
   theme: "minimal-forge-dark",
+  crash_reporting_enabled: false,
+  auto_check_updates: true,
 };
 
 interface OpenTab {
@@ -135,6 +139,9 @@ export function App() {
   const [workspaceModalOpen, setWorkspaceModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [userSettings, setUserSettings] = useState<UserSettings>(DEFAULT_USER_SETTINGS);
+  const [updateInfo, setUpdateInfo] = useState<UpdateCheckResponse | null>(null);
+  const [checkingUpdates, setCheckingUpdates] = useState(false);
+  const [crashReports, setCrashReports] = useState<CrashReportsResponse | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteMode, setPaletteMode] = useState<PaletteMode>("files");
   const [fileIndex, setFileIndex] = useState<string[]>([]);
@@ -357,6 +364,66 @@ export function App() {
       await refreshMetadata();
     })();
   }, [refreshMetadata]);
+
+  const handleCheckUpdates = useCallback(async (force = false) => {
+    setCheckingUpdates(true);
+    try {
+      const res = await pyforgeApi.checkForUpdates(force);
+      setUpdateInfo(res);
+    } catch {
+      // Ignore offline/network errors
+    } finally {
+      setCheckingUpdates(false);
+    }
+  }, []);
+
+  const handleRefreshCrashReports = useCallback(async () => {
+    try {
+      const res = await pyforgeApi.getCrashReports();
+      setCrashReports(res);
+    } catch {
+      // Ignore
+    }
+  }, []);
+
+  const handleClearCrashReports = useCallback(async () => {
+    try {
+      const res = await pyforgeApi.clearCrashReports();
+      setCrashReports(res);
+      notify("Cleared local crash logs");
+    } catch {
+      // Ignore
+    }
+  }, [notify]);
+
+  useEffect(() => {
+    if (!backendOnline || !userSettings.auto_check_updates) return;
+    void handleCheckUpdates(false);
+  }, [backendOnline, userSettings.auto_check_updates, handleCheckUpdates]);
+
+  useEffect(() => {
+    if (!backendOnline || !userSettings.crash_reporting_enabled) return;
+    const onError = (event: ErrorEvent) => {
+      void pyforgeApi
+        .reportCrash(event.message || "Uncaught UI error", event.error?.stack ?? "", {
+          filename: event.filename || "",
+          lineno: String(event.lineno || 0),
+        })
+        .catch(() => {});
+    };
+    const onRejection = (event: PromiseRejectionEvent) => {
+      const reason = event.reason;
+      const msg = reason instanceof Error ? reason.message : String(reason ?? "Unhandled rejection");
+      const stack = reason instanceof Error ? (reason.stack ?? "") : "";
+      void pyforgeApi.reportCrash(msg, stack, { type: "unhandledrejection" }).catch(() => {});
+    };
+    window.addEventListener("error", onError);
+    window.addEventListener("unhandledrejection", onRejection);
+    return () => {
+      window.removeEventListener("error", onError);
+      window.removeEventListener("unhandledrejection", onRejection);
+    };
+  }, [backendOnline, userSettings.crash_reporting_enabled]);
 
   useEffect(() => {
     if (!backendOnline) return;
@@ -2487,6 +2554,16 @@ export function App() {
                 ? "Engine Offline"
                 : "Connecting..."}
           </span>
+          {updateInfo?.update_available && updateInfo.latest_version && (
+            <button
+              type="button"
+              onClick={() => setSettingsModalOpen(true)}
+              className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[10px] font-medium hover:bg-amber-500/30"
+              title={`PyForge v${updateInfo.latest_version} is available`}
+            >
+              Update v{updateInfo.latest_version}
+            </button>
+          )}
         </div>
 
         <div className="flex items-center gap-4">
@@ -2526,6 +2603,12 @@ export function App() {
         isOpen={settingsModalOpen}
         settings={userSettings}
         lspServers={lspServers}
+        updateInfo={updateInfo}
+        checkingUpdates={checkingUpdates}
+        onCheckUpdates={() => void handleCheckUpdates(true)}
+        crashReports={crashReports}
+        onRefreshCrashReports={() => void handleRefreshCrashReports()}
+        onClearCrashReports={() => void handleClearCrashReports()}
         onUpdate={updateUserSettings}
         onSaveLspServers={handleSaveLspServers}
         onClose={() => setSettingsModalOpen(false)}

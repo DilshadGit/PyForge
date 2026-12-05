@@ -1,11 +1,23 @@
-import { Plus, Server, Settings, Trash2, X } from "lucide-react";
+import { Plus, RefreshCw, Server, Settings, ShieldAlert, Trash2, X } from "lucide-react";
 import { useState } from "react";
-import type { LspServerConfig, LspServerStatusInfo, UserSettings } from "../../lib/types";
+import type {
+  CrashReportsResponse,
+  LspServerConfig,
+  LspServerStatusInfo,
+  UpdateCheckResponse,
+  UserSettings,
+} from "../../lib/types";
 
 interface SettingsModalProps {
   isOpen: boolean;
   settings: UserSettings;
   lspServers?: LspServerStatusInfo[];
+  updateInfo?: UpdateCheckResponse | null;
+  checkingUpdates?: boolean;
+  onCheckUpdates?: () => Promise<void> | void;
+  crashReports?: CrashReportsResponse | null;
+  onRefreshCrashReports?: () => Promise<void> | void;
+  onClearCrashReports?: () => Promise<void> | void;
   onUpdate: (next: UserSettings) => void;
   onSaveLspServers?: (servers: LspServerConfig[]) => Promise<void> | void;
   onClose: () => void;
@@ -15,6 +27,12 @@ export function SettingsModal({
   isOpen,
   settings,
   lspServers = [],
+  updateInfo = null,
+  checkingUpdates = false,
+  onCheckUpdates,
+  crashReports = null,
+  onRefreshCrashReports,
+  onClearCrashReports,
   onUpdate,
   onSaveLspServers,
   onClose,
@@ -25,6 +43,7 @@ export function SettingsModal({
   const [newArgs, setNewArgs] = useState("--stdio");
   const [newExts, setNewExts] = useState("");
   const [savingLsp, setSavingLsp] = useState(false);
+  const [showCrashLogs, setShowCrashLogs] = useState(false);
 
   if (!isOpen) return null;
 
@@ -370,6 +389,151 @@ export function SettingsModal({
                 </div>
               ))}
             </div>
+          </div>
+
+          {/* Updates & Crash Reporting */}
+          <div className="pt-3 border-t border-[#252B3B] space-y-3">
+            <div className="flex items-center gap-1.5 font-medium text-[#E6E9F0]">
+              <ShieldAlert className="h-3.5 w-3.5 text-amber-400" />
+              <span>Updates &amp; Crash Reporting</span>
+            </div>
+
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <div className="font-medium text-[#E6E9F0]">Auto-Check for Updates</div>
+                <div className="text-[11px] text-[#7E8AA3]">
+                  Check GitHub Releases on startup for newer PyForge versions.
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                {onCheckUpdates && (
+                  <button
+                    type="button"
+                    disabled={checkingUpdates}
+                    onClick={() => void onCheckUpdates()}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[#2B3347] bg-[#0F1115] text-[11px] text-[#C5CDDE] hover:border-amber-500/50 disabled:opacity-50"
+                  >
+                    <RefreshCw className={`h-3 w-3 ${checkingUpdates ? "animate-spin" : ""}`} />
+                    Check Now
+                  </button>
+                )}
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={settings.auto_check_updates}
+                  aria-label="Toggle Auto-Check Updates"
+                  onClick={() =>
+                    onUpdate({ ...settings, auto_check_updates: !settings.auto_check_updates })
+                  }
+                  className={`px-2.5 py-1 rounded border text-[11px] font-medium transition-colors ${
+                    settings.auto_check_updates
+                      ? "border-emerald-500/50 bg-emerald-500/20 text-emerald-300"
+                      : "border-[#2B3347] bg-[#0F1115] text-[#6F7B94]"
+                  }`}
+                >
+                  {settings.auto_check_updates ? "Enabled" : "Off"}
+                </button>
+              </div>
+            </div>
+
+            {updateInfo && (
+              <div className="rounded-lg border border-[#252B3B] bg-[#0F1115] px-2.5 py-2 text-[11px] flex items-center justify-between gap-2">
+                <span className="text-[#9AA5BE]">
+                  {updateInfo.update_available && updateInfo.latest_version
+                    ? `Update available: v${updateInfo.latest_version} (current v${updateInfo.current_version})`
+                    : updateInfo.error
+                      ? `Update check offline (${updateInfo.error})`
+                      : `Up to date (v${updateInfo.current_version})`}
+                </span>
+                {updateInfo.update_available && updateInfo.release_url && (
+                  <a
+                    href={updateInfo.release_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-amber-400 hover:underline font-medium shrink-0"
+                  >
+                    View Release
+                  </a>
+                )}
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <div className="font-medium text-[#E6E9F0]">Opt-In Local Crash Reporting</div>
+                <div className="text-[11px] text-[#7E8AA3]">
+                  Record unhandled backend &amp; UI errors locally for troubleshooting.
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={settings.crash_reporting_enabled}
+                aria-label="Toggle Opt-In Crash Reporting"
+                onClick={() =>
+                  onUpdate({
+                    ...settings,
+                    crash_reporting_enabled: !settings.crash_reporting_enabled,
+                  })
+                }
+                className={`px-2.5 py-1 rounded border text-[11px] font-medium transition-colors ${
+                  settings.crash_reporting_enabled
+                    ? "border-amber-500/50 bg-amber-500/20 text-amber-300"
+                    : "border-[#2B3347] bg-[#0F1115] text-[#6F7B94]"
+                }`}
+              >
+                {settings.crash_reporting_enabled ? "Enabled" : "Off"}
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between text-[11px] text-[#7E8AA3]">
+              <span>
+                Crash logs: {crashReports ? crashReports.reports.length : 0} recorded
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !showCrashLogs;
+                    setShowCrashLogs(next);
+                    if (next) void onRefreshCrashReports?.();
+                  }}
+                  className="px-2 py-0.5 rounded border border-[#2B3347] bg-[#0F1115] text-[#C5CDDE] hover:border-amber-500/50"
+                >
+                  {showCrashLogs ? "Hide Logs" : "View Logs"}
+                </button>
+                {onClearCrashReports && (crashReports?.reports.length ?? 0) > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => void onClearCrashReports()}
+                    className="px-2 py-0.5 rounded border border-[#2B3347] bg-[#0F1115] text-rose-300 hover:border-rose-500/50"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {showCrashLogs && (
+              <div className="max-h-36 overflow-y-auto rounded-lg border border-[#252B3B] bg-[#0F1115] p-2 space-y-1.5">
+                {!crashReports || crashReports.reports.length === 0 ? (
+                  <div className="text-[11px] text-[#6F7B94] italic">No crash reports recorded.</div>
+                ) : (
+                  crashReports.reports.map((rep) => (
+                    <div
+                      key={rep.id}
+                      className="rounded border border-[#1E2432] bg-[#141822] px-2 py-1 text-[10px]"
+                    >
+                      <div className="flex items-center justify-between text-[#8B95AB]">
+                        <span className="uppercase font-semibold text-rose-300">{rep.source}</span>
+                        <span>{rep.timestamp}</span>
+                      </div>
+                      <div className="text-[#E6E9F0] font-mono-code truncate">{rep.message}</div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
           </div>
         </div>
 
