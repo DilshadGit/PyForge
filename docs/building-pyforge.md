@@ -424,3 +424,8 @@ Managed with **`cargo`** (`edition = "2021"`, `rust-version = "1.77.2"`).
   - Added `POST /api/http/request` and the **API Tester** tab in `BottomDrawer.tsx` for testing local FastAPI/Flask/Django endpoints with status codes, latency, and JSON formatting.
 - **Pytest Coverage View (`services/test_explorer_service.py`, `api/tests_runner.py`, `TestExplorerPanel.tsx`, `tests/test_v16_features.py`):**
   - Added zero-dependency line coverage (`POST /api/tests/coverage` using Python's built-in `trace` + `dis.findlinestarts`) and per-file coverage bars + jump-to-missing-line in `TestExplorerPanel.tsx`.
+
+### Chapter 42: `v1.6.0` Release Preparation (`chore/release-v1.6.0`)
+*Goal: Align all package versions to `1.6.0`, refresh `README.md`, and verify the full cross-stack test suite before tagging.*
+- **Version Alignment (`1.6.0`):** Bumped `backend/pyforge/__init__.py`, `backend/pyproject.toml`, `backend/uv.lock`, `frontend/package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, and `src-tauri/tauri.conf.json` to `1.6.0`.
+- **Documentation:** Updated `README.md` (`v1.6.0` features), `docs/build-log.md`, and `docs/building-pyforge.md`.
