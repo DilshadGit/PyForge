@@ -181,8 +181,18 @@ A numbered, chronological index of every milestone and feature built in **PyForg
     - **Contents:** Added `ProjectScaffoldService` (`GET /api/workspace/templates`, `POST /api/workspace/create`) with 6 templates (Plain Python, FastAPI, Flask, Django, CLI Typer, Data Science), auto `.venv` + latest `pip` + package install, `README.md`/`.gitignore`/`pyproject.toml`, Git/GitHub CLI setup, and `NewProjectModal.tsx`.
 
 35. **Python Packages Browser (`v1.4.0`)**
-    - **Branch:** `feat/packages-browser`
+    - **Branch:** `feat/packages-browser` (merged to `main` at `53dc91f`)
+    - **Commit:** `feat(envs): add Python Packages Browser and update study docs`
     - **Contents:** Added `CatalogPackageInfo`, `_POPULAR_PACKAGES`, `EnvironmentService.list_catalog()`, shared `_run_pip_action()`, `upgrade_package()`, `uninstall_package()`, `GET /api/envs/catalog`, `POST /api/envs/upgrade`, `POST /api/envs/uninstall`, `test_env_packages.py` coverage, and `PackagesPanel.tsx` (**Library** & **Installed** tabs, search, custom `pip install`, 1-click Install / Upgrade / Uninstall) in the Activity Rail.
+
+36. **Direct In-App Upgrade Button & Run Error Alert Banners (`v1.4.0`)**
+    - **Branch:** `feat/upgrade-button-alerts` (merged to `main`)
+    - **Commit:** `feat(ui): add direct status-bar upgrade button and Run Console error alert banners`
+    - **Contents:** Made the status-bar `Upgrade to vX.Y.Z` badge trigger 1-click `handleInstallUpdate()` with live download progress, added `Check for Updates` / `Upgrade & Restart PyForge` Command Forge commands, and added `extractRunErrorSummary()` + `RunErrorAlert` banners in `RunConsole.tsx` / `BottomDrawer.tsx`.
+
+37. **Markdown & Python Comment/Docstring Spell Check (`v1.4.0`)**
+    - **Branch:** `feat/spell-check`
+    - **Contents:** Added CodeMirror 6 `spellCheck.ts` (`createSpellCheckExtension`, `findMarkdownSpellingIssues`, `isKnownWord`, `localStorage` custom Ignore dictionary, typo suggestions), `.cm-forge-spell` dotted underline styling, `Compartment` toggle + Command Forge **Spell Check: Enable / Disable** action, and `spellCheck.test.ts`.
 
 ---
 
@@ -190,8 +200,8 @@ A numbered, chronological index of every milestone and feature built in **PyForg
 
 - **Done so far for `v1.4.0`:**
   - [x] **New Python Project Wizard** (`feat/new-project-wizard`, merged to `main`).
-  - [x] **Python Packages Browser** (`feat/packages-browser`, ready to commit & merge to `main`).
+  - [x] **Python Packages Browser** (`feat/packages-browser`, merged to `main`).
+  - [x] **Direct In-App Upgrade Button & Error Alert Banners** (`feat/upgrade-button-alerts`, merged to `main`).
+  - [x] **Spell Check** (`feat/spell-check`, ready to commit & merge to `main`).
 - **Next to build for `v1.4.0`:**
-  1. **Direct In-App Upgrade Button + Error Alert Banners:** Make the status-bar `Update v...` button trigger 1-click upgrade directly and add clearer error alert banners on run/syntax failures.
-  2. **Spell Check:** Lightweight spell-checking for Markdown (`README.md`, `docs/`) and Python comments/docstrings.
-  3. **Finalize `v1.4.0` Release:** Bump versions to `1.4.0`, rebuild & upgrade local `.deb`, and push tag `v1.4.0` (after adding `TAURI_SIGNING_PRIVATE_KEY` from `/home/monika/.tauri/pyforge.key` to GitHub Secrets).
+  1. **Finalize `v1.4.0` Release:** Bump versions to `1.4.0`, rebuild & upgrade local `.deb`, and push tag `v1.4.0` (after adding `TAURI_SIGNING_PRIVATE_KEY` from `/home/monika/.tauri/pyforge.key` to GitHub Secrets).

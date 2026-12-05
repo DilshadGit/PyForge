@@ -376,3 +376,16 @@ Managed with **`cargo`** (`edition = "2021"`, `rust-version = "1.77.2"`).
   - Exposed `GET /api/envs/catalog`, `POST /api/envs/upgrade`, and `POST /api/envs/uninstall`.
 - **Frontend (`types.ts`, `api.ts`, `PackagesPanel.tsx`, `App.tsx`):**
   - Added `PackagesPanel.tsx` with **Library** & **Installed** tabs, search filter, custom `pip install`, and 1-click Install / Upgrade / Uninstall buttons in the Activity Rail.
+
+### Chapter 35: Direct Upgrade Button & Run Error Alert Banners (`feat/upgrade-button-alerts`)
+*Goal: Surface 1-click upgrades directly in the status bar and highlight failed Python runs with actionable error banners.*
+- **Frontend (`App.tsx`, `RunConsole.tsx`, `BottomDrawer.tsx`):**
+  - Wired the status-bar `Upgrade to vX.Y.Z` button directly to `handleInstallUpdate()` with live percentage progress, and added **Check for Updates** / **Upgrade & Restart PyForge** to Command Forge.
+  - Added `extractRunErrorSummary()` and `RunErrorAlert` in `RunConsole.tsx` (rendered in both `RunConsole` and `BottomDrawer`) to display non-zero exit codes, Python error headlines, and `ModuleNotFoundError` package hints.
+
+### Chapter 36: Markdown & Python Spell Check (`feat/spell-check`)
+*Goal: Catch typos in Markdown docs and Python comments/docstrings without flagging code identifiers.*
+- **Frontend (`editor/spellCheck.ts`, `editor/spellCheck.test.ts`, `index.css`, `CodeEditor.tsx`, `App.tsx`):**
+  - Built a CodeMirror 6 `ViewPlugin` + `hoverTooltip` extension with English + Python vocabulary, inflection stemming, common typo suggestions (`Use "..."`), and a persistent **Ignore** list (`localStorage`).
+  - Scoped `.md`/`.mdx`/`.txt` checks to prose (skipping fenced code blocks, inline code, and URLs) and `.py`/`.pyi` checks via `syntaxTree` to comments and multi-word strings/docstrings.
+  - Added `.cm-forge-spell` styling, `Compartment` toggle in `CodeEditor.tsx`, **Spell Check: Enable / Disable** in Command Forge, and unit tests in `spellCheck.test.ts`.

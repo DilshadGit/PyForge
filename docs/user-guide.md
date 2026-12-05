@@ -69,9 +69,10 @@ Located in the bottom-left status bar next to the Git branch indicator. PyForge 
 ### New Python Project Wizard
 Click **New Project** on the welcome screen (or run **New Python Project Wizard...** in Command Forge) to create a new project folder with your choice of template (**Plain Python**, **FastAPI**, **Flask**, **Django**, **CLI (Typer)**, or **Data Science (Lab)**), automatic `.venv` creation, latest `pip` upgrade, framework package installation, generated `README.md` / `.gitignore` / `pyproject.toml`, and optional `git init` + GitHub repo creation (`gh`).
 
-### Ruff Linting, Auto-Fix & Formatting
+### Ruff Linting, Auto-Fix, Spell Check & Formatting
 - Live wavy underlines (`amber` for warnings, `rose` for errors) appear as you type in `.py` files, with hover rule badges (`F401`, `E501`, etc.).
 - Click **`Ruff: N`** in the status bar to browse and jump directly to problems, or click **Fix All (`N`)** (or run **Fix Auto-Fixable Issues in Active Python File** in Command Forge) to apply safe Ruff fixes automatically.
+- Dotted blue underlines highlight spelling typos in Markdown prose and Python comments/docstrings (hover for **Use "..."** or **Ignore**, or toggle via **Spell Check: Enable / Disable** in Command Forge).
 - Toggle **`Fmt: On/Off`** in the status bar or **Settings (`Ctrl+,`)** for automatic Ruff formatting on save.
 
 ### Visual Python Debugger (`debugpy`)

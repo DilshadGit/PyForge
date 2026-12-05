@@ -169,5 +169,5 @@ Building an IDE from scratch can become overwhelming if you try to build every f
    - [x] **In-App 1-Click Desktop Upgrade** (`tauri-plugin-updater` + signed GitHub Releases).
    - [x] **New Python Project Wizard** (6 framework templates, auto `.venv` + latest `pip`, `README.md`/`.gitignore`, Git/GitHub setup).
    - [x] **Python Packages Browser** (dedicated Activity Rail **Library** & **Installed** view with Install/Upgrade/Uninstall).
-   - [ ] **Direct Header/Status-Bar Upgrade Action & Error Alert Banners**
-   - [ ] **Spell Check for Comments, Docstrings & Markdown**
+   - [x] **Direct Header/Status-Bar Upgrade Action & Error Alert Banners** (`Upgrade to v...` status-bar trigger + `RunErrorAlert` banner).
+   - [x] **Spell Check for Comments, Docstrings & Markdown** (`spellCheck.ts` CodeMirror 6 extension + Command Forge toggle).
