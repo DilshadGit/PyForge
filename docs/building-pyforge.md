@@ -256,3 +256,14 @@ Managed with **`cargo`** (`edition = "2021"`, `rust-version = "1.77.2"`).
 - **Frontend (`types.ts`, `api.ts`, `features/runner/RunConfigModal.tsx`, `App.tsx`):**
   - Built `RunConfigModal` for creating, editing, deleting, and running saved profiles.
   - Added a Run Configuration `<select>` dropdown and editor button next to the **Run** button in the top bar, plus a Command Forge entry.
+
+### Chapter 21: Git Pull/Push & Hunk Staging (`feat/git-pull-push-hunks`)
+*Goal: Complete daily Git workflows in PyForge with remote Pull/Push and per-hunk staging/unstaging.*
+- **No new packages required:** Reused `git pull`, `git push`, `git apply --cached`, and `lucide-react` (`ArrowDownToLine`, `ArrowUpFromLine`).
+- **Backend (`schemas.py`, `services/git_service.py`, `api/git.py`, `tests/test_git_sync_hunks.py`):**
+  - Added `GitSyncResponse` and `GitStageHunkRequest` schemas.
+  - Implemented `GitService.pull()`, `GitService.push()`, and `GitService.stage_hunk()` (using `_run_with_stdin` to pipe unified hunk patches into `git apply --cached`).
+  - Added `POST /api/git/pull`, `POST /api/git/push`, and `POST /api/git/stage-hunk` endpoints with integration tests against a bare remote repository and multi-hunk diffs.
+- **Frontend (`types.ts`, `api.ts`, `GitPanel.tsx`, `DiffViewer.tsx`, `App.tsx`):**
+  - Added **Pull** and **Push** buttons with ahead/behind counts in the Source Control header (`GitPanel.tsx`).
+  - Updated `parseUnifiedDiff()` in `DiffViewer.tsx` to build per-hunk patches and render **Stage Hunk** / **Unstage Hunk** buttons on `@@ ... @@` hunk headers.

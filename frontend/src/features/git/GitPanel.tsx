@@ -1,4 +1,6 @@
 import {
+  ArrowDownToLine,
+  ArrowUpFromLine,
   Check,
   ChevronDown,
   ChevronRight,
@@ -23,6 +25,8 @@ interface GitPanelProps {
   onStage: (paths: string[]) => void;
   onUnstage: (paths: string[]) => void;
   onCommit: (message: string) => Promise<boolean>;
+  onPull?: () => Promise<void> | void;
+  onPush?: () => Promise<void> | void;
 }
 
 function statusLetter(change: GitFileChange, stagedView: boolean): { letter: string; cls: string } {
@@ -45,9 +49,12 @@ export function GitPanel({
   onStage,
   onUnstage,
   onCommit,
+  onPull,
+  onPush,
 }: GitPanelProps) {
   const [commitMessage, setCommitMessage] = useState("");
   const [committing, setCommitting] = useState(false);
+  const [syncing, setSyncing] = useState<"pull" | "push" | null>(null);
   const [historyOpen, setHistoryOpen] = useState(true);
 
   const stagedChanges = (status?.changes ?? []).filter((c) => c.staged);
@@ -132,14 +139,56 @@ export function GitPanel({
           <GitBranch className="h-3.5 w-3.5 text-amber-400 shrink-0" />
           Source Control
         </span>
-        <button
-          type="button"
-          title="Refresh Git status"
-          onClick={onRefresh}
-          className="p-1 rounded hover:bg-[#1E2432] text-[#8B95AB] hover:text-white"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-        </button>
+        <div className="flex items-center gap-1 shrink-0">
+          {status?.is_repo && onPull && (
+            <button
+              type="button"
+              disabled={syncing !== null}
+              title={`Git Pull${status.behind > 0 ? ` (${status.behind} behind)` : ""}`}
+              aria-label="Git Pull"
+              onClick={async () => {
+                setSyncing("pull");
+                try {
+                  await onPull();
+                } finally {
+                  setSyncing(null);
+                }
+              }}
+              className="inline-flex items-center gap-0.5 px-1.5 py-1 rounded hover:bg-[#1E2432] text-[#8B95AB] hover:text-sky-300 disabled:opacity-40 text-[10px]"
+            >
+              <ArrowDownToLine className="h-3.5 w-3.5" />
+              {status.behind > 0 && <span>{status.behind}</span>}
+            </button>
+          )}
+          {status?.is_repo && onPush && (
+            <button
+              type="button"
+              disabled={syncing !== null}
+              title={`Git Push${status.ahead > 0 ? ` (${status.ahead} ahead)` : ""}`}
+              aria-label="Git Push"
+              onClick={async () => {
+                setSyncing("push");
+                try {
+                  await onPush();
+                } finally {
+                  setSyncing(null);
+                }
+              }}
+              className="inline-flex items-center gap-0.5 px-1.5 py-1 rounded hover:bg-[#1E2432] text-[#8B95AB] hover:text-emerald-300 disabled:opacity-40 text-[10px]"
+            >
+              <ArrowUpFromLine className="h-3.5 w-3.5" />
+              {status.ahead > 0 && <span>{status.ahead}</span>}
+            </button>
+          )}
+          <button
+            type="button"
+            title="Refresh Git status"
+            onClick={onRefresh}
+            className="p-1 rounded hover:bg-[#1E2432] text-[#8B95AB] hover:text-white"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+          </button>
+        </div>
       </div>
 
       {!status || !status.is_repo ? (

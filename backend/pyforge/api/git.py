@@ -13,7 +13,9 @@ from pyforge.schemas import (
     GitCommitResponse,
     GitDiffResponse,
     GitPathsRequest,
+    GitStageHunkRequest,
     GitStatusResponse,
+    GitSyncResponse,
 )
 from pyforge.services.fs_service import PathSecurityError
 from pyforge.services.git_service import GitCommandError
@@ -119,3 +121,37 @@ async def git_log(
     state: AppState = Depends(get_state),
 ) -> list[GitCommitEntry]:
     return await state.git.log(workspace, limit=limit)
+
+
+@router.post("/pull", response_model=GitSyncResponse)
+async def git_pull(
+    workspace: Path = Depends(require_workspace),
+    state: AppState = Depends(get_state),
+) -> GitSyncResponse:
+    try:
+        return await state.git.pull(workspace)
+    except GitCommandError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.post("/push", response_model=GitSyncResponse)
+async def git_push(
+    workspace: Path = Depends(require_workspace),
+    state: AppState = Depends(get_state),
+) -> GitSyncResponse:
+    try:
+        return await state.git.push(workspace)
+    except GitCommandError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.post("/stage-hunk", response_model=GitStatusResponse)
+async def git_stage_hunk(
+    body: GitStageHunkRequest,
+    workspace: Path = Depends(require_workspace),
+    state: AppState = Depends(get_state),
+) -> GitStatusResponse:
+    try:
+        return await state.git.stage_hunk(workspace, body.patch, reverse=body.reverse)
+    except GitCommandError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc

@@ -1438,6 +1438,51 @@ export function App() {
     [refreshGit, notify],
   );
 
+  const handleGitPull = useCallback(async () => {
+    try {
+      const res = await pyforgeApi.gitPull();
+      setGitStatus(res.status);
+      setActiveDiff(null);
+      setRefreshSignal((n) => n + 1);
+      await refreshGit();
+      notify(`Git pull: ${res.output}`);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Git pull failed", true);
+    }
+  }, [refreshGit, notify]);
+
+  const handleGitPush = useCallback(async () => {
+    try {
+      const res = await pyforgeApi.gitPush();
+      setGitStatus(res.status);
+      await refreshGit();
+      notify(`Git push: ${res.output}`);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Git push failed", true);
+    }
+  }, [refreshGit, notify]);
+
+  const handleGitStageHunk = useCallback(
+    async (patch: string, reverse: boolean) => {
+      try {
+        const updated = await pyforgeApi.gitStageHunk(patch, reverse);
+        setGitStatus(updated);
+        if (activeDiff) {
+          try {
+            const refreshed = await pyforgeApi.gitDiff(activeDiff.path, activeDiff.staged);
+            setActiveDiff(refreshed.diff.trim() ? refreshed : null);
+          } catch {
+            setActiveDiff(null);
+          }
+        }
+        notify(reverse ? "Unstaged hunk" : "Staged hunk");
+      } catch (err) {
+        notify(err instanceof Error ? err.message : "Hunk staging failed", true);
+      }
+    },
+    [activeDiff, notify],
+  );
+
   const handleGitCheckout = useCallback(
     async (branch: string, create = false) => {
       try {
@@ -2323,6 +2368,8 @@ export function App() {
             onStage={(paths) => void handleGitStage(paths)}
             onUnstage={(paths) => void handleGitUnstage(paths)}
             onCommit={handleGitCommit}
+            onPull={handleGitPull}
+            onPush={handleGitPush}
           />
         ) : sidebarView === "debug" ? (
           <DebugPanel
@@ -2469,6 +2516,7 @@ export function App() {
                     onStageToggle={(path, staged) =>
                       staged ? void handleGitUnstage([path]) : void handleGitStage([path])
                     }
+                    onStageHunk={(patch, reverse) => void handleGitStageHunk(patch, reverse)}
                     onOpenFile={(path) => void handleOpenFile(path)}
                     onClose={() => setActiveDiff(null)}
                   />

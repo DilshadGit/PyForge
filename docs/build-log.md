@@ -87,5 +87,9 @@ A numbered, chronological index of every milestone and feature built in **PyForg
     - **Contents:** `TestExplorerService` (`pytest --collect-only -q` + `--junitxml`), `GET /api/tests/discover`, `POST /api/tests/run`, `TestExplorerPanel.tsx`, and Activity Rail **Tests** tab with jump-to-traceback.
 
 21. **Saved Run Configurations & `.env` Loader (`v1.1`)**
-    - **Branch:** `main` *(current working tree, ready to commit)* — *Done directly on `main` as a self-contained `v1.1` workflow upgrade.*
+    - **Branch:** `main` (`e411789`) — *Done directly on `main` as a self-contained `v1.1` workflow upgrade.*
     - **Contents:** `env_loader.py` (`parse_dotenv` + `load_workspace_env`), `run_configs` SQLite table, `.env` injection in `RunService` & `DapManager`, `/api/run/configs` CRUD endpoints, `RunConfigModal.tsx`, and top-bar Run Configuration selector.
+
+22. **Git Pull/Push & Hunk Staging (`v1.2`)**
+    - **Branch:** `feat/git-pull-push-hunks`
+    - **Contents:** `POST /api/git/pull`, `POST /api/git/push`, `POST /api/git/stage-hunk` (`git apply --cached`), Pull/Push buttons with ahead/behind counts in `GitPanel.tsx`, per-hunk **Stage Hunk** / **Unstage Hunk** buttons in `DiffViewer.tsx`, and integration tests in `backend/tests/test_git_sync_hunks.py`.

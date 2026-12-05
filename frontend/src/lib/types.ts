@@ -281,6 +281,11 @@ export interface GitCommitEntry {
   relative_date: string;
 }
 
+export interface GitSyncResponse {
+  output: string;
+  status: GitStatusResponse;
+}
+
 export interface ScratchpadVar {
   name: string;
   type: string;

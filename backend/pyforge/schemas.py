@@ -392,6 +392,16 @@ class GitCommitEntry(BaseModel):
     relative_date: str
 
 
+class GitSyncResponse(BaseModel):
+    output: str
+    status: GitStatusResponse
+
+
+class GitStageHunkRequest(BaseModel):
+    patch: str = Field(..., min_length=1)
+    reverse: bool = False
+
+
 class ScratchpadExecRequest(BaseModel):
     code: str = Field(..., min_length=1)
     label: str | None = None

@@ -12,6 +12,7 @@ from pyforge.schemas import (
     GitDiffResponse,
     GitFileChange,
     GitStatusResponse,
+    GitSyncResponse,
 )
 from pyforge.services.fs_service import FileSystemService
 
@@ -44,6 +45,32 @@ class GitService:
         stderr = stderr_b.decode("utf-8", errors="replace")
         code = proc.returncode or 0
         if check and code != 0:
+            msg = stderr.strip() or stdout.strip() or f"git {' '.join(args)} failed"
+            raise GitCommandError(msg)
+        return code, stdout, stderr
+
+    async def _run_with_stdin(
+        self,
+        workspace_root: Path,
+        stdin_text: str,
+        *args: str,
+    ) -> tuple[int, str, str]:
+        proc = await asyncio.create_subprocess_exec(
+            "git",
+            *args,
+            cwd=str(workspace_root.resolve()),
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        stdout_b, stderr_b = await asyncio.wait_for(
+            proc.communicate(stdin_text.encode("utf-8")),
+            timeout=15.0,
+        )
+        stdout = stdout_b.decode("utf-8", errors="replace")
+        stderr = stderr_b.decode("utf-8", errors="replace")
+        code = proc.returncode or 0
+        if code != 0:
             msg = stderr.strip() or stdout.strip() or f"git {' '.join(args)} failed"
             raise GitCommandError(msg)
         return code, stdout, stderr
@@ -286,3 +313,27 @@ class GitService:
                 )
             )
         return entries
+
+    async def pull(self, workspace_root: Path) -> GitSyncResponse:
+        _, stdout, stderr = await self._run(workspace_root, "pull")
+        output = (stdout.strip() or stderr.strip() or "Already up to date.").strip()
+        return GitSyncResponse(output=output, status=await self.status(workspace_root))
+
+    async def push(self, workspace_root: Path) -> GitSyncResponse:
+        _, stdout, stderr = await self._run(workspace_root, "push")
+        output = (stderr.strip() or stdout.strip() or "Pushed to remote.").strip()
+        return GitSyncResponse(output=output, status=await self.status(workspace_root))
+
+    async def stage_hunk(
+        self,
+        workspace_root: Path,
+        patch: str,
+        reverse: bool = False,
+    ) -> GitStatusResponse:
+        args = ["apply", "--cached", "--whitespace=nowarn"]
+        if reverse:
+            args.append("--reverse")
+        args.append("-")
+        normalized_patch = patch if patch.endswith("\n") else f"{patch}\n"
+        await self._run_with_stdin(workspace_root, normalized_patch, *args)
+        return await self.status(workspace_root)

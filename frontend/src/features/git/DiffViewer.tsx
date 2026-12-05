@@ -4,6 +4,7 @@ import type { GitDiffResponse } from "../../lib/types";
 interface DiffViewerProps {
   diffData: GitDiffResponse;
   onStageToggle: (path: string, staged: boolean) => void;
+  onStageHunk?: (patch: string, reverse: boolean) => void;
   onOpenFile: (path: string) => void;
   onClose: () => void;
 }
@@ -13,14 +14,51 @@ interface ParsedDiffLine {
   oldLine: number | null;
   newLine: number | null;
   text: string;
+  hunkPatch?: string;
 }
 
 function parseUnifiedDiff(raw: string): ParsedDiffLine[] {
+  const rawLines = raw.split("\n");
+  const headerLines: string[] = [];
+  const hunkIndices: number[] = [];
+
+  for (let i = 0; i < rawLines.length; i += 1) {
+    const line = rawLines[i];
+    if (line.startsWith("@@")) {
+      hunkIndices.push(i);
+    } else if (hunkIndices.length === 0) {
+      if (
+        line.startsWith("diff --git") ||
+        line.startsWith("index ") ||
+        line.startsWith("--- ") ||
+        line.startsWith("+++ ") ||
+        line.startsWith("new file") ||
+        line.startsWith("deleted file")
+      ) {
+        headerLines.push(line);
+      }
+    }
+  }
+
+  const hunkPatchByStart = new Map<number, string>();
+  for (let h = 0; h < hunkIndices.length; h += 1) {
+    const start = hunkIndices[h];
+    const end = h + 1 < hunkIndices.length ? hunkIndices[h + 1] : rawLines.length;
+    const body = rawLines.slice(start, end);
+    while (body.length > 0 && body[body.length - 1] === "") {
+      body.pop();
+    }
+    if (headerLines.length > 0 && body.length > 0) {
+      hunkPatchByStart.set(start, [...headerLines, ...body].join("\n") + "\n");
+    }
+  }
+
   const result: ParsedDiffLine[] = [];
   let oldNum = 0;
   let newNum = 0;
 
-  for (const line of raw.split("\n")) {
+  for (let i = 0; i < rawLines.length; i += 1) {
+    const line = rawLines[i];
     if (
       line.startsWith("diff --git") ||
       line.startsWith("index ") ||
@@ -39,7 +77,13 @@ function parseUnifiedDiff(raw: string): ParsedDiffLine[] {
         oldNum = Number.parseInt(match[1], 10);
         newNum = Number.parseInt(match[2], 10);
       }
-      result.push({ kind: "hunk", oldLine: null, newLine: null, text: line });
+      result.push({
+        kind: "hunk",
+        oldLine: null,
+        newLine: null,
+        text: line,
+        hunkPatch: hunkPatchByStart.get(i),
+      });
       continue;
     }
 
@@ -58,7 +102,13 @@ function parseUnifiedDiff(raw: string): ParsedDiffLine[] {
   return result;
 }
 
-export function DiffViewer({ diffData, onStageToggle, onOpenFile, onClose }: DiffViewerProps) {
+export function DiffViewer({
+  diffData,
+  onStageToggle,
+  onStageHunk,
+  onOpenFile,
+  onClose,
+}: DiffViewerProps) {
   const lines = parseUnifiedDiff(diffData.diff);
 
   return (
@@ -137,14 +187,26 @@ export function DiffViewer({ diffData, onStageToggle, onOpenFile, onClose }: Dif
                         : "text-[#C5CDDE]";
 
               return (
-                <div key={idx} className={`flex px-2 ${rowClass}`}>
+                <div key={idx} className={`flex items-center px-2 ${rowClass}`}>
                   <span className="w-10 shrink-0 select-none text-right pr-2 text-[#525C73]">
                     {line.oldLine ?? ""}
                   </span>
                   <span className="w-10 shrink-0 select-none text-right pr-3 text-[#525C73]">
                     {line.newLine ?? ""}
                   </span>
-                  <span className="whitespace-pre">{line.text}</span>
+                  <span className="whitespace-pre flex-1">{line.text}</span>
+                  {line.kind === "hunk" &&
+                    line.hunkPatch &&
+                    onStageHunk &&
+                    !diffData.is_untracked && (
+                      <button
+                        type="button"
+                        onClick={() => onStageHunk(line.hunkPatch!, diffData.staged)}
+                        className="ml-3 shrink-0 px-2 py-0.5 rounded border border-[#2B3347] bg-[#1C202C] text-[10px] font-sans font-medium text-amber-300 hover:border-amber-500/50"
+                      >
+                        {diffData.staged ? "Unstage Hunk" : "Stage Hunk"}
+                      </button>
+                    )}
                 </div>
               );
             })}

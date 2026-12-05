@@ -18,6 +18,7 @@ import type {
   GitCommitResponse,
   GitDiffResponse,
   GitStatusResponse,
+  GitSyncResponse,
   HealthResponse,
   LspServerConfig,
   LspServersResponse,
@@ -342,6 +343,22 @@ export const pyforgeApi = {
     }),
 
   gitLog: (limit = 15) => request<GitCommitEntry[]>(`/api/git/log?limit=${limit}`),
+
+  gitPull: () =>
+    request<GitSyncResponse>("/api/git/pull", {
+      method: "POST",
+    }),
+
+  gitPush: () =>
+    request<GitSyncResponse>("/api/git/push", {
+      method: "POST",
+    }),
+
+  gitStageHunk: (patch: string, reverse = false) =>
+    request<GitStatusResponse>("/api/git/stage-hunk", {
+      method: "POST",
+      body: JSON.stringify({ patch, reverse }),
+    }),
 
   scratchpadStatus: () => request<ScratchpadStatusResponse>("/api/scratchpad/status"),
 

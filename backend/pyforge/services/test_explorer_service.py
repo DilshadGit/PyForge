@@ -83,7 +83,16 @@ class TestExplorerService:
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
-        stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=20.0)
+        try:
+            stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=20.0)
+        except TimeoutError:
+            proc.kill()
+            await proc.wait()
+            return PytestDiscoverResponse(
+                available=True,
+                tests=[],
+                error="pytest discovery timed out after 20s",
+            )
         out_text = stdout.decode("utf-8", errors="replace")
         err_text = stderr.decode("utf-8", errors="replace")
 
@@ -149,18 +158,29 @@ class TestExplorerService:
                 python_executable,
                 "-m",
                 "pytest",
-                *safe_targets,
                 f"--junitxml={junit_path}",
                 "--tb=short",
                 "-v",
             ]
+            if safe_targets:
+                cmd.extend(["--", *safe_targets])
             proc = await asyncio.create_subprocess_exec(
                 *cmd,
                 cwd=str(root),
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.STDOUT,
             )
-            stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=120.0)
+            try:
+                stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=120.0)
+            except TimeoutError:
+                proc.kill()
+                await proc.wait()
+                return PytestRunResponse(
+                    available=True,
+                    exit_code=124,
+                    raw_output="pytest run timed out after 120s",
+                    duration_ms=round((time.perf_counter() - t0) * 1000.0, 1),
+                )
             raw_output = stdout.decode("utf-8", errors="replace")
             duration_ms = (time.perf_counter() - t0) * 1000.0
 
@@ -197,33 +217,42 @@ class TestExplorerService:
         if not junit_path.exists() or junit_path.stat().st_size == 0:
             return []
         try:
-            tree = ET.parse(junit_path)
-        except ET.ParseError:
+            raw_xml = junit_path.read_text(encoding="utf-8", errors="replace")
+            if "<!DOCTYPE" in raw_xml or "<!ENTITY" in raw_xml:
+                return []
+            root_el = ET.fromstring(raw_xml)
+        except (OSError, ET.ParseError):
             return []
 
         line_cache: dict[str, dict[str, int]] = {}
         cases: list[PytestTestCase] = []
-        for tc in tree.iter("testcase"):
+        for tc in root_el.iter("testcase"):
             name = tc.attrib.get("name") or "test"
             classname = tc.attrib.get("classname") or ""
             time_sec = float(tc.attrib.get("time") or 0.0)
 
-            # Reconstruct workspace-relative file path from classname (e.g. tests.test_api)
+            # Reconstruct workspace-relative file path and optional class prefix
             parts = [p for p in classname.split(".") if p]
             rel_file = ""
+            class_parts: list[str] = []
             for idx in range(len(parts), 0, -1):
                 candidate = Path(*parts[:idx]).with_suffix(".py")
                 if (workspace_root / candidate).is_file():
                     rel_file = candidate.as_posix()
+                    class_parts = parts[idx:]
                     break
             if not rel_file and parts:
                 rel_file = f"{parts[0]}.py"
+                class_parts = parts[1:]
 
-            node_id = f"{rel_file}::{name}" if rel_file else name
+            display_name = "::".join([*class_parts, name]) if class_parts else name
+            node_id = f"{rel_file}::{display_name}" if rel_file else display_name
             if rel_file and rel_file not in line_cache:
                 line_cache[rel_file] = _extract_test_lines(workspace_root / rel_file)
-            base_name = name.split("[", 1)[0]
-            lineno = line_cache.get(rel_file, {}).get(base_name)
+            base_name = display_name.split("[", 1)[0]
+            lineno = line_cache.get(rel_file, {}).get(base_name) or line_cache.get(
+                rel_file, {}
+            ).get(name.split("[", 1)[0])
 
             outcome: Literal["passed", "failed", "skipped", "error"] = "passed"
             message: str | None = None
@@ -255,7 +284,7 @@ class TestExplorerService:
             cases.append(
                 PytestTestCase(
                     node_id=node_id,
-                    name=name,
+                    name=display_name,
                     file=rel_file,
                     line=lineno,
                     outcome=outcome,
