@@ -6,6 +6,8 @@ import asyncio
 from pathlib import Path
 
 from pyforge.schemas import (
+    GitBlameLine,
+    GitBlameResponse,
     GitBranchInfo,
     GitCommitEntry,
     GitCommitResponse,
@@ -337,3 +339,64 @@ class GitService:
         normalized_patch = patch if patch.endswith("\n") else f"{patch}\n"
         await self._run_with_stdin(workspace_root, normalized_patch, *args)
         return await self.status(workspace_root)
+
+    async def blame(self, workspace_root: Path, rel_path: str) -> GitBlameResponse:
+        target = self._fs_service.resolve_safe(workspace_root, rel_path)
+        normalized = target.relative_to(workspace_root.resolve()).as_posix()
+        if not await self.is_repo(workspace_root) or not target.is_file():
+            return GitBlameResponse(path=normalized, lines=[])
+
+        code, stdout, _ = await self._run(
+            workspace_root,
+            "blame",
+            "--line-porcelain",
+            "--",
+            normalized,
+            check=False,
+        )
+        if code != 0 or not stdout:
+            return GitBlameResponse(path=normalized, lines=[])
+
+        lines: list[GitBlameLine] = []
+        current_sha = ""
+        current_line = 0
+        author = "Unknown"
+        author_time = 0
+        summary = ""
+
+        for raw in stdout.splitlines():
+            if raw.startswith("\t"):
+                if current_sha and current_line > 0:
+                    is_uncommitted = current_sha.startswith("00000000")
+                    lines.append(
+                        GitBlameLine(
+                            line=current_line,
+                            sha=current_sha,
+                            short_sha="working" if is_uncommitted else current_sha[:7],
+                            author="Uncommitted" if is_uncommitted else author,
+                            author_time=author_time,
+                            summary="Not committed yet" if is_uncommitted else summary,
+                        )
+                    )
+                current_sha = ""
+                current_line = 0
+                author = "Unknown"
+                author_time = 0
+                summary = ""
+                continue
+
+            parts = raw.split(" ")
+            if len(parts) >= 3 and len(parts[0]) == 40 and parts[2].isdigit():
+                current_sha = parts[0]
+                current_line = int(parts[2])
+            elif raw.startswith("author "):
+                author = raw[len("author ") :].strip()
+            elif raw.startswith("author-time "):
+                try:
+                    author_time = int(raw[len("author-time ") :].strip())
+                except ValueError:
+                    author_time = 0
+            elif raw.startswith("summary "):
+                summary = raw[len("summary ") :].strip()
+
+        return GitBlameResponse(path=normalized, lines=lines)

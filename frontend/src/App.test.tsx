@@ -158,6 +158,7 @@ describe("PyForge Minimal Forge UI", () => {
       reports: [],
     });
     vi.spyOn(pyforgeApi, "listRunConfigs").mockResolvedValue({ configs: [] });
+    vi.spyOn(pyforgeApi, "gitBlame").mockResolvedValue({ path: "app.py", lines: [] });
     vi.spyOn(pyforgeApi, "saveSettings").mockImplementation(async (s) => s);
     vi.spyOn(pyforgeApi, "getWorkspaceSession").mockResolvedValue({
       open_tabs: [],

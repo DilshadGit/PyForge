@@ -57,6 +57,7 @@ import type {
   DebugSessionInfo,
   DebugStackFrame,
   DebugStreamEvent,
+  GitBlameLine,
   GitBranchInfo,
   GitCommitEntry,
   GitDiffResponse,
@@ -179,6 +180,7 @@ export function App() {
   const [paletteMode, setPaletteMode] = useState<PaletteMode>("files");
   const [fileIndex, setFileIndex] = useState<string[]>([]);
   const [diagnosticsByPath, setDiagnosticsByPath] = useState<Record<string, LintDiagnostic[]>>({});
+  const [blameByPath, setBlameByPath] = useState<Record<string, GitBlameLine[]>>({});
   const [breakpointsByPath, setBreakpointsByPath] = useState<Record<string, number[]>>({});
   const [breakpointMetaByPath, setBreakpointMetaByPath] = useState<
     Record<string, Record<number, BreakpointMeta>>
@@ -746,6 +748,12 @@ export function App() {
       delete next[path];
       return next;
     });
+    setBlameByPath((prev) => {
+      if (!(path in prev)) return prev;
+      const next = { ...prev };
+      delete next[path];
+      return next;
+    });
     getLspClientForPath(path)?.closeDocument(path);
   };
 
@@ -1063,6 +1071,22 @@ export function App() {
       return next.length > MAX_RUN_CHUNKS ? next.slice(next.length - MAX_RUN_CHUNKS) : next;
     });
   };
+
+  useEffect(() => {
+    if (!backendOnline || !workspace?.path || !gitStatus?.is_repo || !activePath) return;
+    let cancelled = false;
+    void pyforgeApi
+      .gitBlame(activePath)
+      .then((res) => {
+        if (!cancelled) {
+          setBlameByPath((prev) => ({ ...prev, [activePath]: res.lines }));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [backendOnline, workspace?.path, gitStatus?.is_repo, activePath, refreshSignal]);
 
   useEffect(() => {
     if (!backendOnline || !workspace?.path) {
@@ -2542,6 +2566,7 @@ export function App() {
                     filePath={primaryTab.path}
                     value={primaryTab.content}
                     diagnostics={diagnosticsByPath[primaryTab.path] ?? []}
+                    blameLines={blameByPath[primaryTab.path] ?? []}
                     breakpoints={breakpointsByPath[primaryTab.path] ?? []}
                     activeDebugLine={
                       debugSession?.status === "paused"
@@ -2662,6 +2687,7 @@ export function App() {
                       filePath={secondaryTab.path}
                       value={secondaryTab.content}
                       diagnostics={diagnosticsByPath[secondaryTab.path] ?? []}
+                      blameLines={blameByPath[secondaryTab.path] ?? []}
                       breakpoints={breakpointsByPath[secondaryTab.path] ?? []}
                       activeDebugLine={
                         debugSession?.status === "paused"

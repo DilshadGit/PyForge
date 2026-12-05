@@ -402,6 +402,20 @@ class GitStageHunkRequest(BaseModel):
     reverse: bool = False
 
 
+class GitBlameLine(BaseModel):
+    line: int
+    sha: str
+    short_sha: str
+    author: str
+    author_time: int
+    summary: str
+
+
+class GitBlameResponse(BaseModel):
+    path: str
+    lines: list[GitBlameLine] = Field(default_factory=list)
+
+
 class ScratchpadExecRequest(BaseModel):
     code: str = Field(..., min_length=1)
     label: str | None = None

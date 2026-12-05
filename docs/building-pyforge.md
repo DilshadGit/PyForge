@@ -274,3 +274,13 @@ Managed with **`cargo`** (`edition = "2021"`, `rust-version = "1.77.2"`).
 - **Frontend (`CodeEditor.tsx`, `App.tsx`, `vite.config.ts`):**
   - Extended `languageForPath()` in `CodeEditor.tsx` with `StreamLanguage.define(toml)` for `.toml`, `yaml()` for `.yaml`/`.yml`, and `javascript({ typescript, jsx })` for `.js`/`.jsx`/`.mjs`/`.cjs`/`.ts`/`.tsx`/`.mts`/`.cts`.
   - Updated `languageLabel()` in `App.tsx` for status-bar language display and added `@codemirror/legacy-modes` + `@lezer/yaml` to `vendor-codemirror-langs` in `vite.config.ts`.
+
+### Chapter 23: Inline Git Blame & Side-by-Side Diff (`feat/git-blame-diff`)
+*Goal: Surface per-line Git commit blame inline on the active editor line and add a Side-by-Side comparison mode to DiffViewer.*
+- **No new packages required:** Used `git blame --line-porcelain`, CodeMirror 6 `StateField` + `WidgetType`, and CSS Grid in `DiffViewer.tsx`.
+- **Backend (`schemas.py`, `services/git_service.py`, `api/git.py`, `tests/test_git_sync_hunks.py`):**
+  - Added `GitBlameLine` and `GitBlameResponse` schemas.
+  - Implemented `GitService.blame()` parsing `git blame --line-porcelain` (including uncommitted `00000000` working-tree lines) and exposed `GET /api/git/blame`.
+- **Frontend (`types.ts`, `api.ts`, `editor/gitBlame.ts`, `CodeEditor.tsx`, `DiffViewer.tsx`, `App.tsx`):**
+  - Built `gitBlameExtension` (`gitBlame.ts`) rendering a subtle inline `author · relativeTime · summary` widget at the end of the active cursor line.
+  - Added `buildSideBySideRows()` and a **Unified / Side-by-Side** toggle button (`Columns2`) to `DiffViewer.tsx` with per-hunk staging preserved in both modes.

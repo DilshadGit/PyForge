@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from pyforge.api.deps import AppState, get_state, require_workspace, verify_token
 from pyforge.schemas import (
+    GitBlameResponse,
     GitBranchInfo,
     GitCheckoutRequest,
     GitCommitEntry,
@@ -153,5 +154,19 @@ async def git_stage_hunk(
 ) -> GitStatusResponse:
     try:
         return await state.git.stage_hunk(workspace, body.patch, reverse=body.reverse)
+    except GitCommandError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.get("/blame", response_model=GitBlameResponse)
+async def git_blame(
+    path: str = Query(..., min_length=1),
+    workspace: Path = Depends(require_workspace),
+    state: AppState = Depends(get_state),
+) -> GitBlameResponse:
+    try:
+        return await state.git.blame(workspace, path)
+    except PathSecurityError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
     except GitCommandError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc

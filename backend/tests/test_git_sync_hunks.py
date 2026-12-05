@@ -133,3 +133,37 @@ def test_git_push_and_pull_with_bare_remote(tmp_path: Path) -> None:
         pull_res = client.post("/api/git/pull", headers=headers)
         assert pull_res.status_code == 200
         assert (repo_b / "hello.py").read_text(encoding="utf-8") == "print('v2')\n"
+
+
+def test_git_blame_returns_author_and_summary(tmp_path: Path) -> None:
+    repo = tmp_path / "blame_repo"
+    repo.mkdir()
+    _git(repo, "init")
+    _git(repo, "config", "user.email", "pyforge@example.com")
+    _git(repo, "config", "user.name", "PyForge Dev")
+
+    target = repo / "app.py"
+    target.write_text("x = 1\ny = 2\n", encoding="utf-8")
+    _git(repo, "add", "app.py")
+    _git(repo, "commit", "-m", "add x and y")
+
+    # Add an uncommitted line
+    target.write_text("x = 1\ny = 2\nz = 3\n", encoding="utf-8")
+
+    headers = {"Authorization": "Bearer git-tok"}
+    with _make_client(tmp_path) as client:
+        assert (
+            client.post(
+                "/api/workspace/open", json={"path": str(repo)}, headers=headers
+            ).status_code
+            == 200
+        )
+        res = client.get("/api/git/blame?path=app.py", headers=headers)
+        assert res.status_code == 200
+        data = res.json()
+        assert data["path"] == "app.py"
+        assert len(data["lines"]) == 3
+        assert data["lines"][0]["author"] == "PyForge Dev"
+        assert data["lines"][0]["summary"] == "add x and y"
+        assert data["lines"][2]["short_sha"] == "working"
+        assert data["lines"][2]["author"] == "Uncommitted"

@@ -1,4 +1,5 @@
-import { FileCode2, GitCompare, Minus, Plus, X } from "lucide-react";
+import { Columns2, FileCode2, GitCompare, Minus, Plus, X } from "lucide-react";
+import { useState } from "react";
 import type { GitDiffResponse } from "../../lib/types";
 
 interface DiffViewerProps {
@@ -102,6 +103,57 @@ function parseUnifiedDiff(raw: string): ParsedDiffLine[] {
   return result;
 }
 
+interface SideBySideRow {
+  kind: "meta" | "hunk" | "pair";
+  hunkText?: string;
+  hunkPatch?: string;
+  left?: ParsedDiffLine | null;
+  right?: ParsedDiffLine | null;
+}
+
+function buildSideBySideRows(lines: ParsedDiffLine[]): SideBySideRow[] {
+  const rows: SideBySideRow[] = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (line.kind === "meta") {
+      rows.push({ kind: "meta", left: line, right: line });
+      i += 1;
+      continue;
+    }
+    if (line.kind === "hunk") {
+      rows.push({ kind: "hunk", hunkText: line.text, hunkPatch: line.hunkPatch });
+      i += 1;
+      continue;
+    }
+    if (line.kind === "ctx") {
+      rows.push({ kind: "pair", left: line, right: line });
+      i += 1;
+      continue;
+    }
+    // Pair consecutive deletions and additions side-by-side
+    const dels: ParsedDiffLine[] = [];
+    const adds: ParsedDiffLine[] = [];
+    while (i < lines.length && lines[i].kind === "del") {
+      dels.push(lines[i]);
+      i += 1;
+    }
+    while (i < lines.length && lines[i].kind === "add") {
+      adds.push(lines[i]);
+      i += 1;
+    }
+    const maxLen = Math.max(dels.length, adds.length);
+    for (let k = 0; k < maxLen; k += 1) {
+      rows.push({
+        kind: "pair",
+        left: dels[k] ?? null,
+        right: adds[k] ?? null,
+      });
+    }
+  }
+  return rows;
+}
+
 export function DiffViewer({
   diffData,
   onStageToggle,
@@ -109,7 +161,9 @@ export function DiffViewer({
   onOpenFile,
   onClose,
 }: DiffViewerProps) {
+  const [viewMode, setViewMode] = useState<"unified" | "split">("unified");
   const lines = parseUnifiedDiff(diffData.diff);
+  const splitRows = viewMode === "split" ? buildSideBySideRows(lines) : [];
 
   return (
     <div className="h-full w-full flex flex-col bg-[#0F1115] overflow-hidden">
@@ -133,6 +187,19 @@ export function DiffViewer({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setViewMode((m) => (m === "unified" ? "split" : "unified"))}
+            title="Toggle Unified / Side-by-Side Diff"
+            className={`flex items-center gap-1 px-2.5 py-1 rounded text-xs border ${
+              viewMode === "split"
+                ? "border-amber-500/50 bg-amber-500/15 text-amber-300"
+                : "border-[#2B3347] bg-[#1C202C] hover:border-amber-500/50 text-[#D5DCEB]"
+            }`}
+          >
+            <Columns2 className="h-3 w-3" />
+            {viewMode === "split" ? "Side-by-Side" : "Unified"}
+          </button>
           <button
             type="button"
             onClick={() => onStageToggle(diffData.path, diffData.staged)}
@@ -172,6 +239,71 @@ export function DiffViewer({
       <div className="flex-1 overflow-auto font-mono-code text-xs leading-5">
         {!diffData.diff.trim() ? (
           <div className="p-6 text-[#6F7B94]">No textual diff available for this file.</div>
+        ) : viewMode === "split" ? (
+          <div className="min-w-[760px] py-2">
+            {splitRows.map((row, idx) => {
+              if (row.kind === "meta") {
+                return (
+                  <div key={idx} className="px-3 text-[#64708A] whitespace-pre">
+                    {row.left?.text}
+                  </div>
+                );
+              }
+              if (row.kind === "hunk") {
+                return (
+                  <div
+                    key={idx}
+                    className="flex items-center justify-between px-3 py-0.5 bg-sky-500/10 text-sky-300 font-semibold"
+                  >
+                    <span className="whitespace-pre">{row.hunkText}</span>
+                    {row.hunkPatch && onStageHunk && !diffData.is_untracked && (
+                      <button
+                        type="button"
+                        onClick={() => onStageHunk(row.hunkPatch!, diffData.staged)}
+                        className="ml-3 shrink-0 px-2 py-0.5 rounded border border-[#2B3347] bg-[#1C202C] text-[10px] font-sans font-medium text-amber-300 hover:border-amber-500/50"
+                      >
+                        {diffData.staged ? "Unstage Hunk" : "Stage Hunk"}
+                      </button>
+                    )}
+                  </div>
+                );
+              }
+              const left = row.left;
+              const right = row.right;
+              const leftCls =
+                left?.kind === "del"
+                  ? "bg-rose-500/12 text-rose-200"
+                  : left
+                    ? "text-[#C5CDDE]"
+                    : "bg-[#12151E]";
+              const rightCls =
+                right?.kind === "add"
+                  ? "bg-emerald-500/12 text-emerald-200"
+                  : right
+                    ? "text-[#C5CDDE]"
+                    : "bg-[#12151E]";
+              return (
+                <div key={idx} className="grid grid-cols-2 border-b border-[#161A24]/60">
+                  <div className={`flex px-2 min-w-0 border-r border-[#252B3B] ${leftCls}`}>
+                    <span className="w-9 shrink-0 select-none text-right pr-2 text-[#525C73]">
+                      {left?.oldLine ?? ""}
+                    </span>
+                    <span className="whitespace-pre overflow-x-hidden text-ellipsis">
+                      {left?.text ?? ""}
+                    </span>
+                  </div>
+                  <div className={`flex px-2 min-w-0 ${rightCls}`}>
+                    <span className="w-9 shrink-0 select-none text-right pr-2 text-[#525C73]">
+                      {right?.newLine ?? ""}
+                    </span>
+                    <span className="whitespace-pre overflow-x-hidden text-ellipsis">
+                      {right?.text ?? ""}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         ) : (
           <div className="min-w-max py-2">
             {lines.map((line, idx) => {

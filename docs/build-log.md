@@ -95,5 +95,9 @@ A numbered, chronological index of every milestone and feature built in **PyForg
     - **Contents:** `POST /api/git/pull`, `POST /api/git/push`, `POST /api/git/stage-hunk` (`git apply --cached`), Pull/Push buttons with ahead/behind counts in `GitPanel.tsx`, per-hunk **Stage Hunk** / **Unstage Hunk** buttons in `DiffViewer.tsx`, and integration tests in `backend/tests/test_git_sync_hunks.py`.
 
 23. **TOML / YAML / JS / TS Syntax Highlighting (`v1.2`)**
-    - **Branch:** `feat/editor-extra-langs`
+    - **Branch:** `feat/editor-extra-langs` (`8d0f8ae`)
     - **Contents:** Installed `@codemirror/lang-javascript`, `@codemirror/lang-yaml`, and `@codemirror/legacy-modes` (`toml` via `StreamLanguage`), wired `.toml`, `.yaml`/`.yml`, `.js`/`.jsx`/`.mjs`/`.cjs`, and `.ts`/`.tsx`/`.mts`/`.cts` into `CodeEditor.tsx`, `languageLabel()` in `App.tsx`, and `vendor-codemirror-langs` in `vite.config.ts`.
+
+24. **Inline Git Blame & Side-by-Side Diff (`v1.3`)**
+    - **Branch:** `feat/git-blame-diff`
+    - **Contents:** `GET /api/git/blame` (`GitService.blame()` parsing `--line-porcelain`), `gitBlame.ts` CodeMirror 6 active-line inline blame widget, **Unified / Side-by-Side** toggle in `DiffViewer.tsx`, and `test_git_blame_endpoint` in `test_git_sync_hunks.py`.

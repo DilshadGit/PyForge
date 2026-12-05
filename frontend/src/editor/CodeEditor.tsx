@@ -10,13 +10,14 @@ import { EditorView, keymap } from "@codemirror/view";
 import { basicSetup } from "codemirror";
 import { useEffect, useRef } from "react";
 import type { LspDefinitionTarget, PythonLspClient } from "../lib/lspClient";
-import type { LintDiagnostic } from "../lib/types";
+import type { GitBlameLine, LintDiagnostic } from "../lib/types";
 import {
   createDebugGutterExtension,
   setActiveDebugLineEffect,
   setBreakpointsEffect,
 } from "./debugGutter";
 import { minimalForgeTheme } from "./forgeTheme";
+import { gitBlameExtension, setGitBlameEffect } from "./gitBlame";
 import { createPythonLspExtension } from "./pythonLspExtension";
 import { ruffDiagnosticsExtension, setRuffDiagnosticsEffect } from "./ruffDiagnostics";
 
@@ -30,6 +31,7 @@ interface CodeEditorProps {
   filePath: string;
   value: string;
   diagnostics?: LintDiagnostic[];
+  blameLines?: GitBlameLine[];
   breakpoints?: number[];
   activeDebugLine?: number | null;
   jumpTarget?: EditorJumpTarget | null;
@@ -129,6 +131,7 @@ export function CodeEditor({
   filePath,
   value,
   diagnostics = [],
+  blameLines = [],
   breakpoints = [],
   activeDebugLine = null,
   jumpTarget = null,
@@ -233,6 +236,7 @@ export function CodeEditor({
       basicSetup,
       minimalForgeTheme,
       ruffDiagnosticsExtension,
+      gitBlameExtension,
       langCompartmentRef.current.of(languageForPath(filePath)),
       shortcuts,
       updateListener,
@@ -263,6 +267,9 @@ export function CodeEditor({
     const initialEffects = [];
     if (diagnostics.length > 0) {
       initialEffects.push(setRuffDiagnosticsEffect.of(diagnostics));
+    }
+    if (blameLines.length > 0) {
+      initialEffects.push(setGitBlameEffect.of(blameLines));
     }
     if (isPythonFile(filePath) || lspClient) {
       initialEffects.push(setBreakpointsEffect.of(breakpoints));
@@ -299,6 +306,14 @@ export function CodeEditor({
       effects: setRuffDiagnosticsEffect.of(diagnostics),
     });
   }, [diagnostics, filePath]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({
+      effects: setGitBlameEffect.of(blameLines),
+    });
+  }, [blameLines, filePath]);
 
   useEffect(() => {
     const view = viewRef.current;

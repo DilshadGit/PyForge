@@ -13,6 +13,7 @@ import type {
   FileOpResponse,
   FileTreeResponse,
   FileWriteResponse,
+  GitBlameResponse,
   GitBranchInfo,
   GitCommitEntry,
   GitCommitResponse,
@@ -359,6 +360,9 @@ export const pyforgeApi = {
       method: "POST",
       body: JSON.stringify({ patch, reverse }),
     }),
+
+  gitBlame: (path: string) =>
+    request<GitBlameResponse>(`/api/git/blame?path=${encodeURIComponent(path)}`),
 
   scratchpadStatus: () => request<ScratchpadStatusResponse>("/api/scratchpad/status"),
 

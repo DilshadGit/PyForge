@@ -286,6 +286,20 @@ export interface GitSyncResponse {
   status: GitStatusResponse;
 }
 
+export interface GitBlameLine {
+  line: number;
+  sha: string;
+  short_sha: string;
+  author: string;
+  author_time: number;
+  summary: string;
+}
+
+export interface GitBlameResponse {
+  path: string;
+  lines: GitBlameLine[];
+}
+
 export interface ScratchpadVar {
   name: string;
   type: string;
