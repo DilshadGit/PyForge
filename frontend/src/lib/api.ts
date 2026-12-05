@@ -35,6 +35,7 @@ import type {
   PythonEnvInfo,
   RecentWorkspace,
   RuffCheckResponse,
+  RuffFixResponse,
   RuffFormatResponse,
   RunConfig,
   RunConfigsResponse,
@@ -219,6 +220,12 @@ export const pyforgeApi = {
 
   ruffFormat: (path: string, content: string) =>
     request<RuffFormatResponse>("/api/ruff/format", {
+      method: "POST",
+      body: JSON.stringify({ path, content }),
+    }),
+
+  ruffFix: (path: string, content: string) =>
+    request<RuffFixResponse>("/api/ruff/fix", {
       method: "POST",
       body: JSON.stringify({ path, content }),
     }),

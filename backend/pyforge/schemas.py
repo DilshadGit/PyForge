@@ -187,6 +187,19 @@ class RuffFormatResponse(BaseModel):
     available: bool = True
 
 
+class RuffFixRequest(BaseModel):
+    path: str = Field(..., min_length=1)
+    content: str
+
+
+class RuffFixResponse(BaseModel):
+    path: str
+    content: str
+    changed: bool
+    diagnostics: list[LintDiagnostic] = Field(default_factory=list)
+    available: bool = True
+
+
 class SearchRequest(BaseModel):
     query: str = Field(..., min_length=1)
     case_sensitive: bool = False

@@ -950,6 +950,8 @@ export function App() {
     setFocusedPane("primary");
   }, []);
 
+  const [fixingRuff, setFixingRuff] = useState(false);
+
   const handleFormatActive = useCallback(async () => {
     if (!activeTab || !isPythonPath(activeTab.path)) return;
     try {
@@ -968,6 +970,38 @@ export function App() {
       notify(err instanceof Error ? err.message : "Ruff format failed", true);
     }
   }, [activeTab, notify]);
+
+  const handleFixActive = useCallback(async () => {
+    if (!activeTab || !isPythonPath(activeTab.path) || fixingRuff) return;
+    setFixingRuff(true);
+    try {
+      const res = await pyforgeApi.ruffFix(activeTab.path, activeTab.content);
+      if (!res.available) {
+        notify("Ruff is not available in the backend environment", true);
+        return;
+      }
+      setDiagnosticsByPath((prev) => ({ ...prev, [activeTab.path]: res.diagnostics }));
+      if (res.changed) {
+        setTabs((prev) =>
+          prev.map((tab) =>
+            tab.path === activeTab.path ? { ...tab, content: res.content } : tab,
+          ),
+        );
+        const remaining = res.diagnostics.length;
+        notify(
+          remaining === 0
+            ? `Fixed ${activeTab.name} with Ruff`
+            : `Applied Ruff fixes to ${activeTab.name} (${remaining} remaining)`,
+        );
+      } else {
+        notify(`No auto-fixable Ruff issues in ${activeTab.name}`);
+      }
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Ruff auto-fix failed", true);
+    } finally {
+      setFixingRuff(false);
+    }
+  }, [activeTab, fixingRuff, notify]);
 
   const handleSave = useCallback(
     async (explicitPath?: string): Promise<boolean> => {
@@ -1809,6 +1843,13 @@ export function App() {
         run: () => void handleFormatActive(),
       },
       {
+        id: "ruff.fix",
+        category: "Ruff",
+        label: "Fix Auto-Fixable Issues in Active Python File",
+        disabled: !activeTab || !activeIsPython || fixingRuff,
+        run: () => void handleFixActive(),
+      },
+      {
         id: "ruff.toggleFormatOnSave",
         category: "Ruff",
         label: `Format on Save: ${formatOnSave ? "Disable" : "Enable"}`,
@@ -2060,6 +2101,8 @@ export function App() {
       handleReloadPlugins,
       handleRunPluginCommand,
       handleFormatActive,
+      handleFixActive,
+      fixingRuff,
       handleToggleSplit,
       handleCloseSplit,
       splitLayout,
@@ -2852,6 +2895,8 @@ export function App() {
               jumpCounterRef.current += 1;
               setJumpTarget({ line, col, seq: jumpCounterRef.current });
             }}
+            onFixAll={() => void handleFixActive()}
+            fixing={fixingRuff}
           />
           <button
             type="button"

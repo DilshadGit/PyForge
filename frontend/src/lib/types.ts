@@ -147,6 +147,14 @@ export interface RuffFormatResponse {
   available: boolean;
 }
 
+export interface RuffFixResponse {
+  path: string;
+  content: string;
+  changed: boolean;
+  diagnostics: LintDiagnostic[];
+  available: boolean;
+}
+
 export interface SearchMatch {
   path: string;
   line: number;

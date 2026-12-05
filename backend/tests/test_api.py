@@ -200,6 +200,19 @@ def test_ruff_check_format_and_project_search(tmp_path: Path) -> None:
         assert fmt.json()["changed"] is True
         assert fmt.json()["content"] == "x = 1 + 2\n"
 
+        # Ruff fix removes fixable unused import while reporting remaining errors
+        fix = client.post(
+            "/api/ruff/fix",
+            json={"path": "pkg/calc.py", "content": "import os\n\nx = y\n"},
+            headers=headers,
+        )
+        assert fix.status_code == 200
+        fix_data = fix.json()
+        assert fix_data["available"] is True
+        assert fix_data["changed"] is True
+        assert "import os" not in fix_data["content"]
+        assert any(d["code"] == "F821" for d in fix_data["diagnostics"])
+
         # Project search finds matches across files
         search_res = client.post(
             "/api/search",

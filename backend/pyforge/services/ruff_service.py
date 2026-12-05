@@ -9,7 +9,12 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from pyforge.schemas import LintDiagnostic, RuffCheckResponse, RuffFormatResponse
+from pyforge.schemas import (
+    LintDiagnostic,
+    RuffCheckResponse,
+    RuffFixResponse,
+    RuffFormatResponse,
+)
 from pyforge.services.fs_service import FileSystemService
 
 
@@ -25,6 +30,27 @@ class RuffService:
         if sibling.exists():
             return str(sibling)
         return shutil.which("ruff")
+
+    @staticmethod
+    async def _run_ruff(
+        ruff_bin: str,
+        args: list[str],
+        workspace_root: Path,
+        content: str,
+    ) -> tuple[int | None, bytes]:
+        proc = await asyncio.create_subprocess_exec(
+            ruff_bin,
+            *args,
+            cwd=str(workspace_root.resolve()),
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        stdout, _ = await asyncio.wait_for(
+            proc.communicate(content.encode("utf-8")),
+            timeout=10.0,
+        )
+        return proc.returncode, stdout
 
     async def check(
         self,
@@ -131,5 +157,52 @@ class RuffService:
             path=normalized,
             content=formatted,
             changed=formatted != content,
+            available=True,
+        )
+
+    async def fix_code(
+        self,
+        workspace_root: Path,
+        rel_path: str,
+        content: str,
+    ) -> RuffFixResponse:
+        """Apply safe Ruff auto-fixes via stdin/stdout and return updated diagnostics."""
+        target = self._fs_service.resolve_safe(workspace_root, rel_path)
+        normalized = target.relative_to(workspace_root.resolve()).as_posix()
+        ruff_bin = self.find_ruff()
+        if ruff_bin is None:
+            return RuffFixResponse(
+                path=normalized,
+                content=content,
+                changed=False,
+                diagnostics=[],
+                available=False,
+            )
+
+        returncode, stdout = await self._run_ruff(
+            ruff_bin,
+            ["check", "--fix", "--stdin-filename", str(target), "-"],
+            workspace_root,
+            content,
+        )
+        if returncode not in (0, 1):
+            check_res = await self.check(workspace_root, rel_path, content)
+            return RuffFixResponse(
+                path=normalized,
+                content=content,
+                changed=False,
+                diagnostics=check_res.diagnostics,
+                available=True,
+            )
+
+        fixed = stdout.decode("utf-8", errors="replace")
+        if not fixed and content:
+            fixed = content
+        check_res = await self.check(workspace_root, rel_path, fixed)
+        return RuffFixResponse(
+            path=normalized,
+            content=fixed,
+            changed=fixed != content,
+            diagnostics=check_res.diagnostics,
             available=True,
         )

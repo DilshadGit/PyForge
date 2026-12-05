@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Wand2, XCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { LintDiagnostic } from "../../lib/types";
 
@@ -6,18 +6,23 @@ interface ProblemsPopoverProps {
   diagnostics: LintDiagnostic[];
   isPythonFile: boolean;
   onJumpToDiagnostic: (line: number, col: number) => void;
+  onFixAll?: () => void;
+  fixing?: boolean;
 }
 
 export function ProblemsPopover({
   diagnostics,
   isPythonFile,
   onJumpToDiagnostic,
+  onFixAll,
+  fixing = false,
 }: ProblemsPopoverProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   const errorCount = diagnostics.filter((d) => d.severity === "error").length;
   const warnCount = diagnostics.length - errorCount;
+  const fixableCount = diagnostics.filter((d) => d.fixable).length;
 
   useEffect(() => {
     if (!open) return;
@@ -65,11 +70,25 @@ export function ProblemsPopover({
 
       {open && (
         <div className="absolute bottom-8 left-0 z-50 w-96 rounded-lg border border-[#2A3144] bg-[#151821] shadow-2xl overflow-hidden">
-          <div className="px-3 py-2 border-b border-[#252B3B] flex items-center justify-between">
+          <div className="px-3 py-2 border-b border-[#252B3B] flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-400">
               Ruff Problems
             </span>
-            <span className="text-[11px] text-[#6F7B94]">{diagnostics.length} total</span>
+            <div className="flex items-center gap-2">
+              {onFixAll && fixableCount > 0 && (
+                <button
+                  type="button"
+                  disabled={fixing}
+                  onClick={() => onFixAll()}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 hover:bg-amber-500/25 disabled:opacity-50 text-[10px] font-medium transition-colors"
+                  title="Apply safe Ruff auto-fixes to this file"
+                >
+                  <Wand2 className="h-3 w-3" />
+                  {fixing ? "Fixing..." : `Fix All (${fixableCount})`}
+                </button>
+              )}
+              <span className="text-[11px] text-[#6F7B94]">{diagnostics.length} total</span>
+            </div>
           </div>
           <div className="max-h-64 overflow-y-auto py-1">
             {diagnostics.length === 0 ? (

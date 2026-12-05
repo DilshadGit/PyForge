@@ -8,6 +8,8 @@ from pyforge.api.deps import AppState, get_state, require_workspace, verify_toke
 from pyforge.schemas import (
     RuffCheckRequest,
     RuffCheckResponse,
+    RuffFixRequest,
+    RuffFixResponse,
     RuffFormatRequest,
     RuffFormatResponse,
 )
@@ -36,5 +38,17 @@ async def format_file(
 ) -> RuffFormatResponse:
     try:
         return await state.ruff.format_code(workspace, body.path, body.content)
+    except PathSecurityError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+
+
+@router.post("/fix", response_model=RuffFixResponse)
+async def fix_file(
+    body: RuffFixRequest,
+    workspace: Path = Depends(require_workspace),
+    state: AppState = Depends(get_state),
+) -> RuffFixResponse:
+    try:
+        return await state.ruff.fix_code(workspace, body.path, body.content)
     except PathSecurityError as exc:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc

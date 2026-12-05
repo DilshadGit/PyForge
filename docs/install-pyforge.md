@@ -84,6 +84,29 @@ Generated installers are placed in `src-tauri/target/release/bundle/`:
 - **Windows:** `msi/PyForge_*.msi` and `nsis/PyForge_*-setup.exe`
 - **macOS:** `dmg/PyForge_*.dmg` and `macos/PyForge.app`
 
+### Updating Your Local Installed Build (After Branch Changes)
+Whenever you add backend or frontend changes on a local branch, rebuild and upgrade the installed `.deb` in place (no need to uninstall first — your **Programming** menu entry and Desktop shortcut stay intact):
+
+1. Close any running PyForge desktop window.
+2. Rebuild the sidecar + `.deb` from the PyForge root directory:
+   ```bash
+   # Option A: Full build (.deb + .AppImage)
+   ./scripts/build-desktop.sh
+
+   # Option B: Faster .deb-only build
+   ./scripts/build-sidecar.sh
+   ./frontend/node_modules/.bin/tauri build --ignore-version-mismatches --bundles deb --config src-tauri/tauri.bundle.conf.json
+   ```
+3. Upgrade the installed package in place:
+   ```bash
+   sudo dpkg -i src-tauri/target/release/bundle/deb/PyForge_*_amd64.deb
+   ```
+   Or run the one-line rebuild & upgrade command (replace `1.3.0` with your current version in `src-tauri/tauri.conf.json`):
+   ```bash
+   ./scripts/build-sidecar.sh && ./frontend/node_modules/.bin/tauri build --ignore-version-mismatches --bundles deb --config src-tauri/tauri.bundle.conf.json && sudo dpkg -i src-tauri/target/release/bundle/deb/PyForge_1.3.0_amd64.deb
+   ```
+   Then launch **PyForge** from **Menu → Programming → PyForge** as usual.
+
 ---
 
 ## 3. Live Dev Server Mode (For PyForge Contributors)
