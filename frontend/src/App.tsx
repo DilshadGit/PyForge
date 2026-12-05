@@ -68,6 +68,7 @@ import type {
   LspServerStatusInfo,
   PluginCommandResponse,
   PluginInfo,
+  PluginStatusWidget,
   PytestRunResponse,
   PytestTestCase,
   PythonEnvInfo,
@@ -195,6 +196,7 @@ export function App() {
   const [gitLoading, setGitLoading] = useState(false);
   const [activeDiff, setActiveDiff] = useState<GitDiffResponse | null>(null);
   const [plugins, setPlugins] = useState<PluginInfo[]>([]);
+  const [pluginWidgets, setPluginWidgets] = useState<PluginStatusWidget[]>([]);
   const [pluginsLoading, setPluginsLoading] = useState(false);
   const [pluginRunningKey, setPluginRunningKey] = useState<string | null>(null);
   const [lastPluginResult, setLastPluginResult] = useState<PluginCommandResponse | null>(null);
@@ -1576,6 +1578,47 @@ export function App() {
     }
   }, [notify]);
 
+  useEffect(() => {
+    if (!backendOnline || !workspace?.path) {
+      setPluginWidgets([]);
+      return;
+    }
+    void pyforgeApi
+      .listPluginWidgets(activePath)
+      .then((res) => setPluginWidgets(res))
+      .catch(() => {});
+  }, [backendOnline, workspace?.path, activePath, plugins]);
+
+  const handleInstallPlugin = useCallback(
+    async (source: string): Promise<boolean> => {
+      try {
+        const installed = await pyforgeApi.installPlugin(source);
+        const all = await pyforgeApi.listPlugins();
+        setPlugins(all);
+        notify(`Installed plugin '${installed.name}'`);
+        return true;
+      } catch (err) {
+        notify(err instanceof Error ? err.message : "Failed to install plugin", true);
+        return false;
+      }
+    },
+    [notify],
+  );
+
+  const handleUninstallPlugin = useCallback(
+    async (pluginId: string) => {
+      try {
+        await pyforgeApi.uninstallPlugin(pluginId);
+        const all = await pyforgeApi.listPlugins();
+        setPlugins(all);
+        notify(`Uninstalled plugin '${pluginId}'`);
+      } catch (err) {
+        notify(err instanceof Error ? err.message : "Failed to uninstall plugin", true);
+      }
+    },
+    [notify],
+  );
+
   const handleReloadPlugins = useCallback(async () => {
     setPluginsLoading(true);
     try {
@@ -2453,6 +2496,8 @@ export function App() {
             onReload={() => void handleReloadPlugins()}
             onToggle={(id, enabled) => void handleTogglePlugin(id, enabled)}
             onRunCommand={(pid, cid) => void handleRunPluginCommand(pid, cid)}
+            onInstall={handleInstallPlugin}
+            onUninstall={handleUninstallPlugin}
             onJumpToLocation={(path, line) => void handleOpenFile(path, line, 1)}
           />
         )}
@@ -2845,6 +2890,15 @@ export function App() {
                 ? "Engine Offline"
                 : "Connecting..."}
           </span>
+          {pluginWidgets.map((widget) => (
+            <span
+              key={widget.plugin_id}
+              title={widget.tooltip || widget.plugin_id}
+              className="px-1.5 py-0.5 rounded bg-[#1C202C] border border-[#2B3347] text-[10px] text-[#C5CDDE]"
+            >
+              {widget.label}
+            </span>
+          ))}
           {updateInfo?.update_available && updateInfo.latest_version && (
             <button
               type="button"

@@ -1,4 +1,5 @@
-import { AlertCircle, Play, Puzzle, RefreshCw } from "lucide-react";
+import { AlertCircle, Download, Play, Puzzle, RefreshCw, Trash2 } from "lucide-react";
+import { useState } from "react";
 import type { PluginCommandResponse, PluginInfo } from "../../lib/types";
 
 interface PluginsPanelProps {
@@ -9,6 +10,8 @@ interface PluginsPanelProps {
   onReload: () => void;
   onToggle: (pluginId: string, enabled: boolean) => void;
   onRunCommand: (pluginId: string, commandId: string) => void;
+  onInstall?: (source: string) => Promise<boolean>;
+  onUninstall?: (pluginId: string) => Promise<void>;
   onJumpToLocation: (path: string, line: number) => void;
 }
 
@@ -20,8 +23,25 @@ export function PluginsPanel({
   onReload,
   onToggle,
   onRunCommand,
+  onInstall,
+  onUninstall,
   onJumpToLocation,
 }: PluginsPanelProps) {
+  const [installSource, setInstallSource] = useState("");
+  const [installing, setInstalling] = useState(false);
+
+  const handleInstallSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const src = installSource.trim();
+    if (!src || !onInstall) return;
+    setInstalling(true);
+    try {
+      const ok = await onInstall(src);
+      if (ok) setInstallSource("");
+    } finally {
+      setInstalling(false);
+    }
+  };
   return (
     <aside className="w-72 shrink-0 border-r border-[#252B3B] bg-[#13161E] flex flex-col select-none">
       <div className="h-9 px-3 border-b border-[#252B3B] flex items-center justify-between gap-2">
@@ -40,6 +60,31 @@ export function PluginsPanel({
       </div>
 
       <div className="flex-1 overflow-y-auto divide-y divide-[#252B3B]">
+        {onInstall && (
+          <form onSubmit={(e) => void handleInstallSubmit(e)} className="p-2.5 space-y-1.5">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-[#7E8AA3]">
+              Install Workspace Plugin (.zip / URL)
+            </div>
+            <div className="flex items-center gap-1.5">
+              <input
+                type="text"
+                value={installSource}
+                onChange={(e) => setInstallSource(e.target.value)}
+                placeholder="/path/plugin.zip or https://..."
+                className="flex-1 min-w-0 rounded border border-[#2B3347] bg-[#0F1115] px-2 py-1 text-[11px] font-mono-code text-[#E6E9F0] focus:border-amber-400 focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={installing || !installSource.trim()}
+                title="Install plugin"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded bg-amber-500 text-[#0F1115] text-[11px] font-semibold hover:bg-amber-400 disabled:opacity-40 shrink-0"
+              >
+                <Download className="h-3 w-3" />
+                {installing ? "..." : "Add"}
+              </button>
+            </div>
+          </form>
+        )}
         {/* Installed Plugins List */}
         <section className="p-2.5 space-y-2">
           {plugins.length === 0 ? (
@@ -72,20 +117,33 @@ export function PluginsPanel({
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={plugin.enabled}
-                    aria-label={`Toggle ${plugin.name}`}
-                    onClick={() => onToggle(plugin.id, !plugin.enabled)}
-                    className={`px-2 py-0.5 rounded text-[10px] font-medium border transition-colors shrink-0 ${
-                      plugin.enabled
-                        ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-                        : "border-[#2B3347] bg-[#0F1115] text-[#6F7B94]"
-                    }`}
-                  >
-                    {plugin.enabled ? "On" : "Off"}
-                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {plugin.source === "workspace" && onUninstall && (
+                      <button
+                        type="button"
+                        title={`Uninstall ${plugin.name}`}
+                        aria-label={`Uninstall ${plugin.name}`}
+                        onClick={() => void onUninstall(plugin.id)}
+                        className="p-1 rounded text-[#6F7B94] hover:text-rose-300"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={plugin.enabled}
+                      aria-label={`Toggle ${plugin.name}`}
+                      onClick={() => onToggle(plugin.id, !plugin.enabled)}
+                      className={`px-2 py-0.5 rounded text-[10px] font-medium border transition-colors shrink-0 ${
+                        plugin.enabled
+                          ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                          : "border-[#2B3347] bg-[#0F1115] text-[#6F7B94]"
+                      }`}
+                    >
+                      {plugin.enabled ? "On" : "Off"}
+                    </button>
+                  </div>
                 </div>
 
                 {plugin.description && (

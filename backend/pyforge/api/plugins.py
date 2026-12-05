@@ -2,14 +2,17 @@
 
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from pyforge.api.deps import AppState, get_state, require_workspace, verify_token
 from pyforge.schemas import (
     PluginCommandResponse,
     PluginInfo,
+    PluginInstallRequest,
     PluginRunRequest,
+    PluginStatusWidgetSchema,
     PluginToggleRequest,
+    PluginUninstallResponse,
 )
 
 router = APIRouter(prefix="/api/plugins", tags=["plugins"], dependencies=[Depends(verify_token)])
@@ -66,3 +69,49 @@ async def run_plugin_command(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Plugin error: {exc}",
         ) from exc
+
+
+@router.post("/install", response_model=PluginInfo)
+async def install_plugin(
+    body: PluginInstallRequest,
+    workspace: Path = Depends(require_workspace),
+    state: AppState = Depends(get_state),
+) -> PluginInfo:
+    try:
+        return await state.plugins.install_from_archive(workspace, body.source)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Failed to install plugin: {exc}",
+        ) from exc
+
+
+@router.delete("/{plugin_id}", response_model=PluginUninstallResponse)
+async def uninstall_plugin(
+    plugin_id: str,
+    workspace: Path = Depends(require_workspace),
+    state: AppState = Depends(get_state),
+) -> PluginUninstallResponse:
+    try:
+        ok = state.plugins.uninstall_workspace_plugin(workspace, plugin_id)
+        return PluginUninstallResponse(uninstalled=ok, plugin_id=plugin_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.get("/widgets", response_model=list[PluginStatusWidgetSchema])
+async def list_plugin_widgets(
+    active_file: str | None = Query(default=None),
+    state: AppState = Depends(get_state),
+) -> list[PluginStatusWidgetSchema]:
+    return await state.plugins.collect_status_widgets(
+        workspace_root=state.workspace_root,
+        active_file=active_file,
+        python_executable=state.active_env,
+    )

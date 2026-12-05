@@ -302,3 +302,14 @@ Managed with **`cargo`** (`edition = "2021"`, `rust-version = "1.77.2"`).
 - **Frontend (`types.ts`, `editor/keymaps.ts`, `CodeEditor.tsx`, `SettingsModal.tsx`, `App.tsx`):**
   - Implemented `keymapForPreset()` in `editor/keymaps.ts` with `vim()`, VS Code (`Ctrl+/` comment, `Ctrl+Shift+K` delete line, `Alt+Up/Down` move line, `Ctrl+D` select next occurrence), and PyCharm (`Ctrl+/` comment, `Ctrl+D` duplicate line, `Ctrl+Y` delete line, `Shift+Alt+Up/Down` move line).
   - Wired `keymapCompartmentRef` in `CodeEditor.tsx` for live reconfiguration and added the **Editor Keymap Preset** selector to `SettingsModal.tsx`.
+
+### Chapter 26: Plugin Archive/URL Installer & Status-Bar Widgets (`feat/plugin-installer-widgets`)
+*Goal: Install/uninstall workspace plugins from `.zip` archives or URLs and let plugins render live Status Bar badges.*
+- **No new packages required:** Used Python's stdlib `zipfile`, `urllib.request`, `tomllib`, and `lucide-react` (`Download`, `Trash2`).
+- **Backend (`plugin_sdk.py`, `schemas.py`, `services/plugin_service.py`, `api/plugins.py`, `tests/test_plugin_installer.py`):**
+  - Added `PluginStatusWidget` to `pyforge.plugin_sdk` so plugins can implement an optional `get_status_widget(ctx)` hook.
+  - Implemented `PluginService.install_from_archive()` (with zip-slip path-traversal protection), `uninstall_workspace_plugin()` (protecting built-in plugins), and `collect_status_widgets()`.
+  - Added `POST /api/plugins/install`, `DELETE /api/plugins/{plugin_id}`, and `GET /api/plugins/widgets`, verified in `backend/tests/test_plugin_installer.py`.
+- **Frontend (`types.ts`, `api.ts`, `PluginsPanel.tsx`, `App.tsx`):**
+  - Added an **Install Workspace Plugin (.zip / URL)** form and per-plugin **Uninstall** button in `PluginsPanel.tsx`.
+  - Rendered active plugin status widgets in the Status Bar in `App.tsx`.

@@ -139,3 +139,8 @@ A numbered, chronological index of every milestone and feature built in **PyForg
     - **Branch:** `feat/keymaps`
     - **Commit:** feat(editor): add Preset Keymaps (Default, VS Code, PyCharm, Vim) and commit history
     - **Contents:** `keymap_preset` setting (`"default" | "vscode" | "pycharm" | "vim"`) in `UserSettings`, `@replit/codemirror-vim` (`^6.4.0`), `keymaps.ts` CodeMirror 6 `Compartment` bindings, and Keymap Preset selector in `SettingsModal.tsx`.
+
+27. **Plugin Archive/URL Installer & Status-Bar Widgets (`v1.3`)**
+    - **Branch:** `feat/plugin-installer-widgets`
+    - **Commit:** feat(plugins): add workspace plugin zip/URL installer and status-bar widgets
+    - **Contents:** `PluginService.install_from_archive()` (zip-slip safe extraction from local `.zip` or HTTP/HTTPS URL), `uninstall_workspace_plugin()`, `PluginStatusWidget` (`get_status_widget(ctx)` SDK hook), `/api/plugins/install`, `/api/plugins/{id}`, `/api/plugins/widgets`, `PluginsPanel.tsx` installer/uninstall UI, and Status Bar widget rendering.

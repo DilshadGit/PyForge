@@ -508,6 +508,21 @@ class PluginCommandResponse(BaseModel):
     output: str = ""
 
 
+class PluginInstallRequest(BaseModel):
+    source: str = Field(..., min_length=1, max_length=2000)
+
+
+class PluginUninstallResponse(BaseModel):
+    uninstalled: bool
+    plugin_id: str
+
+
+class PluginStatusWidgetSchema(BaseModel):
+    plugin_id: str
+    label: str
+    tooltip: str = ""
+
+
 class UserSettings(BaseModel):
     format_on_save: bool = True
     auto_save: bool = False

@@ -27,6 +27,7 @@ import type {
   LspServersResponse,
   PluginCommandResponse,
   PluginInfo,
+  PluginStatusWidget,
   PytestDiscoverResponse,
   PytestRunResponse,
   PythonEnvInfo,
@@ -415,6 +416,23 @@ export const pyforgeApi = {
           active_content: activeContent ?? null,
         }),
       },
+    ),
+
+  installPlugin: (source: string) =>
+    request<PluginInfo>("/api/plugins/install", {
+      method: "POST",
+      body: JSON.stringify({ source }),
+    }),
+
+  uninstallPlugin: (pluginId: string) =>
+    request<{ uninstalled: boolean; plugin_id: string }>(
+      `/api/plugins/${encodeURIComponent(pluginId)}`,
+      { method: "DELETE" },
+    ),
+
+  listPluginWidgets: (activeFile?: string | null) =>
+    request<PluginStatusWidget[]>(
+      `/api/plugins/widgets${activeFile ? `?active_file=${encodeURIComponent(activeFile)}` : ""}`,
     ),
 
   getSettings: () => request<UserSettings>("/api/settings"),

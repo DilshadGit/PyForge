@@ -374,6 +374,12 @@ export interface PluginCommandResponse {
   output: string;
 }
 
+export interface PluginStatusWidget {
+  plugin_id: string;
+  label: string;
+  tooltip: string;
+}
+
 export type KeymapPreset = "default" | "vscode" | "pycharm" | "vim";
 
 export interface UserSettings {

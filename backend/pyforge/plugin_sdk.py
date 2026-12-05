@@ -35,3 +35,11 @@ class PluginCommandResult:
     summary: str
     items: list[PluginItem] = field(default_factory=list)
     output: str = ""
+
+
+@dataclass
+class PluginStatusWidget:
+    """Optional status-bar badge returned by a plugin's get_status_widget(ctx) hook."""
+
+    label: str
+    tooltip: str = ""

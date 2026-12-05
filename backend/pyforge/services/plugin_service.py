@@ -4,17 +4,33 @@ from __future__ import annotations
 
 import asyncio
 import importlib.util
+import io
 import re
+import shutil
 import sys
 import tomllib
+import urllib.request
+import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
 from typing import Any, Literal
 
 from pyforge.db.store import StateStore
-from pyforge.plugin_sdk import PLUGIN_API_VERSION, PluginCommandResult, PluginContext, PluginItem
-from pyforge.schemas import PluginCommandInfo, PluginCommandResponse, PluginInfo, PluginResultItem
+from pyforge.plugin_sdk import (
+    PLUGIN_API_VERSION,
+    PluginCommandResult,
+    PluginContext,
+    PluginItem,
+    PluginStatusWidget,
+)
+from pyforge.schemas import (
+    PluginCommandInfo,
+    PluginCommandResponse,
+    PluginInfo,
+    PluginResultItem,
+    PluginStatusWidgetSchema,
+)
 
 
 @dataclass
@@ -312,3 +328,123 @@ class PluginService:
             items=[],
             output="",
         )
+
+    async def install_from_archive(self, workspace_root: Path, source: str) -> PluginInfo:
+        cleaned = source.strip()
+        if cleaned.startswith(("http://", "https://")):
+            archive_bytes = await asyncio.to_thread(self._download_archive_sync, cleaned)
+            fallback_name = Path(cleaned.split("?", 1)[0]).stem or "plugin"
+        else:
+            archive_path = Path(cleaned).expanduser().resolve()
+            if not archive_path.is_file():
+                raise FileNotFoundError(f"Plugin archive not found: {source}")
+            archive_bytes = archive_path.read_bytes()
+            fallback_name = archive_path.stem
+
+        plugin_id = self._extract_plugin_zip(workspace_root.resolve(), archive_bytes, fallback_name)
+        self.reload(workspace_root)
+        installed = self._plugins.get(plugin_id)
+        if installed is None:
+            raise RuntimeError(f"Installed plugin '{plugin_id}' could not be loaded")
+        return installed.to_info()
+
+    @staticmethod
+    def _download_archive_sync(url: str) -> bytes:
+        req = urllib.request.Request(url, headers={"User-Agent": "PyForge-Plugin-Installer"})
+        with urllib.request.urlopen(req, timeout=15.0) as resp:
+            return resp.read(10 * 1024 * 1024)
+
+    @staticmethod
+    def _extract_plugin_zip(
+        workspace_root: Path,
+        archive_bytes: bytes,
+        fallback_name: str,
+    ) -> str:
+        with zipfile.ZipFile(io.BytesIO(archive_bytes)) as zf:
+            names = [n for n in zf.namelist() if n and not n.endswith("/")]
+            manifest_candidates = [n for n in names if Path(n).name == "plugin.toml"]
+            if not manifest_candidates:
+                raise ValueError("Archive does not contain a plugin.toml manifest")
+
+            # Pick shortest path (root plugin.toml or <top-dir>/plugin.toml)
+            manifest_rel = min(manifest_candidates, key=len)
+            prefix = ""
+            if "/" in manifest_rel:
+                prefix = manifest_rel.rsplit("/", 1)[0] + "/"
+
+            raw_toml = tomllib.loads(zf.read(manifest_rel).decode("utf-8"))
+            meta = raw_toml.get("plugin") or {}
+            raw_id = str(meta.get("id") or fallback_name).strip()
+            safe_id = re.sub(r"[^a-zA-Z0-9_-]", "-", raw_id).strip("-") or "custom-plugin"
+
+            dest_dir = (workspace_root / ".pyforge" / "plugins" / safe_id).resolve()
+            if dest_dir.exists():
+                shutil.rmtree(dest_dir)
+            dest_dir.mkdir(parents=True, exist_ok=True)
+
+            for member in names:
+                if prefix and not member.startswith(prefix):
+                    continue
+                rel_member = member[len(prefix) :] if prefix else member
+                if not rel_member or rel_member.startswith("/") or ".." in Path(rel_member).parts:
+                    raise ValueError(f"Unsafe path in plugin archive: {member}")
+                target = (dest_dir / rel_member).resolve()
+                if not target.is_relative_to(dest_dir):
+                    raise ValueError(f"Path escapes plugin directory: {member}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(zf.read(member))
+
+            return safe_id
+
+    def uninstall_workspace_plugin(self, workspace_root: Path, plugin_id: str) -> bool:
+        record = self._plugins.get(plugin_id)
+        if record is None:
+            raise KeyError(f"Plugin not found: {plugin_id}")
+        if record.source != "workspace":
+            raise ValueError("Cannot uninstall built-in plugins")
+        if record.plugin_dir.exists():
+            shutil.rmtree(record.plugin_dir)
+        self.reload(workspace_root)
+        return True
+
+    async def collect_status_widgets(
+        self,
+        workspace_root: Path | None,
+        active_file: str | None = None,
+        python_executable: str | None = None,
+    ) -> list[PluginStatusWidgetSchema]:
+        if workspace_root is None:
+            return []
+        ctx = PluginContext(
+            workspace_root=workspace_root.resolve(),
+            active_file=active_file,
+            python_executable=python_executable,
+        )
+        widgets: list[PluginStatusWidgetSchema] = []
+        for record in list(self._plugins.values()):
+            if not record.enabled or not record.loaded or record.module is None:
+                continue
+            hook = getattr(record.module, "get_status_widget", None)
+            if not callable(hook):
+                continue
+            try:
+                raw = await asyncio.wait_for(asyncio.to_thread(hook, ctx), timeout=2.0)
+                if isinstance(raw, PluginStatusWidget) and raw.label.strip():
+                    widgets.append(
+                        PluginStatusWidgetSchema(
+                            plugin_id=record.id,
+                            label=raw.label.strip()[:60],
+                            tooltip=raw.tooltip.strip()[:200],
+                        )
+                    )
+                elif isinstance(raw, dict) and str(raw.get("label") or "").strip():
+                    widgets.append(
+                        PluginStatusWidgetSchema(
+                            plugin_id=record.id,
+                            label=str(raw["label"]).strip()[:60],
+                            tooltip=str(raw.get("tooltip") or "").strip()[:200],
+                        )
+                    )
+            except Exception:
+                continue
+        return widgets
