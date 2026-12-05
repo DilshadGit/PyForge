@@ -95,19 +95,19 @@ Whenever you add backend or frontend changes on a local branch, rebuild and upgr
    # Option A: Full build (.deb + .AppImage)
    ./scripts/build-desktop.sh
 
-   # Option B: Faster .deb-only build
+   # Option B: Faster .deb-only build (skips updater signing prompt locally)
    ./scripts/build-sidecar.sh
-   ./frontend/node_modules/.bin/tauri build --ignore-version-mismatches --bundles deb --config src-tauri/tauri.bundle.conf.json
+   ./frontend/node_modules/.bin/tauri build --bundles deb --config src-tauri/tauri.bundle.conf.json -c '{"bundle":{"createUpdaterArtifacts":false}}'
    ```
 3. Upgrade the installed package in place:
    ```bash
    sudo dpkg -i src-tauri/target/release/bundle/deb/PyForge_*_amd64.deb
    ```
-   Or run the one-line rebuild & upgrade command (replace `1.3.0` with your current version in `src-tauri/tauri.conf.json`):
+   Or run the one-line rebuild & upgrade command (replace `1.5.0` with your current version in `src-tauri/tauri.conf.json`):
    ```bash
-   ./scripts/build-sidecar.sh && ./frontend/node_modules/.bin/tauri build --ignore-version-mismatches --bundles deb --config src-tauri/tauri.bundle.conf.json && sudo dpkg -i src-tauri/target/release/bundle/deb/PyForge_1.3.0_amd64.deb
+   ./scripts/build-sidecar.sh && ./frontend/node_modules/.bin/tauri build --bundles deb --config src-tauri/tauri.bundle.conf.json -c '{"bundle":{"createUpdaterArtifacts":false}}' && sudo dpkg -i src-tauri/target/release/bundle/deb/PyForge_1.5.0_amd64.deb
    ```
-   Then launch **PyForge** from **Menu → Programming → PyForge** as usual.
+   Make sure any running PyForge window/backend is closed before launching **PyForge** from **Menu → Programming → PyForge** so the new version loads cleanly.
 
 ---
 
