@@ -14,6 +14,7 @@ An original, Python-first Code Editor & IDE built with a decoupled **Python (Fas
 
 ## Documentation
 
+- [Installation Guide](docs/install-pyforge.md) — Installing on Linux, Windows, macOS, or running in dev mode
 - [User Guide](docs/user-guide.md) — Quick start, keyboard shortcuts, and workflows
 - [Commands Reference](docs/Command.md) — Dev mode, Tauri desktop, packaging, and test/benchmark commands
 - [Build Log & Branch History](docs/build-log.md) — Chronological index of Steps 1–31

@@ -163,4 +163,4 @@ A numbered, chronological index of every milestone and feature built in **PyForg
 31. **`v1.3.0` Docs Refresh & Automated Cross-Platform Release Workflow (`v1.3.0`)**
     - **Branch:** `chore/release-v1.3.0`
     - **Commit:** chore(release): update docs for v1.3.0 and add GitHub Release workflow
-    - **Contents:** Updated `README.md` & `docs/user-guide.md` for all `v1.1`–`v1.3` features, bumped versions to `1.3.0` across backend/frontend/Tauri (`uv.lock` synced), and added `.github/workflows/release.yml` for automated Linux, Windows, and macOS Tauri + sidecar releases on `v*` tags.
+    - **Contents:** Updated `README.md` & `docs/user-guide.md` for all `v1.1`–`v1.3` features, created `docs/install-pyforge.md` (Linux, Windows, macOS), bumped versions to `1.3.0` across backend/frontend/Tauri (`uv.lock` synced), and added `.github/workflows/release.yml` for automated Linux, Windows, and macOS Tauri + sidecar releases on `v*` tags.

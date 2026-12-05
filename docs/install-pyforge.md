@@ -1,0 +1,90 @@
+# Installing PyForge
+
+This guide explains the best way to install and run **PyForge** on **Linux**, **Windows**, and **macOS** — whether you want a daily-driver desktop IDE or a live development setup.
+
+---
+
+## Which Option Should You Choose?
+
+| Use Case | Recommended Method | Why |
+| :--- | :--- | :--- |
+| **Daily Python Coding (End Users)** | **Download & Install Desktop App** from GitHub Releases | Self-contained Tauri v2 app with the Python backend sidecar bundled inside — fast, offline-ready, no terminal setup required. |
+| **Testing Your Own Local Build** | **Build & Install Locally** (`./scripts/build-desktop.sh`) | Packages your latest local changes into `.deb`, `.AppImage`, `.msi`, or `.dmg`. |
+| **Developing PyForge Itself** | **Live Dev Server** (`pyforge-backend` + `pnpm dev`) | Gives Vite hot-reload and FastAPI auto-reload while editing PyForge's own code. |
+
+> **Recommendation:** For normal daily work on any PC, **download and install the desktop app locally** rather than running from a live dev server. PyForge needs direct access to your local filesystem, Python virtualenvs (`.venv`, `uv`, `conda`), `basedpyright`, `ruff`, `debugpy`, and OS shell/PTY.
+
+---
+
+## 1. Install from GitHub Releases (All Operating Systems)
+
+Download the latest release installer for your OS from the **GitHub Releases** page (`DilshadGit/PyForge/releases`).
+
+### Linux (Ubuntu / Debian / Mint / Pop!_OS)
+**Option A — System Package (`.deb`, Recommended):**
+```bash
+sudo dpkg -i PyForge_*_amd64.deb
+sudo apt-get install -f   # only if any runtime dependency (e.g. libwebkit2gtk-4.1-0) is missing
+```
+Launch **PyForge** from your application menu or run `pyforge-desktop`.
+
+**Option B — Portable AppImage (Ubuntu, Fedora, Arch, openSUSE, and other distros):**
+```bash
+chmod +x PyForge_*_amd64.AppImage
+./PyForge_*_amd64.AppImage
+```
+*(If your distro lacks `libfuse2`, run `./PyForge_*_amd64.AppImage --appimage-extract-and-run`.)*
+
+### Windows (Windows 10 / Windows 11 — x64)
+1. Download `PyForge_*_x64_en-US.msi` (or `PyForge_*_x64-setup.exe`) from GitHub Releases.
+2. Double-click the installer and follow the setup wizard (WebView2 is included on Windows 11 and installed automatically if needed on Windows 10).
+3. Launch **PyForge** from the Start Menu. The integrated terminal uses **`pywinpty`** (PowerShell / `cmd.exe`).
+
+### macOS (Apple Silicon `aarch64` & Intel `x64`)
+1. Download `PyForge_*_aarch64.dmg` (Apple Silicon M1/M2/M3/M4) or `PyForge_*_x64.dmg` (Intel) from GitHub Releases.
+2. Open the `.dmg` and drag **PyForge.app** into **Applications**.
+3. *First launch (if unsigned):* Right-click **PyForge.app** → **Open** (or go to **System Settings → Privacy & Security → Open Anyway**).
+
+---
+
+## 2. Build & Install Locally from Source
+
+### Prerequisites
+- **Python 3.12+** and **`uv`**
+- **Node.js 22+** and **`pnpm`** (`corepack enable pnpm`)
+- **Rust (`cargo` / `rustc`)**
+- **Linux only:** `libwebkit2gtk-4.1-dev`, `libappindicator3-dev`, `librsvg2-dev`, `patchelf`
+
+### Build Desktop Installers
+```bash
+# Sync backend & frontend dependencies
+uv sync --directory backend
+pnpm install --dir frontend
+
+# Build the standalone PyInstaller sidecar + Tauri v2 installers
+./scripts/build-desktop.sh
+```
+
+Generated installers will be in `src-tauri/target/release/bundle/`:
+- **Linux:** `deb/PyForge_*_amd64.deb` and `appimage/PyForge_*_amd64.AppImage`
+- **Windows:** `msi/PyForge_*.msi` and `nsis/PyForge_*-setup.exe`
+- **macOS:** `dmg/PyForge_*.dmg` and `macos/PyForge.app`
+
+---
+
+## 3. Live Dev Server Mode (For PyForge Contributors)
+
+Use this mode only when actively developing PyForge itself:
+
+```bash
+# Terminal 1: Python FastAPI Core Engine (http://127.0.0.1:8765)
+uv run --directory backend pyforge-backend
+
+# Terminal 2: Vite React + CodeMirror 6 UI (http://127.0.0.1:5173)
+pnpm --dir frontend dev
+```
+
+Or launch the Tauri desktop window in dev mode:
+```bash
+pnpm --dir frontend tauri dev
+```
