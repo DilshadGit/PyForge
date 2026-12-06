@@ -2,6 +2,8 @@
 
 An original, Python-first Code Editor & IDE built with a decoupled **Python (FastAPI)** core engine, a **React + TypeScript + CodeMirror 6** Minimal Forge UI, and a **Tauri v2** native desktop shell.
 
+> **Download PyForge (`v1.6.0`):** Get native installers for **Linux** (`.deb`, `.AppImage`), **Windows** (`.msi`, `.exe`), and **macOS** (`.dmg`) at **[teachcloud.dev/pyforge](https://teachcloud.dev/pyforge)**.
+
 ## Key Features Built (`v1.6.0`)
 
 - **Minimal Forge Editor:** CodeMirror 6 with multi-tab & split-pane editing, **Editor Breadcrumbs** (file path + Python `class`/`def` trail), **Go-to-Line (`Ctrl+G`)**, **Markdown Live Preview (`Ctrl+Shift+V`)** with relative doc links, syntax highlighting for 9+ languages, Minimal Forge Dark/Light & plugin themes, Preset Keymaps (Default, VS Code, PyCharm, Vim), Spell Check, Auto-Save, and Session Restore.

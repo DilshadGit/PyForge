@@ -18,9 +18,9 @@ This guide explains the best way to install and run **PyForge** on **Linux**, **
 
 ---
 
-## 1. Install from GitHub Releases (All Operating Systems)
+## 1. Install the Desktop App (All Operating Systems)
 
-Download the latest release installer for your OS from the **GitHub Releases** page (`DilshadGit/PyForge/releases`).
+Download the latest release installer for your OS from **[teachcloud.dev/pyforge](https://teachcloud.dev/pyforge)** (or the **GitHub Releases** page at `DilshadGit/PyForge/releases`).
 
 ### Linux (Ubuntu / Debian / Linux Mint / Pop!_OS)
 **Option A — System Package (`.deb`, Recommended):**
