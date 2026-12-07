@@ -14,7 +14,7 @@ import {
   RefreshCw,
   Trash2,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { pyforgeApi } from "../../lib/api";
 import type { FileNode } from "../../lib/types";
 
@@ -48,6 +48,30 @@ export function FileExplorer({
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [includeHidden, setIncludeHidden] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [contextMenu, setContextMenu] = useState<{
+    x: number;
+    y: number;
+    node: FileNode;
+  } | null>(null);
+  const contextMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!contextMenu) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (contextMenuRef.current && !contextMenuRef.current.contains(e.target as Node)) {
+        setContextMenu(null);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setContextMenu(null);
+    };
+    window.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [contextMenu]);
 
   const loadDir = useCallback(
     async (relPath: string, hidden = includeHidden) => {
@@ -98,12 +122,16 @@ export function FileExplorer({
     }
   };
 
-  const handleCreate = async (kind: "create_file" | "create_dir") => {
+  const handleCreate = async (kind: "create_file" | "create_dir", baseDir = "") => {
     const label = kind === "create_file" ? "New file path (e.g. src/app.py)" : "New folder path";
-    const entered = window.prompt(label);
+    const defaultVal = baseDir ? `${baseDir}/` : "";
+    const entered = window.prompt(label, defaultVal);
     if (!entered || !entered.trim()) return;
     try {
       const res = await pyforgeApi.fileOp(kind, entered.trim());
+      if (baseDir) {
+        setExpanded((prev) => ({ ...prev, [baseDir]: true }));
+      }
       await refreshAll();
       if (kind === "create_file") {
         onOpenFile(res.path);
@@ -151,6 +179,11 @@ export function FileExplorer({
                 : "text-[#C5CDDE] hover:bg-[#1C202C] hover:text-white"
             }`}
             onClick={() => (isDir ? void toggleDir(node.path) : onOpenFile(node.path))}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setContextMenu({ x: e.clientX, y: e.clientY, node });
+            }}
           >
             <div className="flex items-center gap-1.5 min-w-0">
               {isDir ? (
@@ -265,6 +298,87 @@ export function FileExplorer({
           renderNodes("", 0)
         )}
       </div>
+
+      {contextMenu && (
+        <div
+          ref={contextMenuRef}
+          role="menu"
+          style={{ left: contextMenu.x, top: contextMenu.y }}
+          className="fixed z-50 w-44 rounded-lg border border-[#2B3347] bg-[#171B25] shadow-xl py-1 text-xs text-[#D5DCEB]"
+        >
+          {contextMenu.node.kind === "directory" ? (
+            <>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  const dir = contextMenu.node.path;
+                  setContextMenu(null);
+                  void handleCreate("create_file", dir);
+                }}
+                className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-[#222838]"
+              >
+                <FilePlus className="h-3.5 w-3.5 text-amber-400" />
+                <span>New File Here...</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  const dir = contextMenu.node.path;
+                  setContextMenu(null);
+                  void handleCreate("create_dir", dir);
+                }}
+                className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-[#222838]"
+              >
+                <FolderPlus className="h-3.5 w-3.5 text-amber-400" />
+                <span>New Folder Here...</span>
+              </button>
+              <div className="my-1 border-t border-[#252B3B]" />
+            </>
+          ) : (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                const filePath = contextMenu.node.path;
+                setContextMenu(null);
+                onOpenFile(filePath);
+              }}
+              className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-[#222838]"
+            >
+              <FileText className="h-3.5 w-3.5 text-[#8B95AB]" />
+              <span>Open</span>
+            </button>
+          )}
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              const target = contextMenu.node;
+              setContextMenu(null);
+              void handleRename(target);
+            }}
+            className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-[#222838]"
+          >
+            <Pencil className="h-3.5 w-3.5 text-[#8B95AB]" />
+            <span>Rename...</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              const target = contextMenu.node;
+              setContextMenu(null);
+              void handleDelete(target);
+            }}
+            className="w-full px-3 py-1.5 text-left flex items-center gap-2 text-rose-300 hover:bg-rose-500/15"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            <span>Delete...</span>
+          </button>
+        </div>
+      )}
     </aside>
   );
 }

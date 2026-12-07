@@ -28,15 +28,21 @@ An original, Python-first Code Editor & IDE built with a decoupled **Python (Fas
 
 ## Quick Start (Dev Mode)
 
-Run the Python Core Engine in one terminal:
+Run both the Python Core Engine and Minimal Forge UI with a single command:
 
 ```bash
-uv run --directory backend pyforge-backend
+pnpm dev
 ```
 
-Run the Minimal Forge UI in a second terminal:
+*(Or run `./scripts/dev.sh` directly. If you want a global `pyforge-dev` command from any folder, run `ln -sf "$(pwd)/scripts/dev.sh" ~/.local/bin/pyforge-dev` once from the repo root.)*
+
+Or run them in two separate terminals if you prefer separate logs:
 
 ```bash
+# Terminal 1 — Python Core Engine
+uv run --directory backend pyforge-backend
+
+# Terminal 2 — Minimal Forge UI
 pnpm --dir frontend dev
 ```
 

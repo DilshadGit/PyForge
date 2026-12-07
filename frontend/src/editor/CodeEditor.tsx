@@ -1,3 +1,4 @@
+import { indentWithTab } from "@codemirror/commands";
 import { css } from "@codemirror/lang-css";
 import { html } from "@codemirror/lang-html";
 import { javascript } from "@codemirror/lang-javascript";
@@ -5,7 +6,7 @@ import { json } from "@codemirror/lang-json";
 import { markdown } from "@codemirror/lang-markdown";
 import { python } from "@codemirror/lang-python";
 import { yaml } from "@codemirror/lang-yaml";
-import { StreamLanguage } from "@codemirror/language";
+import { indentUnit, StreamLanguage } from "@codemirror/language";
 import { toml } from "@codemirror/legacy-modes/mode/toml";
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
@@ -250,10 +251,13 @@ export function CodeEditor({
 
     extensions.push(
       basicSetup,
+      indentUnit.of("    "),
+      EditorState.tabSize.of(4),
       minimalForgeTheme,
       ruffDiagnosticsExtension,
       gitBlameExtension,
       keymapCompartmentRef.current.of(keymapForPreset(keymapPreset)),
+      keymap.of([indentWithTab]),
       langCompartmentRef.current.of(languageForPath(filePath)),
       spellCompartmentRef.current.of(
         spellCheckEnabled ? createSpellCheckExtension(filePath) : [],
@@ -312,9 +316,14 @@ export function CodeEditor({
     if (!view || value === lastSyncedValueRef.current) return;
     const current = view.state.doc.toString();
     if (current !== value) {
+      const prevSel = view.state.selection.main;
+      const nextLen = value.length;
+      const anchor = Math.min(prevSel.anchor, nextLen);
+      const head = Math.min(prevSel.head, nextLen);
       lastSyncedValueRef.current = value;
       view.dispatch({
         changes: { from: 0, to: current.length, insert: value },
+        selection: { anchor, head },
       });
     }
   }, [value]);

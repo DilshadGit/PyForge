@@ -1,5 +1,17 @@
-import { Database, Globe, MapPin, Play, Sparkles, Square, Terminal, Trash2, X } from "lucide-react";
-import { useEffect, useRef } from "react";
+import {
+  Database,
+  Globe,
+  MapPin,
+  Maximize2,
+  Minimize2,
+  Play,
+  Sparkles,
+  Square,
+  Terminal,
+  Trash2,
+  X,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import type { LspReferenceLocation } from "../../lib/lspClient";
 import type { RunSessionInfo, ScratchpadVar } from "../../lib/types";
 import { DatabasePanel } from "../db/DatabasePanel";
@@ -61,6 +73,46 @@ export function BottomDrawer({
   onExplainRunError,
 }: BottomDrawerProps) {
   const runBottomRef = useRef<HTMLDivElement | null>(null);
+  const [height, setHeight] = useState<number>(() => {
+    try {
+      const saved = Number(window.localStorage.getItem("pyforge.bottomDrawerHeight"));
+      return Number.isFinite(saved) && saved >= 140 ? saved : 256;
+    } catch {
+      return 256;
+    }
+  });
+  const [maximized, setMaximized] = useState(false);
+  const draggingRef = useRef(false);
+  const dragStartYRef = useRef(0);
+  const dragStartHeightRef = useRef(256);
+
+  useEffect(() => {
+    const onMouseMove = (e: MouseEvent) => {
+      if (!draggingRef.current) return;
+      const delta = dragStartYRef.current - e.clientY;
+      const maxH = Math.max(240, Math.floor(window.innerHeight * 0.78));
+      const next = Math.min(maxH, Math.max(140, dragStartHeightRef.current + delta));
+      setHeight(next);
+    };
+    const onMouseUp = () => {
+      if (!draggingRef.current) return;
+      draggingRef.current = false;
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      try {
+        window.localStorage.setItem("pyforge.bottomDrawerHeight", String(height));
+      } catch {
+        // ignore storage failures
+      }
+      window.dispatchEvent(new Event("resize"));
+    };
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mouseup", onMouseUp);
+    return () => {
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("mouseup", onMouseUp);
+    };
+  }, [height]);
 
   useEffect(() => {
     if (isOpen && activeTab === "run") {
@@ -93,10 +145,32 @@ export function BottomDrawer({
 
   return (
     <section
+      style={
+        isOpen
+          ? { height: maximized ? "72vh" : `${height}px` }
+          : undefined
+      }
       className={`${
-        isOpen ? "h-64 flex" : "hidden"
+        isOpen ? "flex" : "hidden"
       } shrink-0 border-t border-[#252B3B] bg-[#11141B] flex-col`}
     >
+      {/* Drag-to-resize handle */}
+      <div
+        role="separator"
+        aria-orientation="horizontal"
+        title="Drag up or down to resize panel"
+        onMouseDown={(e) => {
+          e.preventDefault();
+          setMaximized(false);
+          draggingRef.current = true;
+          dragStartYRef.current = e.clientY;
+          dragStartHeightRef.current = height;
+          document.body.style.cursor = "row-resize";
+          document.body.style.userSelect = "none";
+        }}
+        className="h-1.5 w-full cursor-row-resize bg-transparent hover:bg-amber-500/40 active:bg-amber-500/60 transition-colors shrink-0"
+      />
+
       {/* Unified Bottom Drawer Tab Header */}
       <div className="h-9 px-2 border-b border-[#252B3B] bg-[#151821] flex items-center justify-between gap-3 select-none">
         <div className="flex items-center gap-1 min-w-0">
@@ -217,6 +291,17 @@ export function BottomDrawer({
               <Trash2 className="h-3.5 w-3.5" />
             </button>
           )}
+          <button
+            type="button"
+            title={maximized ? "Restore panel height" : "Maximize panel"}
+            onClick={() => {
+              setMaximized((v) => !v);
+              window.setTimeout(() => window.dispatchEvent(new Event("resize")), 50);
+            }}
+            className="p-1 rounded hover:bg-[#222838] text-[#8B95AB] hover:text-white"
+          >
+            {maximized ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+          </button>
           <button
             type="button"
             title="Hide bottom panel"
