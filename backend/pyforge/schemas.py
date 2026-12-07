@@ -790,3 +790,37 @@ class DockerStatusResponse(BaseModel):
 class DockerActionResponse(BaseModel):
     ok: bool
     output: str = ""
+
+
+class GitProviderAccount(BaseModel):
+    provider: Literal["github", "gitlab"]
+    base_url: str
+    username: str
+    name: str = ""
+    avatar_url: str = ""
+    connected: bool = True
+
+
+class GitAccountsResponse(BaseModel):
+    accounts: list[GitProviderAccount] = Field(default_factory=list)
+
+
+class GitAccountConnectRequest(BaseModel):
+    provider: Literal["github", "gitlab"]
+    token: str = Field(min_length=1)
+    base_url: str | None = None
+
+
+class GitCreateRemoteRepoRequest(BaseModel):
+    provider: Literal["github", "gitlab"]
+    name: str = Field(min_length=1, max_length=100)
+    private: bool = True
+    description: str = ""
+    set_origin: bool = True
+
+
+class GitCreateRemoteRepoResponse(BaseModel):
+    provider: str
+    html_url: str
+    clone_url: str
+    remote_configured: bool = False

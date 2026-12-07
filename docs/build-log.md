@@ -226,8 +226,12 @@ A numbered, chronological index of every milestone and feature built in **PyForg
     - **Contents:** Added `coverageGutter.ts` (`setCoverageMissingLinesEffect` + `.cm-forge-cov-missing`), `createRuffDiagnosticsExtension(onQuickFix)` with inline `💡 Quick Fix` button in Ruff hover tooltips, `docker_service.py` + `docker_api.py` (`/api/docker/status`, `/api/docker/container/...`, `/api/docker/compose/...`) + `DockerPanel.tsx` in `BottomDrawer.tsx`, and `test_v17_features.py`.
 
 45. **UI, Editor & Dev-Workflow Polish (`main` + `feat/v1.7-coverage-docker-quickfix`)**
-    - **Commits:** `ba61f69`, `802cd8c`, `ea21fe9` (on `main`), `ff7e618` (on `feat/v1.7-coverage-docker-quickfix`)
-    - **Contents:** Added top-bar **File** dropdown (`App.tsx`) and Explorer right-click context menu (`FileExplorer.tsx`), configured 4-space Python indentation + `indentWithTab` + cursor preservation (`CodeEditor.tsx`), skipped `ruff format` during background Auto-Save, added drag-to-resize handle + Maximize/Restore button (`BottomDrawer.tsx`), added single-command `pnpm dev` (`package.json`, `scripts/dev.sh`), and fixed missing `Container` icon import in `BottomDrawer.tsx`.
+    - **Commits:** `ba61f69`, `802cd8c`, `ea21fe9`, `3022c93` (on `main`), `ff7e618` (on `feat/v1.7-coverage-docker-quickfix`)
+    - **Contents:** Added top-bar **File** dropdown (`App.tsx`) and Explorer right-click context menu (`FileExplorer.tsx`), configured 4-space Python indentation + `indentWithTab` + cursor preservation (`CodeEditor.tsx`), skipped `ruff format` during background Auto-Save, added drag-to-resize handle + Maximize/Restore button (`BottomDrawer.tsx`), added single-command `pnpm dev` (`package.json`, `scripts/dev.sh`), forced dark `color-scheme` on `<select>` controls (`index.css`, `App.tsx`), and fixed missing `Container` icon import in `BottomDrawer.tsx`.
+
+46. **GitHub & GitLab Account Linking, Auto-Push & Remote Repo Creation (`v1.8.0`)**
+    - **Branch:** `feat/git-accounts-github-gitlab` (`5cf0948`)
+    - **Contents:** Added `git_accounts` table in `StateStore` (`store.py`), `GitAccountsService` (`git_accounts_service.py`) with PAT verification against GitHub/GitLab APIs, remote repo creation (`POST /api/git/accounts/create-repo`), and short-lived `GIT_ASKPASS` env injection for `git pull` / `git push`; added `GitAccountsModal.tsx`, `GitProviderIcon.tsx`, and **Auto-push** (`Commit & Push`) in `GitPanel.tsx` + `test_git_accounts.py`.
 
 ---
 
@@ -243,4 +247,4 @@ A numbered, chronological index of every milestone and feature built in **PyForg
   - [x] **Inline Quick-Fix Lightbulb** (`ruffDiagnostics.ts` with `hideOnChange`, pane-specific `handleFixActive`)
   - [x] Bumped local version to `1.7.0` (`f803c50`) and built `PyForge_1.7.0_amd64.deb` (`33.88 MiB`).
 - **Next Steps:**
-  - See [docs/NextPland.md](NextPland.md) (Step 5) when ready to publish `v1.7.0`.
+  - See [docs/roadmap.md](roadmap.md) (`Active Release Checklist`) for the remaining `v1.8.0` manual test and release steps.

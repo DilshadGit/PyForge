@@ -184,3 +184,21 @@ Building an IDE from scratch can become overwhelming if you try to build every f
    - [x] **Coverage Gutter Highlights** (`coverageGutter.ts` uncovered line markers).
    - [x] **Docker / Compose Panel** (`DockerPanel.tsx` + `/api/docker/*`).
    - [x] **Inline Quick-Fix Lightbulb** (`ruffDiagnostics.ts` hover `💡 Quick Fix`).
+8. **Eighth — GitHub & GitLab Accounts (`v1.8.0` ✅ Feature-Complete):**
+   - [x] **GitHub & GitLab PAT Account Linking** (`GitAccountsModal.tsx`, `git_accounts_service.py`, `/api/git/accounts*`).
+   - [x] **Automatic HTTPS `GIT_ASKPASS` Pull/Push & Auto-Push on Commit** (`GitPanel.tsx`, `git_service.py`).
+   - [x] **Create Remote Repo & Link Origin** (GitHub & GitLab REST APIs).
+   - [x] **GitHub & GitLab Provider Icons** (`GitProviderIcon.tsx` in Source Control & Accounts Modal).
+9. **Ninth — SQL, PostgreSQL, DevOps & ML Stacks (`v1.9.0` 📋 Planned):**
+   - [ ] **SQL & Shell/Dockerfile Highlighting** (`@codemirror/lang-sql` for `.sql` + Shell/Dockerfile modes in `CodeEditor.tsx`).
+   - [ ] **PostgreSQL Database Viewer** (`DatabasePanel.tsx` connection form for `postgresql://` alongside built-in SQLite).
+   - [ ] **Curated DevOps, ML & Database Stack Presets** (`NewProjectModal.tsx` & `PackagesPanel.tsx` on-demand `.venv` installs for ML, DevOps, SQLAlchemy/Postgres, and Web JS/HTML/CSS).
+
+---
+
+## Active Release Checklist (`v1.8.0`)
+
+- [x] **Backend (`git_accounts_service.py`, `api/git.py`, `store.py`):** Token verification, `git_accounts` SQLite storage, `GIT_ASKPASS` pull/push, remote repo creation, and `test_git_accounts.py` (40 backend tests passing).
+- [x] **Frontend (`GitAccountsModal.tsx`, `GitProviderIcon.tsx`, `GitPanel.tsx`, `App.tsx`):** Accounts modal, provider icons, and **Auto-push** (`Commit & Push`).
+- [x] **Docs:** Updated `docs/roadmap.md`, `docs/build-log.md`, and `docs/user-guide.md`.
+- [x] **Release `v1.8.0`:** Merge `feat/git-accounts-github-gitlab` into `main`, update `README.md`, `docs/install-pyforge.md`, and `docs/teachcloud-pyforge.html`, bump to `1.8.0`, and tag `v1.8.0`.

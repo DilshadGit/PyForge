@@ -7,24 +7,33 @@ import {
   FileCode2,
   GitBranch,
   GitCommitHorizontal,
+  KeyRound,
   Minus,
   Plus,
   RefreshCw,
 } from "lucide-react";
 import { useState } from "react";
-import type { GitCommitEntry, GitFileChange, GitStatusResponse } from "../../lib/types";
+import type {
+  GitCommitEntry,
+  GitFileChange,
+  GitProviderAccount,
+  GitStatusResponse,
+} from "../../lib/types";
+import { GitProviderIcon } from "./GitProviderIcon";
 
 interface GitPanelProps {
   status: GitStatusResponse | null;
   commits: GitCommitEntry[];
+  accounts?: GitProviderAccount[];
   activeDiffPath: string | null;
   loading: boolean;
   onRefresh: () => void;
+  onOpenAccounts?: () => void;
   onOpenDiff: (path: string, staged: boolean) => void;
   onOpenFile: (path: string) => void;
   onStage: (paths: string[]) => void;
   onUnstage: (paths: string[]) => void;
-  onCommit: (message: string) => Promise<boolean>;
+  onCommit: (message: string, autoPush?: boolean) => Promise<boolean>;
   onPull?: () => Promise<void> | void;
   onPush?: () => Promise<void> | void;
 }
@@ -41,9 +50,11 @@ function statusLetter(change: GitFileChange, stagedView: boolean): { letter: str
 export function GitPanel({
   status,
   commits,
+  accounts = [],
   activeDiffPath,
   loading,
   onRefresh,
+  onOpenAccounts,
   onOpenDiff,
   onOpenFile,
   onStage,
@@ -53,6 +64,7 @@ export function GitPanel({
   onPush,
 }: GitPanelProps) {
   const [commitMessage, setCommitMessage] = useState("");
+  const [autoPush, setAutoPush] = useState(false);
   const [committing, setCommitting] = useState(false);
   const [syncing, setSyncing] = useState<"pull" | "push" | null>(null);
   const [historyOpen, setHistoryOpen] = useState(true);
@@ -65,7 +77,7 @@ export function GitPanel({
     if (!trimmed || stagedChanges.length === 0) return;
     setCommitting(true);
     try {
-      const ok = await onCommit(trimmed);
+      const ok = await onCommit(trimmed, autoPush);
       if (ok) {
         setCommitMessage("");
       }
@@ -180,6 +192,33 @@ export function GitPanel({
               {status.ahead > 0 && <span>{status.ahead}</span>}
             </button>
           )}
+          {onOpenAccounts && (
+            <button
+              type="button"
+              title={
+                accounts.length > 0
+                  ? `Connected: ${accounts.map((a) => `${a.provider} (@${a.username})`).join(", ")}`
+                  : "Connect GitHub / GitLab Account"
+              }
+              aria-label="GitHub and GitLab Accounts"
+              onClick={onOpenAccounts}
+              className="relative inline-flex items-center gap-1 px-1.5 py-1 rounded hover:bg-[#1E2432] text-[#8B95AB] hover:text-amber-300"
+            >
+              {accounts.length > 0 ? (
+                <GitProviderIcon
+                  provider={accounts[0].provider}
+                  className={`h-3.5 w-3.5 ${
+                    accounts[0].provider === "github" ? "text-[#E6E9F0]" : "text-orange-400"
+                  }`}
+                />
+              ) : (
+                <KeyRound className="h-3.5 w-3.5" />
+              )}
+              {accounts.length > 0 && (
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              )}
+            </button>
+          )}
           <button
             type="button"
             title="Refresh Git status"
@@ -224,9 +263,29 @@ export function GitPanel({
             >
               <Check className="h-3.5 w-3.5" />
               {committing
-                ? "Committing..."
-                : `Commit (${stagedChanges.length} staged)`}
+                ? autoPush
+                  ? "Committing & Pushing..."
+                  : "Committing..."
+                : autoPush
+                  ? `Commit & Push (${stagedChanges.length} staged)`
+                  : `Commit (${stagedChanges.length} staged)`}
             </button>
+            <label className="flex items-center justify-between text-[11px] text-[#8B95AB] cursor-pointer select-none">
+              <span className="flex items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={autoPush}
+                  onChange={(e) => setAutoPush(e.target.checked)}
+                  className="accent-amber-500"
+                />
+                Auto-push to remote after commit
+              </span>
+              {accounts.length > 0 && (
+                <span className="text-[10px] text-emerald-400 truncate max-w-24">
+                  @{accounts[0].username}
+                </span>
+              )}
+            </label>
           </div>
 
           {/* Changed Files & History */}

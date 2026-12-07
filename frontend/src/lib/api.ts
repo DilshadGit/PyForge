@@ -26,7 +26,10 @@ import type {
   GitBranchInfo,
   GitCommitEntry,
   GitCommitResponse,
+  GitCreateRemoteRepoResponse,
   GitDiffResponse,
+  GitProvider,
+  GitProviderAccount,
   GitStatusResponse,
   GitSyncResponse,
   HealthResponse,
@@ -458,6 +461,35 @@ export const pyforgeApi = {
   gitPush: () =>
     request<GitSyncResponse>("/api/git/push", {
       method: "POST",
+    }),
+
+  gitAccounts: () => request<{ accounts: GitProviderAccount[] }>("/api/git/accounts"),
+
+  connectGitAccount: (provider: GitProvider, token: string, baseUrl?: string) =>
+    request<GitProviderAccount>("/api/git/accounts/connect", {
+      method: "POST",
+      body: JSON.stringify({
+        provider,
+        token,
+        base_url: baseUrl?.trim() ? baseUrl.trim() : null,
+      }),
+    }),
+
+  disconnectGitAccount: (provider: GitProvider) =>
+    request<{ disconnected: boolean }>(`/api/git/accounts/${provider}`, {
+      method: "DELETE",
+    }),
+
+  createRemoteRepo: (payload: {
+    provider: GitProvider;
+    name: string;
+    private: boolean;
+    description?: string;
+    set_origin?: boolean;
+  }) =>
+    request<GitCreateRemoteRepoResponse>("/api/git/accounts/create-repo", {
+      method: "POST",
+      body: JSON.stringify(payload),
     }),
 
   gitStageHunk: (patch: string, reverse = false) =>
