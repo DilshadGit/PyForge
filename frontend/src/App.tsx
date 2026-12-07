@@ -3302,6 +3302,10 @@ export function App() {
                       value={secondaryTab.content}
                       diagnostics={diagnosticsByPath[secondaryTab.path] ?? []}
                       blameLines={blameByPath[secondaryTab.path] ?? []}
+                      coverageMissingLines={
+                        coverageData?.files.find((f) => f.path === secondaryTab.path)
+                          ?.missing_lines ?? []
+                      }
                       keymapPreset={userSettings.keymap_preset}
                       spellCheckEnabled={spellCheckEnabled}
                       breakpoints={breakpointsByPath[secondaryTab.path] ?? []}
@@ -3323,6 +3327,7 @@ export function App() {
                         void handleOpenRenameSymbol(line, col, hint)
                       }
                       onRunSelectionOrCell={(code, label) => void handleScratchpadExec(code, label)}
+                      onQuickFix={() => void handleFixActive()}
                       onChange={(next) => handleContentChangeForPath(secondaryTab.path, next)}
                       onSave={() => void handleSave(secondaryTab.path)}
                       onRun={() => {

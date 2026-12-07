@@ -225,27 +225,22 @@ A numbered, chronological index of every milestone and feature built in **PyForg
     - **Branch:** `feat/v1.7-coverage-docker-quickfix`
     - **Contents:** Added `coverageGutter.ts` (`setCoverageMissingLinesEffect` + `.cm-forge-cov-missing`), `createRuffDiagnosticsExtension(onQuickFix)` with inline `💡 Quick Fix` button in Ruff hover tooltips, `docker_service.py` + `docker_api.py` (`/api/docker/status`, `/api/docker/container/...`, `/api/docker/compose/...`) + `DockerPanel.tsx` in `BottomDrawer.tsx`, and `test_v17_features.py`.
 
+45. **UI, Editor & Dev-Workflow Polish (`main` + `feat/v1.7-coverage-docker-quickfix`)**
+    - **Commits:** `ba61f69`, `802cd8c`, `ea21fe9` (on `main`), `ff7e618` (on `feat/v1.7-coverage-docker-quickfix`)
+    - **Contents:** Added top-bar **File** dropdown (`App.tsx`) and Explorer right-click context menu (`FileExplorer.tsx`), configured 4-space Python indentation + `indentWithTab` + cursor preservation (`CodeEditor.tsx`), skipped `ruff format` during background Auto-Save, added drag-to-resize handle + Maximize/Restore button (`BottomDrawer.tsx`), added single-command `pnpm dev` (`package.json`, `scripts/dev.sh`), and fixed missing `Container` icon import in `BottomDrawer.tsx`.
+
 ---
 
-<<<<<<< HEAD
-## Where We Stopped (`v1.7.0` Feature-Complete)
-
-- **Completed for `v1.7.0`:**
-  - [x] **Coverage Gutter Highlights** (`coverageGutter.ts`)
-  - [x] **Docker / Compose Panel** (`DockerPanel.tsx`, `/api/docker/*`)
-  - [x] **Inline Quick-Fix Lightbulb** (`ruffDiagnostics.ts`)
-- **Next:**
-  1. Commit & merge `feat/v1.7-coverage-docker-quickfix` into `main`, bump to `1.7.0` when ready to release, and rebuild local `.deb`.
-=======
-## Where We Stopped (`v1.6.0` Live Publicly · `v1.7.0` Private Local)
+## Where We Stopped (`v1.6.0` Public · `v1.7.0` Private Local)
 
 - **Public `main` (`v1.6.0`):**
   - [x] `DilshadGit/PyForge` is **Public** with `SECURITY.md`, `teachcloud.dev/pyforge` download links, and working CI/Release workflows (`pnpm@12.23.0`).
   - [x] **`PyForge v1.6.0` Release** is published on GitHub Releases (Linux, Windows, macOS + `latest.json`).
   - [x] Created ready-to-deploy landing page at `docs/teachcloud-pyforge.html` for `https://teachcloud.dev/pyforge`.
-- **Private Local Branch (`v1.7.0`):**
-  - `feat/v1.7-coverage-docker-quickfix` is kept **local-only** on your laptop (deleted from `origin` so it stays private).
-- **Next Steps When You Reopen:**
-  1. Upload/publish `docs/teachcloud-pyforge.html` to **`https://teachcloud.dev/pyforge`** (optionally swap the mockup for your real screenshot) and share your LinkedIn / Reddit / Dev.to posts.
-  2. When ready to continue `v1.7.0`, run `git checkout feat/v1.7-coverage-docker-quickfix` to test/polish **Coverage Gutter Highlights**, **Docker / Compose Panel**, and **Inline Ruff Quick-Fix Lightbulb**.
->>>>>>> main
+- **Private Local Branch (`v1.7.0` — `feat/v1.7-coverage-docker-quickfix`):**
+  - [x] **Coverage Gutter Highlights** (`coverageGutter.ts`)
+  - [x] **Docker / Compose Panel** (`DockerPanel.tsx`, `/api/docker/*`)
+  - [x] **Inline Quick-Fix Lightbulb** (`ruffDiagnostics.ts`)
+  - [x] Synced with `main` (`ba61f69`–`ea21fe9`) and verified full frontend + backend tests.
+- **Next Steps:**
+  - See [docs/NextPland.md](NextPland.md) for the step-by-step `v1.7.0` testing, polish, and release checklist.

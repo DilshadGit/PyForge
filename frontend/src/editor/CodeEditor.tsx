@@ -307,6 +307,9 @@ export function CodeEditor({
       initialEffects.push(setBreakpointsEffect.of(breakpoints));
       initialEffects.push(setActiveDebugLineEffect.of(activeDebugLine));
     }
+    if (coverageMissingLines.length > 0) {
+      initialEffects.push(setCoverageMissingLinesEffect.of(coverageMissingLines));
+    }
     if (initialEffects.length > 0) {
       view.dispatch({ effects: initialEffects });
     }
