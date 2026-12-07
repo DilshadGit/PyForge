@@ -12,10 +12,50 @@ from typing import Any
 from pyforge.schemas import ScratchpadExecResponse, ScratchpadStatusResponse, ScratchpadVar
 
 _KERNEL_SCRIPT = r"""
-import ast, io, json, sys, time, traceback, contextlib
+import ast, base64, io, json, sys, time, traceback, contextlib
 
 namespace = {"__name__": "__pyforge_scratchpad__"}
 exec_count = 0
+
+def extract_rich_table(val):
+    try:
+        # pandas DataFrame / Series or polars DataFrame
+        cls_mod = type(val).__module__
+        cls_name = type(val).__name__
+        if cls_name == "DataFrame" and ("pandas" in cls_mod or "polars" in cls_mod):
+            total = len(val)
+            head = val.head(50)
+            if "pandas" in cls_mod:
+                cols = [str(c) for c in head.columns.tolist()]
+                rows = [
+                    [str(cell) for cell in row]
+                    for row in head.itertuples(index=False, name=None)
+                ]
+            else:
+                cols = [str(c) for c in head.columns]
+                rows = [[str(cell) for cell in row] for row in head.rows()]
+            return {"columns": cols, "rows": rows, "total_rows": int(total)}
+    except Exception:
+        pass
+    return None
+
+def collect_matplotlib_images():
+    images = []
+    plt = sys.modules.get("matplotlib.pyplot")
+    if plt is None:
+        return images
+    try:
+        for num in list(plt.get_fignums())[:5]:
+            fig = plt.figure(num)
+            buf = io.BytesIO()
+            fig.savefig(buf, format="png", bbox_inches="tight", dpi=110)
+            b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+            images.append(f"data:image/png;base64,{b64}")
+        if images:
+            plt.close("all")
+    except Exception:
+        pass
+    return images
 
 def summarize_vars(ns):
     items = []
@@ -49,6 +89,8 @@ for raw_line in sys.stdin:
     out_buf = io.StringIO()
     err_buf = io.StringIO()
     result_repr = None
+    rich_table = None
+    rich_images = []
     error_text = None
     t0 = time.perf_counter()
     try:
@@ -65,6 +107,8 @@ for raw_line in sys.stdin:
                 if val is not None:
                     namespace["_"] = val
                     result_repr = repr(val)
+                    rich_table = extract_rich_table(val)
+        rich_images = collect_matplotlib_images()
     except Exception:
         error_text = traceback.format_exc()
     elapsed = round((time.perf_counter() - t0) * 1000.0, 2)
@@ -76,6 +120,8 @@ for raw_line in sys.stdin:
         "error": error_text,
         "duration_ms": elapsed,
         "variables": summarize_vars(namespace),
+        "rich_table": rich_table,
+        "rich_images": rich_images,
     }
     sys.stdout.write(json.dumps(resp) + "\n")
     sys.stdout.flush()
@@ -108,11 +154,7 @@ class ScratchpadService:
     async def _ensure_kernel(self, workspace_root: Path, python_executable: str | None) -> None:
         resolved = workspace_root.resolve()
         target_py = python_executable or sys.executable
-        if (
-            self.is_running
-            and self._workspace == resolved
-            and self._python_path == target_py
-        ):
+        if self.is_running and self._workspace == resolved and self._python_path == target_py:
             return
         await self._stop_unlocked()
         self._process = await asyncio.create_subprocess_exec(

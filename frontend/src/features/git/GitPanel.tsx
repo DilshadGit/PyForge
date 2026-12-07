@@ -12,7 +12,7 @@ import {
   Plus,
   RefreshCw,
 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type {
   GitCommitEntry,
   GitFileChange,
@@ -71,6 +71,21 @@ export function GitPanel({
 
   const stagedChanges = (status?.changes ?? []).filter((c) => c.staged);
   const unstagedChanges = (status?.changes ?? []).filter((c) => c.unstaged);
+
+  const stagedHasEnvFile = useMemo(
+    () =>
+      status?.changes.some((c) => {
+        if (!c.staged) return false;
+        const base = (c.path.split(/[/\\]/).pop() ?? c.path).toLowerCase();
+        return (
+          (base === ".env" || base.startsWith(".env.")) &&
+          base !== ".env.example" &&
+          base !== ".env.sample" &&
+          base !== ".env.template"
+        );
+      }) ?? false,
+    [status],
+  );
 
   const submitCommit = async () => {
     const trimmed = commitMessage.trim();
@@ -239,6 +254,11 @@ export function GitPanel({
         <>
           {/* Commit Composer */}
           <div className="p-2.5 border-b border-[#252B3B] space-y-2">
+            {stagedHasEnvFile && (
+              <div className="rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[10px] text-amber-200 leading-snug">
+                Warning: <code>.env</code> file is staged. Verify no secrets or passwords are being committed.
+              </div>
+            )}
             <textarea
               id="git-commit-message"
               name="gitCommitMessage"

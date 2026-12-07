@@ -58,6 +58,8 @@ import type {
   RunConfig,
   RunConfigsResponse,
   RunConfigUpsertRequest,
+  StackPresetInfo,
+  ToolHealthItem,
   RunMode,
   RunSessionInfo,
   ScratchpadExecResponse,
@@ -143,6 +145,8 @@ export function buildWsUrl(path: string): string {
 export const pyforgeApi = {
   health: () => request<HealthResponse>("/api/health"),
 
+  getToolsHealth: () => request<ToolHealthItem[]>("/api/health/tools"),
+
   openWorkspace: (path: string) =>
     request<WorkspaceInfo>("/api/workspace/open", {
       method: "POST",
@@ -199,6 +203,14 @@ export const pyforgeApi = {
   listEnvPackages: () => request<EnvPackagesResponse>("/api/envs/packages"),
 
   listEnvCatalog: () => request<CatalogPackageInfo[]>("/api/envs/catalog"),
+
+  listEnvPresets: () => request<StackPresetInfo[]>("/api/envs/presets"),
+
+  installEnvPreset: (preset_id: string) =>
+    request<EnvPackageInstallResponse>("/api/envs/presets/install", {
+      method: "POST",
+      body: JSON.stringify({ preset_id }),
+    }),
 
   installEnvPackage: (pkg: string) =>
     request<EnvPackageInstallResponse>("/api/envs/install", {

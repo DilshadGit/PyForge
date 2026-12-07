@@ -60,7 +60,7 @@ def _build_templates(project_name: str) -> dict[ProjectFrameworkId, _TemplateSpe
             ),
             files={
                 "main.py": (
-                    'def greet(name: str) -> str:\n'
+                    "def greet(name: str) -> str:\n"
                     '    return f"Hello from {name}!"\n\n\n'
                     'if __name__ == "__main__":\n'
                     f'    print(greet("{project_name}"))\n'
@@ -185,7 +185,7 @@ def _build_templates(project_name: str) -> dict[ProjectFrameworkId, _TemplateSpe
             files={
                 "cli.py": (
                     "import typer\n\n"
-                    "app = typer.Typer(help=\"CLI application\")\n\n\n"
+                    'app = typer.Typer(help="CLI application")\n\n\n'
                     "@app.command()\n"
                     'def hello(name: str = "world") -> None:\n'
                     '    typer.echo(f"Hello, {name}!")\n\n\n'
@@ -223,6 +223,60 @@ def _build_templates(project_name: str) -> dict[ProjectFrameworkId, _TemplateSpe
                 "tests/test_analysis.py": (
                     "def test_samples_non_empty() -> None:\n"
                     "    assert sum([12, 15, 19, 24, 30]) == 100\n"
+                ),
+            },
+        ),
+        "ml": _TemplateSpec(
+            info=ProjectTemplateInfo(
+                id="ml",
+                name="ML / AI Lab",
+                description=(
+                    "Machine learning starter with NumPy, Pandas, scikit-learn & Matplotlib."
+                ),
+                packages=["numpy", "pandas", "scikit-learn", "matplotlib", "pytest"],
+                entry_file="train.py",
+            ),
+            files={
+                "train.py": (
+                    "# %%\n"
+                    "import numpy as np\n"
+                    "import pandas as pd\n\n"
+                    'df = pd.DataFrame({"x": [1, 2, 3, 4], "y": [2, 4, 6, 8]})\n'
+                    "print(df)\n"
+                ),
+                "tests/test_train.py": ("def test_placeholder() -> None:\n    assert 1 + 1 == 2\n"),
+            },
+        ),
+        "postgres-api": _TemplateSpec(
+            info=ProjectTemplateInfo(
+                id="postgres-api",
+                name="SQLAlchemy + Postgres API",
+                description="FastAPI + SQLAlchemy + psycopg[binary] + Alembic starter.",
+                packages=[
+                    "fastapi",
+                    "uvicorn",
+                    "sqlalchemy",
+                    "psycopg[binary]",
+                    "alembic",
+                    "pytest",
+                ],
+                entry_file="main.py",
+            ),
+            files={
+                "main.py": (
+                    "from fastapi import FastAPI\n\n"
+                    f'app = FastAPI(title="{project_name}")\n\n\n'
+                    '@app.get("/health")\n'
+                    "def health() -> dict[str, str]:\n"
+                    '    return {"status": "ok"}\n'
+                ),
+                ".env.example": (
+                    "DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/app\n"
+                ),
+                "tests/test_api.py": (
+                    "from main import health\n\n\n"
+                    "def test_health() -> None:\n"
+                    '    assert health() == {"status": "ok"}\n'
                 ),
             },
         ),

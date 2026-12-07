@@ -237,13 +237,14 @@ A numbered, chronological index of every milestone and feature built in **PyForg
     - **Commit:** `ceb444e` (`tag: v1.8.0` on `main`)
     - **Contents:** Bumped versions to `1.8.0` across `backend/`, `frontend/`, and `src-tauri/`, updated `README.md`, `docs/install-pyforge.md`, `docs/teachcloud-pyforge.html`, `docs/PyForge.md`, `docs/roadmap.md`, and `docs/building-pyforge.md`, and verified all 40 backend tests + 17 frontend tests.
 
+48. **SQL/DevOps Modes, PostgreSQL Viewer, Stack Presets, Lab Rich Output & Built-in Docs (`v1.9.0`)**
+    - **Branch:** `feat/v1.9-sql-postgres`
+    - **Contents:** Added `@codemirror/lang-sql` + Shell/Dockerfile/INI modes (`CodeEditor.tsx`), PostgreSQL viewer + `db_connections` + `.env`/`docker-compose.yml` discovery + CSV/JSON export (`db_service.py`, `api/db.py`, `DatabasePanel.tsx`), 1-click ML/Database/DevOps/Web stack presets + `ml`/`postgres-api` project templates (`env_service.py`, `PackagesPanel.tsx`), DataFrame & Matplotlib inline rendering (`scratchpad_service.py`, `ScratchpadPanel.tsx`), `GET /api/health/tools` (`SettingsModal.tsx`), `.env` pre-commit guard (`GitPanel.tsx`), and offline `DocsBookModal.tsx` (`PyForge.md` + `user-guide.md`).
+
 ---
 
-## Where We Stopped (`v1.8.0` Released · `v1.9.0` Planned)
+## Where We Stopped (`v1.9.0` Released)
 
-- **Public `main` (`v1.8.0`):**
-  - [x] `DilshadGit/PyForge` is **Public** with `SECURITY.md`, `teachcloud.dev/pyforge` download links, and working CI/Release workflows.
-  - [x] **`PyForge v1.8.0` Release** is tagged on `main` (`ceb444e`) with GitHub & GitLab PAT account linking, `GIT_ASKPASS` push/pull, remote repo creation, and Auto-push (`Commit & Push`).
-  - [x] Verified full test & lint suite: `40/40` backend `pytest` tests, `ruff check`, `tsc -b --noEmit`, and `17/17` frontend `vitest` tests passing.
-- **Next Steps (`v1.9.0` — SQL, PostgreSQL, DevOps, Web & ML Stacks):**
-  - See [docs/roadmap.md](roadmap.md) (`9. Ninth — SQL, PostgreSQL, DevOps, Web & ML Stacks (v1.9.0)` and `Active Release Checklist (v1.9.0 Next)`) for the full `v1.9.0` plan.
+- **Public `main` (`v1.9.0`):**
+  - [x] Merged `feat/v1.9-sql-postgres` into `main` and tagged **`v1.9.0`**.
+  - [x] Verified full test & lint suite: `44/44` backend `pytest` tests, `ruff check`, `tsc -b --noEmit`, `18/18` frontend `vitest` tests, and `vite build`.

@@ -74,7 +74,7 @@ pnpm install --dir frontend
 ./scripts/build-desktop.sh
 
 # 2. Install the built .deb package (run from the PyForge root directory)
-sudo dpkg -i ./src-tauri/target/release/bundle/deb/PyForge_1.8.0_amd64.deb
+sudo dpkg -i ./src-tauri/target/release/bundle/deb/PyForge_1.9.0_amd64.deb
 
 # 3. (Optional) Add a shortcut to your Desktop
 cp /usr/share/applications/PyForge.desktop ~/Desktop/
@@ -113,16 +113,16 @@ If you prefer running the steps manually:
    ```
 3. Upgrade the installed package in place (run from the `PyForge` root directory):
    ```bash
-   sudo dpkg -i ./src-tauri/target/release/bundle/deb/PyForge_1.8.0_amd64.deb
+   sudo dpkg -i ./src-tauri/target/release/bundle/deb/PyForge_1.9.0_amd64.deb
    ```
-   Or run the one-line rebuild & upgrade command (replace `1.8.0` with your current version in `src-tauri/tauri.conf.json`):
+   Or run the one-line rebuild & upgrade command (replace `1.9.0` with your current version in `src-tauri/tauri.conf.json`):
    ```bash
-   ./scripts/build-sidecar.sh && ./frontend/node_modules/.bin/tauri build --bundles deb --config src-tauri/tauri.bundle.conf.json -c '{"bundle":{"createUpdaterArtifacts":false}}' && sudo dpkg -i src-tauri/target/release/bundle/deb/PyForge_1.8.0_amd64.deb
+   ./scripts/build-sidecar.sh && ./frontend/node_modules/.bin/tauri build --bundles deb --config src-tauri/tauri.bundle.conf.json -c '{"bundle":{"createUpdaterArtifacts":false}}' && sudo dpkg -i src-tauri/target/release/bundle/deb/PyForge_1.9.0_amd64.deb
    ```
 
    Or using `apt` from the `PyForge` root directory:
    ```bash
-   sudo apt install ./src-tauri/target/release/bundle/deb/PyForge_1.8.0_amd64.deb
+   sudo apt install ./src-tauri/target/release/bundle/deb/PyForge_1.9.0_amd64.deb
    ```
 
    Make sure any running PyForge window/backend is closed before launching **PyForge** from **Menu → Programming → PyForge** so the new version loads cleanly.

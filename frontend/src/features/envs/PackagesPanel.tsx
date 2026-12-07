@@ -1,7 +1,7 @@
 import { ArrowUpCircle, Download, FileDown, Loader2, Package, RefreshCw, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { pyforgeApi } from "../../lib/api";
-import type { CatalogPackageInfo, EnvPackageInfo } from "../../lib/types";
+import type { CatalogPackageInfo, EnvPackageInfo, StackPresetInfo } from "../../lib/types";
 
 interface PackagesPanelProps {
   activeEnvExecutable: string | null;
@@ -9,8 +9,9 @@ interface PackagesPanelProps {
 }
 
 export function PackagesPanel({ activeEnvExecutable, onNotify }: PackagesPanelProps) {
-  const [tab, setTab] = useState<"catalog" | "installed">("catalog");
+  const [tab, setTab] = useState<"catalog" | "stacks" | "installed">("catalog");
   const [catalog, setCatalog] = useState<CatalogPackageInfo[]>([]);
+  const [presets, setPresets] = useState<StackPresetInfo[]>([]);
   const [installed, setInstalled] = useState<EnvPackageInfo[]>([]);
   const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState("");
@@ -20,14 +21,17 @@ export function PackagesPanel({ activeEnvExecutable, onNotify }: PackagesPanelPr
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      const [catRes, pkgRes] = await Promise.all([
+      const [catRes, presetRes, pkgRes] = await Promise.all([
         pyforgeApi.listEnvCatalog(),
+        pyforgeApi.listEnvPresets().catch(() => [] as StackPresetInfo[]),
         pyforgeApi.listEnvPackages(),
       ]);
       setCatalog(catRes);
+      setPresets(presetRes);
       setInstalled(pkgRes.packages);
     } catch {
       setCatalog([]);
+      setPresets([]);
       setInstalled([]);
     } finally {
       setLoading(false);
@@ -137,6 +141,17 @@ export function PackagesPanel({ activeEnvExecutable, onNotify }: PackagesPanelPr
           </button>
           <button
             type="button"
+            onClick={() => setTab("stacks")}
+            className={`flex-1 py-1 rounded font-medium transition-colors ${
+              tab === "stacks"
+                ? "bg-[#222838] text-amber-300"
+                : "text-[#8B95AB] hover:text-white"
+            }`}
+          >
+            Stacks ({presets.length})
+          </button>
+          <button
+            type="button"
             onClick={() => setTab("installed")}
             className={`flex-1 py-1 rounded font-medium transition-colors ${
               tab === "installed"
@@ -181,7 +196,65 @@ export function PackagesPanel({ activeEnvExecutable, onNotify }: PackagesPanelPr
       </div>
 
       <div className="flex-1 overflow-y-auto py-1">
-        {tab === "catalog" ? (
+        {tab === "stacks" ? (
+          presets.length === 0 ? (
+            <div className="px-3 py-4 text-xs text-[#6F7B94]">No stack presets available.</div>
+          ) : (
+            presets.map((preset) => {
+              const isBusy = busyPkg === `preset:${preset.id}`;
+              return (
+                <div
+                  key={preset.id}
+                  className="px-3 py-2.5 border-b border-[#1D2230] hover:bg-[#191E2B] space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-xs font-medium text-[#E6E9F0] truncate">
+                        {preset.name}
+                      </div>
+                      <span className="text-[10px] text-[#6F7B94]">{preset.category}</span>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busyPkg !== null}
+                      onClick={async () => {
+                        setBusyPkg(`preset:${preset.id}`);
+                        try {
+                          const res = await pyforgeApi.installEnvPreset(preset.id);
+                          if (res.ok) {
+                            onNotify(`Installed ${preset.name} stack`);
+                            await refresh();
+                          } else {
+                            onNotify(res.output || `Failed to install ${preset.name}`, true);
+                          }
+                        } catch (err) {
+                          onNotify(err instanceof Error ? err.message : "Stack install failed", true);
+                        } finally {
+                          setBusyPkg(null);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 text-[10px] disabled:opacity-40 shrink-0"
+                    >
+                      {isBusy ? <Loader2 className="h-2.5 w-2.5 animate-spin" /> : <Download className="h-2.5 w-2.5" />}
+                      Install Stack
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-[#8B95AB] leading-snug">{preset.description}</p>
+                  <div className="flex flex-wrap gap-1">
+                    {preset.packages.map((pkg) => (
+                      <span
+                        key={pkg}
+                        className="px-1.5 py-0.5 rounded bg-[#0F1115] border border-[#252B3B] font-mono-code text-[10px] text-[#9AA4B8]"
+                      >
+                        {pkg}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              );
+            })
+          )
+        ) : tab === "catalog" ? (
           filteredCatalog.length === 0 ? (
             <div className="px-3 py-4 text-xs text-[#6F7B94]">No matching packages.</div>
           ) : (
