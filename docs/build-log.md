@@ -247,4 +247,4 @@ A numbered, chronological index of every milestone and feature built in **PyForg
   - [x] **Inline Quick-Fix Lightbulb** (`ruffDiagnostics.ts` with `hideOnChange`, pane-specific `handleFixActive`)
   - [x] Bumped local version to `1.7.0` (`f803c50`) and built `PyForge_1.7.0_amd64.deb` (`33.88 MiB`).
 - **Next Steps:**
-  - See [docs/NextPland.md](NextPland.md) (Step 5) when ready to publish `v1.7.0`.
+  - See [docs/roadmap.md](roadmap.md) (`Active Release Checklist`) for the remaining `v1.8.0` manual test and release steps.

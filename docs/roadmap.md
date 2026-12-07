@@ -188,3 +188,14 @@ Building an IDE from scratch can become overwhelming if you try to build every f
    - [x] **GitHub & GitLab PAT Account Linking** (`GitAccountsModal.tsx`, `git_accounts_service.py`, `/api/git/accounts*`).
    - [x] **Automatic HTTPS `GIT_ASKPASS` Pull/Push & Auto-Push on Commit** (`GitPanel.tsx`, `git_service.py`).
    - [x] **Create Remote Repo & Link Origin** (GitHub & GitLab REST APIs).
+   - [x] **GitHub & GitLab Provider Icons** (`GitProviderIcon.tsx` in Source Control & Accounts Modal).
+
+---
+
+## Active Release Checklist (`v1.8.0`)
+
+- [x] **Backend (`git_accounts_service.py`, `api/git.py`, `store.py`):** Token verification, `git_accounts` SQLite storage, `GIT_ASKPASS` pull/push, remote repo creation, and `test_git_accounts.py` (40 backend tests passing).
+- [x] **Frontend (`GitAccountsModal.tsx`, `GitProviderIcon.tsx`, `GitPanel.tsx`, `App.tsx`):** Accounts modal, provider icons, and **Auto-push** (`Commit & Push`).
+- [x] **Docs:** Updated `docs/roadmap.md`, `docs/build-log.md`, and `docs/user-guide.md`.
+- [ ] **Manual Test in `pnpm dev`:** Connect a GitHub or GitLab token in Source Control → **Accounts**, create/link a repo, stage a change, and verify **Commit & Push**.
+- [ ] **Release `v1.8.0` (when ready):** Merge `feat/git-accounts-github-gitlab` into `main`, update `README.md`, `docs/install-pyforge.md`, and `docs/teachcloud-pyforge.html`, bump to `1.8.0`, and tag `v1.8.0`.
