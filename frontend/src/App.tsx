@@ -35,6 +35,7 @@ import { PackagesPanel } from "./features/envs/PackagesPanel";
 import { FileExplorer } from "./features/explorer/FileExplorer";
 import { BranchSwitcher } from "./features/git/BranchSwitcher";
 import { DiffViewer } from "./features/git/DiffViewer";
+import { GitAccountsModal } from "./features/git/GitAccountsModal";
 import { GitPanel } from "./features/git/GitPanel";
 import { ProblemsPopover } from "./features/lint/ProblemsPopover";
 import { RenameSymbolModal } from "./features/lsp/RenameSymbolModal";
@@ -72,6 +73,7 @@ import type {
   GitBranchInfo,
   GitCommitEntry,
   GitDiffResponse,
+  GitProviderAccount,
   GitStatusResponse,
   JsonRpcNotification,
   LintDiagnostic,
@@ -215,6 +217,8 @@ export function App() {
   const [gitBranches, setGitBranches] = useState<GitBranchInfo[]>([]);
   const [gitCommits, setGitCommits] = useState<GitCommitEntry[]>([]);
   const [gitLoading, setGitLoading] = useState(false);
+  const [gitAccounts, setGitAccounts] = useState<GitProviderAccount[]>([]);
+  const [gitAccountsModalOpen, setGitAccountsModalOpen] = useState(false);
   const [activeDiff, setActiveDiff] = useState<GitDiffResponse | null>(null);
   const [plugins, setPlugins] = useState<PluginInfo[]>([]);
   const [pluginWidgets, setPluginWidgets] = useState<PluginStatusWidget[]>([]);
@@ -1664,13 +1668,43 @@ export function App() {
     [activeDiff, notify],
   );
 
+  const refreshGitAccounts = useCallback(async () => {
+    try {
+      const res = await pyforgeApi.gitAccounts();
+      setGitAccounts(res.accounts);
+    } catch {
+      // ignore if offline
+    }
+  }, []);
+
+  useEffect(() => {
+    if (backendOnline) {
+      void refreshGitAccounts();
+    }
+  }, [backendOnline, refreshGitAccounts]);
+
   const handleGitCommit = useCallback(
-    async (message: string): Promise<boolean> => {
+    async (message: string, autoPush = false): Promise<boolean> => {
       try {
         const res = await pyforgeApi.gitCommit(message);
         setActiveDiff(null);
-        await refreshGit();
-        notify(`Committed ${res.short_sha}: ${res.message.split("\n")[0]}`);
+        if (autoPush) {
+          try {
+            const pushRes = await pyforgeApi.gitPush();
+            setGitStatus(pushRes.status);
+            await refreshGit();
+            notify(`Committed ${res.short_sha} & pushed: ${pushRes.output}`);
+          } catch (pushErr) {
+            await refreshGit();
+            notify(
+              `Committed ${res.short_sha}, but push failed: ${pushErr instanceof Error ? pushErr.message : "unknown error"}`,
+              true,
+            );
+          }
+        } else {
+          await refreshGit();
+          notify(`Committed ${res.short_sha}: ${res.message.split("\n")[0]}`);
+        }
         return true;
       } catch (err) {
         notify(err instanceof Error ? err.message : "Git commit failed", true);
@@ -2958,9 +2992,11 @@ export function App() {
           <GitPanel
             status={gitStatus}
             commits={gitCommits}
+            accounts={gitAccounts}
             activeDiffPath={activeDiff?.path ?? null}
             loading={gitLoading}
             onRefresh={() => void refreshGit()}
+            onOpenAccounts={() => setGitAccountsModalOpen(true)}
             onOpenDiff={(path, staged) => void handleOpenGitDiff(path, staged)}
             onOpenFile={(path) => void handleOpenFile(path)}
             onStage={(paths) => void handleGitStage(paths)}
@@ -3651,6 +3687,16 @@ export function App() {
         onClose={() => {
           if (!renameSubmitting) setRenameTarget(null);
         }}
+      />
+
+      <GitAccountsModal
+        isOpen={gitAccountsModalOpen}
+        workspaceName={workspace?.name ?? null}
+        accounts={gitAccounts}
+        onClose={() => setGitAccountsModalOpen(false)}
+        onRefreshAccounts={refreshGitAccounts}
+        onRefreshGit={refreshGit}
+        onNotify={notify}
       />
     </div>
   );

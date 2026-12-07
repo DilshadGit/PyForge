@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 from pathlib import Path
 
 from pyforge.schemas import (
@@ -34,11 +35,14 @@ class GitService:
         workspace_root: Path,
         *args: str,
         check: bool = True,
+        env_overrides: dict[str, str] | None = None,
     ) -> tuple[int, str, str]:
+        env = {**os.environ, **env_overrides} if env_overrides else None
         proc = await asyncio.create_subprocess_exec(
             "git",
             *args,
             cwd=str(workspace_root.resolve()),
+            env=env,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
@@ -316,13 +320,25 @@ class GitService:
             )
         return entries
 
-    async def pull(self, workspace_root: Path) -> GitSyncResponse:
-        _, stdout, stderr = await self._run(workspace_root, "pull")
+    async def pull(
+        self,
+        workspace_root: Path,
+        env_overrides: dict[str, str] | None = None,
+    ) -> GitSyncResponse:
+        _, stdout, stderr = await self._run(
+            workspace_root, "pull", env_overrides=env_overrides
+        )
         output = (stdout.strip() or stderr.strip() or "Already up to date.").strip()
         return GitSyncResponse(output=output, status=await self.status(workspace_root))
 
-    async def push(self, workspace_root: Path) -> GitSyncResponse:
-        _, stdout, stderr = await self._run(workspace_root, "push")
+    async def push(
+        self,
+        workspace_root: Path,
+        env_overrides: dict[str, str] | None = None,
+    ) -> GitSyncResponse:
+        _, stdout, stderr = await self._run(
+            workspace_root, "push", env_overrides=env_overrides
+        )
         output = (stderr.strip() or stdout.strip() or "Pushed to remote.").strip()
         return GitSyncResponse(output=output, status=await self.status(workspace_root))
 

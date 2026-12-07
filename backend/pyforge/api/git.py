@@ -6,19 +6,25 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from pyforge.api.deps import AppState, get_state, require_workspace, verify_token
 from pyforge.schemas import (
+    GitAccountConnectRequest,
+    GitAccountsResponse,
     GitBlameResponse,
     GitBranchInfo,
     GitCheckoutRequest,
     GitCommitEntry,
     GitCommitRequest,
     GitCommitResponse,
+    GitCreateRemoteRepoRequest,
+    GitCreateRemoteRepoResponse,
     GitDiffResponse,
     GitPathsRequest,
+    GitProviderAccount,
     GitStageHunkRequest,
     GitStatusResponse,
     GitSyncResponse,
 )
 from pyforge.services.fs_service import PathSecurityError
+from pyforge.services.git_accounts_service import GitAccountError
 from pyforge.services.git_service import GitCommandError
 
 router = APIRouter(prefix="/api/git", tags=["git"], dependencies=[Depends(verify_token)])
@@ -130,7 +136,8 @@ async def git_pull(
     state: AppState = Depends(get_state),
 ) -> GitSyncResponse:
     try:
-        return await state.git.pull(workspace)
+        async with state.git_accounts.askpass_env(workspace) as auth_env:
+            return await state.git.pull(workspace, env_overrides=auth_env)
     except GitCommandError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
@@ -141,7 +148,8 @@ async def git_push(
     state: AppState = Depends(get_state),
 ) -> GitSyncResponse:
     try:
-        return await state.git.push(workspace)
+        async with state.git_accounts.askpass_env(workspace) as auth_env:
+            return await state.git.push(workspace, env_overrides=auth_env)
     except GitCommandError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
@@ -169,4 +177,41 @@ async def git_blame(
     except PathSecurityError as exc:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
     except GitCommandError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.get("/accounts", response_model=GitAccountsResponse)
+async def git_accounts_list(state: AppState = Depends(get_state)) -> GitAccountsResponse:
+    return GitAccountsResponse(accounts=state.git_accounts.list_accounts())
+
+
+@router.post("/accounts/connect", response_model=GitProviderAccount)
+async def git_accounts_connect(
+    body: GitAccountConnectRequest,
+    state: AppState = Depends(get_state),
+) -> GitProviderAccount:
+    try:
+        return await state.git_accounts.connect_account(body.provider, body.token, body.base_url)
+    except GitAccountError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.delete("/accounts/{provider}")
+async def git_accounts_disconnect(
+    provider: str,
+    state: AppState = Depends(get_state),
+) -> dict[str, bool]:
+    if provider not in {"github", "gitlab"}:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unsupported provider")
+    return {"disconnected": state.git_accounts.disconnect_account(provider)}
+
+
+@router.post("/accounts/create-repo", response_model=GitCreateRemoteRepoResponse)
+async def git_accounts_create_repo(
+    body: GitCreateRemoteRepoRequest,
+    state: AppState = Depends(get_state),
+) -> GitCreateRemoteRepoResponse:
+    try:
+        return await state.git_accounts.create_remote_repo(state.workspace_root, body)
+    except (GitAccountError, GitCommandError) as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc

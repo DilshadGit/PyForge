@@ -112,6 +112,15 @@ class StateStore:
                     payload_json TEXT NOT NULL,
                     PRIMARY KEY (workspace_path, id)
                 );
+                CREATE TABLE IF NOT EXISTS git_accounts (
+                    provider TEXT PRIMARY KEY,
+                    base_url TEXT NOT NULL,
+                    username TEXT NOT NULL,
+                    name TEXT NOT NULL,
+                    avatar_url TEXT NOT NULL,
+                    token TEXT NOT NULL,
+                    updated_at REAL NOT NULL
+                );
                 """
             )
 
@@ -300,4 +309,73 @@ class StateStore:
                 "DELETE FROM run_configs WHERE workspace_path = ? AND id = ?",
                 (str(workspace_path.resolve()), config_id),
             )
+            return cur.rowcount > 0
+
+    def upsert_git_account(
+        self,
+        provider: str,
+        base_url: str,
+        username: str,
+        name: str,
+        avatar_url: str,
+        token: str,
+    ) -> None:
+        import time
+
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO git_accounts (
+                    provider, base_url, username, name, avatar_url, token, updated_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(provider) DO UPDATE SET
+                    base_url = excluded.base_url,
+                    username = excluded.username,
+                    name = excluded.name,
+                    avatar_url = excluded.avatar_url,
+                    token = excluded.token,
+                    updated_at = excluded.updated_at
+                """,
+                (provider, base_url, username, name, avatar_url, token, time.time()),
+            )
+
+    def get_git_account(self, provider: str) -> dict[str, str] | None:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT provider, base_url, username, name, avatar_url, token "
+                "FROM git_accounts WHERE provider = ?",
+                (provider,),
+            ).fetchone()
+        if not row:
+            return None
+        return {
+            "provider": str(row["provider"]),
+            "base_url": str(row["base_url"]),
+            "username": str(row["username"]),
+            "name": str(row["name"]),
+            "avatar_url": str(row["avatar_url"]),
+            "token": str(row["token"]),
+        }
+
+    def list_git_accounts(self) -> list[dict[str, str]]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT provider, base_url, username, name, avatar_url "
+                "FROM git_accounts ORDER BY provider"
+            ).fetchall()
+        return [
+            {
+                "provider": str(r["provider"]),
+                "base_url": str(r["base_url"]),
+                "username": str(r["username"]),
+                "name": str(r["name"]),
+                "avatar_url": str(r["avatar_url"]),
+            }
+            for r in rows
+        ]
+
+    def delete_git_account(self, provider: str) -> bool:
+        with self._connect() as conn:
+            cur = conn.execute("DELETE FROM git_accounts WHERE provider = ?", (provider,))
             return cur.rowcount > 0

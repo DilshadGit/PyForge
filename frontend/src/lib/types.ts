@@ -639,3 +639,21 @@ export interface DockerActionResponse {
   ok: boolean;
   output: string;
 }
+
+export type GitProvider = "github" | "gitlab";
+
+export interface GitProviderAccount {
+  provider: GitProvider;
+  base_url: string;
+  username: string;
+  name: string;
+  avatar_url: string;
+  connected: boolean;
+}
+
+export interface GitCreateRemoteRepoResponse {
+  provider: string;
+  html_url: string;
+  clone_url: string;
+  remote_configured: boolean;
+}

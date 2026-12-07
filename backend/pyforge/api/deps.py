@@ -15,6 +15,7 @@ from pyforge.services.db_service import DbService
 from pyforge.services.diagnostics_service import CrashLogService, UpdateCheckService
 from pyforge.services.env_service import EnvironmentService
 from pyforge.services.fs_service import FileSystemService
+from pyforge.services.git_accounts_service import GitAccountsService
 from pyforge.services.git_service import GitService
 from pyforge.services.lsp_manager import LspManager
 from pyforge.services.plugin_service import PluginService
@@ -50,6 +51,7 @@ class AppState:
         self.pty = PtyService(self.fs)
         self.dap = DapManager(self.fs)
         self.git = GitService(self.fs)
+        self.git_accounts = GitAccountsService(self.store, self.git)
         self.scratchpad = ScratchpadService()
         self.crashes = CrashLogService(settings.data_dir / "crashes.jsonl")
         self.updates = UpdateCheckService()
