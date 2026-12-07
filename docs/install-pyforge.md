@@ -74,7 +74,7 @@ pnpm install --dir frontend
 ./scripts/build-desktop.sh
 
 # 2. Install the built .deb package (run from the PyForge root directory)
-sudo dpkg -i ./src-tauri/target/release/bundle/deb/PyForge_1.7.0_amd64.deb
+sudo dpkg -i ./src-tauri/target/release/bundle/deb/PyForge_1.8.0_amd64.deb
 
 # 3. (Optional) Add a shortcut to your Desktop
 cp /usr/share/applications/PyForge.desktop ~/Desktop/
@@ -101,7 +101,7 @@ Whenever you add backend or frontend changes on a local branch, rebuild and upgr
    ```
 3. Upgrade the installed package in place (run from the `PyForge` root directory):
    ```bash
-   sudo dpkg -i ./src-tauri/target/release/bundle/deb/PyForge_1.7.0_amd64.deb
+   sudo dpkg -i ./src-tauri/target/release/bundle/deb/PyForge_1.8.0_amd64.deb
    ```
    Or run the one-line rebuild & upgrade command (replace `1.5.0` with your current version in `src-tauri/tauri.conf.json`):
    ```bash
@@ -110,7 +110,7 @@ Whenever you add backend or frontend changes on a local branch, rebuild and upgr
 
    Or
    cd PyForge 
-   sudo apt install ./src-tauri/target/release/bundle/deb/PyForge_1.7.0_amd64.deb
+   sudo apt install ./src-tauri/target/release/bundle/deb/PyForge_1.8.0_amd64.deb
    
    Make sure any running PyForge window/backend is closed before launching **PyForge** from **Menu → Programming → PyForge** so the new version loads cleanly.
 
