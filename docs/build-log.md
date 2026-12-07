@@ -238,9 +238,9 @@ A numbered, chronological index of every milestone and feature built in **PyForg
   - [x] **`PyForge v1.6.0` Release** is published on GitHub Releases (Linux, Windows, macOS + `latest.json`).
   - [x] Created ready-to-deploy landing page at `docs/teachcloud-pyforge.html` for `https://teachcloud.dev/pyforge`.
 - **Private Local Branch (`v1.7.0` — `feat/v1.7-coverage-docker-quickfix`):**
-  - [x] **Coverage Gutter Highlights** (`coverageGutter.ts`)
-  - [x] **Docker / Compose Panel** (`DockerPanel.tsx`, `/api/docker/*`)
-  - [x] **Inline Quick-Fix Lightbulb** (`ruffDiagnostics.ts`)
-  - [x] Synced with `main` (`ba61f69`–`ea21fe9`) and verified full frontend + backend tests.
+  - [x] **Coverage Gutter Highlights** (`coverageGutter.ts`, `coverageGutter.test.ts`, primary & split-pane support)
+  - [x] **Docker / Compose Panel** (`DockerPanel.tsx`, `/api/docker/*`, edge-case tests in `test_v17_features.py`)
+  - [x] **Inline Quick-Fix Lightbulb** (`ruffDiagnostics.ts` with `hideOnChange`, pane-specific `handleFixActive`)
+  - [x] Bumped local version to `1.7.0` (`f803c50`) and built `PyForge_1.7.0_amd64.deb` (`33.88 MiB`).
 - **Next Steps:**
-  - See [docs/NextPland.md](NextPland.md) for the step-by-step `v1.7.0` testing, polish, and release checklist.
+  - See [docs/NextPland.md](NextPland.md) (Step 5) when ready to publish `v1.7.0`.

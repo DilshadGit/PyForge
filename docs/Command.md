@@ -6,7 +6,13 @@ Quick reference for running, testing, benchmarking, and packaging **PyForge**.
 
 ## 1. Run PyForge in Browser Dev Mode
 
-Start the backend and frontend in two separate terminals:
+Start both the backend and frontend with a single command from the repo root:
+
+```bash
+pnpm dev
+```
+
+*(Or run `./scripts/dev.sh` directly, or start them in two separate terminals for separate logs:)*
 
 ```bash
 # Terminal 1: Start the Python FastAPI Core Engine (default: http://127.0.0.1:8765)

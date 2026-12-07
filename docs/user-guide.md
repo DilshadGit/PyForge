@@ -12,6 +12,11 @@ Welcome to **PyForge** — a Python-first code editor & IDE built on a FastAPI c
 - **`git`** (optional, for the Git Workbench)
 
 ### Running Locally
+Start both the Python Core Engine and Minimal Forge UI with a single command from the repo root:
+```bash
+pnpm dev
+```
+*(Or run them in two separate terminals:)*
 Start the Python Core Engine in terminal 1:
 ```bash
 uv run --directory backend pyforge-backend
@@ -92,3 +97,8 @@ Click **New Project** on the welcome screen (or run **New Python Project Wizard.
 
 ### Settings, Keymap Presets & Session Restore (`Ctrl+,`)
 - User preferences (Format-on-Save, Auto-Save + delay, Font Size, Dark/Light & Plugin Themes, **Preset Keymaps** for Default / VS Code / PyCharm / Vim, multi-language LSP servers, auto-update checks, and opt-in local crash reporting) and per-workspace sessions persist automatically in local SQLite.
+
+### File Menu, Explorer Context Menu & Resizable Bottom Drawer
+- Use the top-left **File** dropdown for **New File...**, **New Folder...**, **New Project...**, **Open Folder...**, **Save**, **Save All**, **Delete Active File...**, and **Close Tab**.
+- Right-click any file or folder in the left **Explorer** to **New File Here...**, **New Folder Here...**, **Open**, **Rename...**, or **Delete...**.
+- Drag the top edge of the bottom drawer (**Run Console**, **Scratchpad**, **Terminal**, **References**, **Database**, **API Tester**, **Docker**) up or down to resize it, or click the **Maximize / Restore** icon in the drawer header.
