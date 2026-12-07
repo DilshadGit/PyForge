@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: dark;
   --forge-bg: #0f1115;
   --forge-surface: #151821;
   --forge-elevated: #1c202c;
@@ -19,6 +20,13 @@ html.theme-light {
 html.theme-light img,
 html.theme-light video {
   filter: invert(1) hue-rotate(180deg);
+}
+
+select,
+select option {
+  color-scheme: dark;
+  background-color: #1c202c;
+  color: #d6dce8;
 }
 
 html,

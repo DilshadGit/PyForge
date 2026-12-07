@@ -2704,20 +2704,23 @@ export function App() {
           </button>
 
           <div className="flex items-center gap-1">
-            <select
-              aria-label="Run Configuration"
-              disabled={!workspace}
-              value={selectedRunConfigId ?? ""}
-              onChange={(e) => setSelectedRunConfigId(e.target.value || null)}
-              className="max-w-36 rounded-md border border-[#2B3347] bg-[#1C202C] px-2 py-1 text-xs text-[#D6DCE8] focus:border-amber-400 focus:outline-none disabled:opacity-40"
-            >
-              <option value="">Active File</option>
-              {runConfigs.map((cfg) => (
-                <option key={cfg.id} value={cfg.id}>
-                  {cfg.name}
-                </option>
-              ))}
-            </select>
+            <div className="relative flex items-center">
+              <select
+                aria-label="Run Configuration"
+                disabled={!workspace}
+                value={selectedRunConfigId ?? ""}
+                onChange={(e) => setSelectedRunConfigId(e.target.value || null)}
+                className="max-w-36 appearance-none rounded-md border border-[#2B3347] bg-[#1C202C] pl-2.5 pr-6 py-1 text-xs text-[#D6DCE8] focus:border-amber-400 focus:outline-none disabled:opacity-40"
+              >
+                <option value="">Active File</option>
+                {runConfigs.map((cfg) => (
+                  <option key={cfg.id} value={cfg.id}>
+                    {cfg.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-1.5 h-3 w-3 text-[#8B95AB]" />
+            </div>
             <button
               type="button"
               disabled={!workspace}
