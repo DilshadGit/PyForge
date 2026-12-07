@@ -1,12 +1,15 @@
 import {
   BookOpen,
   Bug,
+  ChevronDown,
   Columns2,
   Command,
+  FilePlus,
   Files,
   Flame,
   FlaskConical,
   FolderOpen,
+  FolderPlus,
   GitBranch,
   Package,
   Play,
@@ -18,6 +21,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Terminal,
+  Trash2,
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -234,8 +238,10 @@ export function App() {
   } | null>(null);
   const [renameSubmitting, setRenameSubmitting] = useState(false);
   const [refreshSignal, setRefreshSignal] = useState(0);
+  const [fileMenuOpen, setFileMenuOpen] = useState(false);
   const [toast, setToast] = useState<{ text: string; isError: boolean } | null>(null);
 
+  const fileMenuRef = useRef<HTMLDivElement | null>(null);
   const runWsRef = useRef<WebSocket | null>(null);
   const debugWsRef = useRef<WebSocket | null>(null);
   const lspClientRef = useRef<PythonLspClient | null>(null);
@@ -1071,7 +1077,7 @@ export function App() {
   }, [activeTab, fixingRuff, notify]);
 
   const handleSave = useCallback(
-    async (explicitPath?: string): Promise<boolean> => {
+    async (explicitPath?: string, options?: { skipFormat?: boolean }): Promise<boolean> => {
       const targetTab = explicitPath
         ? (tabs.find((t) => t.path === explicitPath) ?? null)
         : activeTab;
@@ -1080,7 +1086,7 @@ export function App() {
         let contentToSave = targetTab.content;
         let formatted = false;
 
-        if (formatOnSave && isPythonPath(targetTab.path)) {
+        if (formatOnSave && !options?.skipFormat && isPythonPath(targetTab.path)) {
           try {
             const fmt = await pyforgeApi.ruffFormat(targetTab.path, contentToSave);
             if (fmt.available && fmt.changed) {
@@ -1128,7 +1134,7 @@ export function App() {
   useEffect(() => {
     if (!userSettings.auto_save || !activeTab || !activeTabDirty) return;
     const timer = window.setTimeout(() => {
-      void handleSave();
+      void handleSave(undefined, { skipFormat: true });
     }, userSettings.auto_save_delay_ms);
     return () => window.clearTimeout(timer);
   }, [
@@ -1139,6 +1145,78 @@ export function App() {
     activeTabDirty,
     handleSave,
   ]);
+
+  useEffect(() => {
+    if (!fileMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (fileMenuRef.current && !fileMenuRef.current.contains(e.target as Node)) {
+        setFileMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setFileMenuOpen(false);
+    };
+    window.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [fileMenuOpen]);
+
+  const handleMenuCreate = async (kind: "create_file" | "create_dir") => {
+    setFileMenuOpen(false);
+    if (!workspace) return;
+    const label = kind === "create_file" ? "New file path (e.g. src/app.py)" : "New folder path";
+    const entered = window.prompt(label);
+    if (!entered || !entered.trim()) return;
+    try {
+      const res = await pyforgeApi.fileOp(kind, entered.trim());
+      setRefreshSignal((n) => n + 1);
+      if (kind === "create_file") {
+        await handleOpenFile(res.path);
+      }
+      notify(kind === "create_file" ? `Created ${res.path}` : `Created folder ${res.path}`);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Operation failed", true);
+    }
+  };
+
+  const handleMenuSaveAll = async () => {
+    setFileMenuOpen(false);
+    const dirtyTabs = tabs.filter((t) => t.content !== t.savedContent);
+    for (const tab of dirtyTabs) {
+      await handleSave(tab.path);
+    }
+  };
+
+  const handleMenuDeleteActive = async () => {
+    setFileMenuOpen(false);
+    if (!activeTab) return;
+    if (!window.confirm(`Delete '${activeTab.path}'?`)) return;
+    const targetPath = activeTab.path;
+    try {
+      await pyforgeApi.fileOp("delete", targetPath);
+      setTabs((prev) => {
+        const next = prev.filter((t) => t.path !== targetPath);
+        if (activePath === targetPath) {
+          setActivePath(next.length > 0 ? next[next.length - 1].path : null);
+        }
+        if (secondaryPath === targetPath) {
+          setSecondaryPath(next.length > 0 ? next[next.length - 1].path : null);
+        }
+        if (next.length === 0) {
+          setSplitLayout("none");
+          setFocusedPane("primary");
+        }
+        return next;
+      });
+      setRefreshSignal((n) => n + 1);
+      notify(`Deleted ${targetPath}`);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Delete failed", true);
+    }
+  };
 
   // Debounced persistence of per-workspace session state (tabs, breakpoints, layout)
   useEffect(() => {
@@ -2353,6 +2431,130 @@ export function App() {
           </div>
 
           <span className="h-4 w-px bg-[#252B3B]" />
+
+          <div className="relative" ref={fileMenuRef}>
+            <button
+              type="button"
+              onClick={() => setFileMenuOpen((v) => !v)}
+              aria-haspopup="menu"
+              aria-expanded={fileMenuOpen}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs border transition-colors ${
+                fileMenuOpen
+                  ? "bg-[#1F2533] border-amber-500/60 text-amber-300"
+                  : "bg-[#1C202C] border-[#2B3347] hover:border-amber-500/60 text-[#D5DCEB]"
+              }`}
+            >
+              <span>File</span>
+              <ChevronDown className="h-3 w-3 text-[#8B95AB]" />
+            </button>
+
+            {fileMenuOpen && (
+              <div
+                role="menu"
+                className="absolute left-0 mt-1.5 w-52 rounded-lg border border-[#2B3347] bg-[#171B25] shadow-xl py-1 z-50 text-xs text-[#D5DCEB]"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={!workspace}
+                  onClick={() => void handleMenuCreate("create_file")}
+                  className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-[#222838] disabled:opacity-40 disabled:pointer-events-none"
+                >
+                  <FilePlus className="h-3.5 w-3.5 text-amber-400" />
+                  <span>New File...</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={!workspace}
+                  onClick={() => void handleMenuCreate("create_dir")}
+                  className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-[#222838] disabled:opacity-40 disabled:pointer-events-none"
+                >
+                  <FolderPlus className="h-3.5 w-3.5 text-amber-400" />
+                  <span>New Folder...</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setFileMenuOpen(false);
+                    setNewProjectModalOpen(true);
+                  }}
+                  className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-[#222838]"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+                  <span>New Project...</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setFileMenuOpen(false);
+                    setWorkspaceModalOpen(true);
+                  }}
+                  className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-[#222838]"
+                >
+                  <FolderOpen className="h-3.5 w-3.5 text-[#8B95AB]" />
+                  <span>Open Folder...</span>
+                </button>
+
+                <div className="my-1 border-t border-[#252B3B]" />
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={!activeTab || !activeTabDirty}
+                  onClick={() => {
+                    setFileMenuOpen(false);
+                    void handleSave();
+                  }}
+                  className="w-full px-3 py-1.5 text-left flex items-center justify-between hover:bg-[#222838] disabled:opacity-40 disabled:pointer-events-none"
+                >
+                  <span className="flex items-center gap-2">
+                    <Save className="h-3.5 w-3.5 text-[#8B95AB]" />
+                    <span>Save</span>
+                  </span>
+                  <kbd className="text-[10px] text-[#6F7B94]">Ctrl+S</kbd>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={!tabs.some((t) => t.content !== t.savedContent)}
+                  onClick={() => void handleMenuSaveAll()}
+                  className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-[#222838] disabled:opacity-40 disabled:pointer-events-none"
+                >
+                  <Save className="h-3.5 w-3.5 text-[#8B95AB]" />
+                  <span>Save All</span>
+                </button>
+
+                <div className="my-1 border-t border-[#252B3B]" />
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={!activeTab}
+                  onClick={() => void handleMenuDeleteActive()}
+                  className="w-full px-3 py-1.5 text-left flex items-center gap-2 text-rose-300 hover:bg-rose-500/15 disabled:opacity-40 disabled:pointer-events-none"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Delete Active File...</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={!activeTab}
+                  onClick={() => {
+                    setFileMenuOpen(false);
+                    if (activeTab) handleCloseTab(activeTab.path);
+                  }}
+                  className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-[#222838] disabled:opacity-40 disabled:pointer-events-none"
+                >
+                  <X className="h-3.5 w-3.5 text-[#8B95AB]" />
+                  <span>Close Tab</span>
+                </button>
+              </div>
+            )}
+          </div>
 
           <button
             type="button"

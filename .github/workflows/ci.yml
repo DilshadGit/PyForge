@@ -41,8 +41,8 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Enable Corepack & pnpm
-        run: corepack enable pnpm
+      - name: Enable pnpm
+        run: npm install -g pnpm@12.23.0
 
       - name: Install frontend dependencies
         run: pnpm install --dir frontend --frozen-lockfile

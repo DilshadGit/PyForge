@@ -1,0 +1,7 @@
+{
+  "name": "pyforge",
+  "private": true,
+  "scripts": {
+    "dev": "./scripts/dev.sh"
+  }
+}

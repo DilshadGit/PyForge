@@ -47,7 +47,7 @@ jobs:
         with:
           node-version: "22"
 
-      - run: corepack enable pnpm
+      - run: npm install -g pnpm@12.23.0
       - run: pnpm install --dir frontend --frozen-lockfile
 
       - name: Set up Rust

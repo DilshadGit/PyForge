@@ -2,6 +2,8 @@
 
 An original, Python-first Code Editor & IDE built with a decoupled **Python (FastAPI)** core engine, a **React + TypeScript + CodeMirror 6** Minimal Forge UI, and a **Tauri v2** native desktop shell.
 
+> **Download PyForge (`v1.6.0`):** Get native installers for **Linux** (`.deb`, `.AppImage`), **Windows** (`.msi`, `.exe`), and **macOS** (`.dmg`) at **[teachcloud.dev/pyforge](https://teachcloud.dev/pyforge)**.
+
 ## Key Features Built (`v1.6.0`)
 
 - **Minimal Forge Editor:** CodeMirror 6 with multi-tab & split-pane editing, **Editor Breadcrumbs** (file path + Python `class`/`def` trail), **Go-to-Line (`Ctrl+G`)**, **Markdown Live Preview (`Ctrl+Shift+V`)** with relative doc links, syntax highlighting for 9+ languages, Minimal Forge Dark/Light & plugin themes, Preset Keymaps (Default, VS Code, PyCharm, Vim), Spell Check, Auto-Save, and Session Restore.
@@ -26,15 +28,21 @@ An original, Python-first Code Editor & IDE built with a decoupled **Python (Fas
 
 ## Quick Start (Dev Mode)
 
-Run the Python Core Engine in one terminal:
+Run both the Python Core Engine and Minimal Forge UI with a single command:
 
 ```bash
-uv run --directory backend pyforge-backend
+pnpm dev
 ```
 
-Run the Minimal Forge UI in a second terminal:
+*(Or run `./scripts/dev.sh` directly. If you want a global `pyforge-dev` command from any folder, run `ln -sf "$(pwd)/scripts/dev.sh" ~/.local/bin/pyforge-dev` once from the repo root.)*
+
+Or run them in two separate terminals if you prefer separate logs:
 
 ```bash
+# Terminal 1 — Python Core Engine
+uv run --directory backend pyforge-backend
+
+# Terminal 2 — Minimal Forge UI
 pnpm --dir frontend dev
 ```
 

@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PyForge v1.6.0 — Python-First Code Editor &amp; IDE | TeachCloud</title>
+    <meta
+      name="description"
+      content="Download PyForge v1.6.0 free for Linux, Windows, and macOS. A fast, lightweight Python-first IDE built with FastAPI, CodeMirror 6, and Tauri v2."
+    />
+    <style>
+      :root {
+        --bg: #0f1115;
+        --surface: #151821;
+        --elevated: #1c202c;
+        --border: #252b3b;
+        --text: #e6e9f0;
+        --muted: #8b95ab;
+        --accent: #f59e0b;
+        --accent-hover: #fbbf24;
+        --green: #34d399;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.6;
+      }
+      a {
+        color: var(--accent);
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      code,
+      pre {
+        font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      .container {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 0 20px;
+      }
+      header {
+        border-bottom: 1px solid var(--border);
+        background: rgba(15, 17, 21, 0.9);
+        position: sticky;
+        top: 0;
+        backdrop-filter: blur(8px);
+        z-index: 20;
+      }
+      .nav {
+        height: 60px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 700;
+        color: #fff;
+      }
+      .brand-badge {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        background: rgba(245, 158, 11, 0.15);
+        border: 1px solid rgba(245, 158, 11, 0.45);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--accent);
+        font-size: 15px;
+      }
+      .nav-links {
+        display: flex;
+        gap: 20px;
+        font-size: 14px;
+      }
+      .nav-links a {
+        color: var(--muted);
+      }
+      .nav-links a:hover {
+        color: #fff;
+        text-decoration: none;
+      }
+      .hero {
+        padding: 64px 0 40px;
+        text-align: center;
+      }
+      .pill {
+        display: inline-block;
+        padding: 4px 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(245, 158, 11, 0.4);
+        background: rgba(245, 158, 11, 0.12);
+        color: #fcd34d;
+        font-size: 12px;
+        font-weight: 600;
+        margin-bottom: 16px;
+      }
+      h1 {
+        font-size: clamp(32px, 5vw, 52px);
+        line-height: 1.15;
+        margin: 0 0 16px;
+        color: #fff;
+      }
+      .subtitle {
+        max-width: 680px;
+        margin: 0 auto 28px;
+        color: var(--muted);
+        font-size: 17px;
+      }
+      .cta-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        justify-content: center;
+      }
+      .btn-primary {
+        background: var(--accent);
+        color: #0f1115;
+        font-weight: 700;
+        padding: 12px 22px;
+        border-radius: 8px;
+        font-size: 14px;
+      }
+      .btn-primary:hover {
+        background: var(--accent-hover);
+        text-decoration: none;
+      }
+      .btn-secondary {
+        background: var(--elevated);
+        color: var(--text);
+        border: 1px solid var(--border);
+        font-weight: 600;
+        padding: 12px 22px;
+        border-radius: 8px;
+        font-size: 14px;
+      }
+      .btn-secondary:hover {
+        border-color: var(--accent);
+        text-decoration: none;
+      }
+      /* PyForge IDE Layout Mockup */
+      .ide-preview {
+        margin: 44px auto 0;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--surface);
+        overflow: hidden;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+        text-align: left;
+      }
+      .ide-topbar {
+        height: 38px;
+        padding: 0 14px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 12px;
+        color: var(--muted);
+        background: #13161e;
+      }
+      .ide-dots {
+        display: flex;
+        gap: 6px;
+      }
+      .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #2c3448;
+      }
+      .ide-body {
+        display: grid;
+        grid-template-columns: 44px 200px 1fr;
+        min-height: 290px;
+      }
+      .ide-rail {
+        border-right: 1px solid var(--border);
+        background: #12151e;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 10px 0;
+        gap: 12px;
+        font-size: 13px;
+        color: #6f7b94;
+      }
+      .ide-rail .active {
+        color: var(--accent);
+      }
+      .ide-sidebar {
+        border-right: 1px solid var(--border);
+        background: #141720;
+        padding: 10px 12px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .ide-sidebar .title {
+        font-size: 10px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        margin-bottom: 8px;
+      }
+      .ide-file {
+        padding: 4px 6px;
+        border-radius: 4px;
+        font-family: monospace;
+      }
+      .ide-file.active {
+        background: rgba(245, 158, 11, 0.14);
+        color: #fde68a;
+      }
+      .ide-main {
+        display: flex;
+        flex-direction: column;
+        background: var(--bg);
+      }
+      .ide-code {
+        padding: 14px 18px;
+        font-size: 12.5px;
+        line-height: 1.65;
+        flex: 1;
+        margin: 0;
+        overflow-x: auto;
+      }
+      .kw {
+        color: #f59e0b;
+      }
+      .fn {
+        color: #60a5fa;
+      }
+      .str {
+        color: #6ee7b7;
+      }
+      .cm {
+        color: #64708a;
+        font-style: italic;
+      }
+      .ide-drawer {
+        border-top: 1px solid var(--border);
+        background: #11141b;
+        padding: 8px 14px;
+        font-size: 11.5px;
+        color: var(--green);
+        font-family: monospace;
+      }
+      .ide-status {
+        height: 26px;
+        padding: 0 12px;
+        border-top: 1px solid var(--border);
+        background: #151821;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 11px;
+        color: var(--muted);
+      }
+      /* Sections */
+      section {
+        padding: 56px 0;
+      }
+      h2 {
+        font-size: 26px;
+        margin: 0 0 12px;
+        color: #fff;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 16px;
+        margin-top: 24px;
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 18px;
+      }
+      .card h3 {
+        margin: 0 0 6px;
+        font-size: 15px;
+        color: #fcd34d;
+      }
+      .card p {
+        margin: 0;
+        font-size: 13.5px;
+        color: var(--muted);
+      }
+      .tabs {
+        display: flex;
+        gap: 8px;
+        margin: 20px 0 16px;
+        flex-wrap: wrap;
+      }
+      .tab-btn {
+        background: var(--surface);
+        color: var(--muted);
+        border: 1px solid var(--border);
+        padding: 8px 16px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .tab-btn.active {
+        background: rgba(245, 158, 11, 0.15);
+        border-color: var(--accent);
+        color: #fcd34d;
+      }
+      .install-box {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 20px;
+      }
+      .install-box pre {
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 12px 14px;
+        overflow-x: auto;
+        font-size: 12.5px;
+        color: #e6e9f0;
+      }
+      .hidden {
+        display: none;
+      }
+      footer {
+        border-top: 1px solid var(--border);
+        padding: 28px 0;
+        font-size: 13px;
+        color: var(--muted);
+        text-align: center;
+      }
+      @media (max-width: 720px) {
+        .ide-body {
+          grid-template-columns: 1fr;
+        }
+        .ide-rail,
+        .ide-sidebar {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="container nav">
+        <div class="brand">
+          <span class="brand-badge">🔥</span>
+          <span>PyForge</span>
+        </div>
+        <nav class="nav-links">
+          <a href="#features">Features</a>
+          <a href="#download">Download</a>
+          <a href="https://github.com/DilshadGit/PyForge" target="_blank" rel="noreferrer">GitHub</a>
+          <a href="https://teachcloud.dev">TeachCloud</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="hero">
+        <span class="pill">v1.6.0 Released · Free &amp; MIT Open Source</span>
+        <h1>A Fast, Python-First Code Editor &amp; IDE</h1>
+        <p class="subtitle">
+          Built with a decoupled Python (FastAPI) core engine, CodeMirror 6 Minimal Forge UI, and
+          Tauri v2 native desktop shell. Virtualenvs, Ruff, basedpyright, pytest coverage,
+          debugger, SQLite viewer, and HTTP tester — ready out of the box.
+        </p>
+        <div class="cta-row">
+          <a class="btn-primary" href="#download">Download PyForge v1.6.0 Free</a>
+          <a
+            class="btn-secondary"
+            href="https://github.com/DilshadGit/PyForge/releases/tag/v1.6.0"
+            target="_blank"
+            rel="noreferrer"
+            >Release Notes on GitHub</a
+          >
+        </div>
+
+        <!-- Visual PyForge IDE Layout Preview (replace with screenshot img anytime) -->
+        <div class="ide-preview" aria-label="PyForge Minimal Forge IDE layout preview">
+          <div class="ide-topbar">
+            <div class="ide-dots">
+              <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+            </div>
+            <span>PyForge — Python-First Code Editor</span>
+            <span>Code · Run · Lab · Terminal</span>
+          </div>
+          <div class="ide-body">
+            <div class="ide-rail">
+              <span class="active">📁</span><span>🔍</span><span>🌿</span><span>🐞</span
+              ><span>🧪</span><span>📦</span><span>🧩</span>
+            </div>
+            <div class="ide-sidebar">
+              <div class="title">MY_FASTAPI_APP</div>
+              <div class="ide-file active">main.py</div>
+              <div class="ide-file">tests/test_main.py</div>
+              <div class="ide-file">app.sqlite3</div>
+              <div class="ide-file">README.md</div>
+              <div class="ide-file">pyproject.toml</div>
+            </div>
+            <div class="ide-main">
+              <pre class="ide-code"><span class="cm"># Auto-scaffolded by PyForge New Project Wizard</span>
+<span class="kw">from</span> fastapi <span class="kw">import</span> FastAPI
+
+app = <span class="fn">FastAPI</span>(title=<span class="str">"my_fastapi_app"</span>)
+
+@app.<span class="fn">get</span>(<span class="str">"/health"</span>)
+<span class="kw">def</span> <span class="fn">health</span>() -&gt; <span class="kw">dict</span>[str, str]:
+    <span class="kw">return</span> {<span class="str">"status"</span>: <span class="str">"ok"</span>}</pre>
+              <div class="ide-drawer">
+                ▶ Pytest Coverage: 100% · SQLite Viewer · HTTP API Tester (200 OK · 4.2ms)
+              </div>
+            </div>
+          </div>
+          <div class="ide-status">
+            <span>● Python 3.12 (.venv) · Fmt: On · LSP: basedpyright · Desktop v1.6.0</span>
+            <span>Ctrl+P Open · Ctrl+G Line · Ctrl+Shift+V Preview</span>
+          </div>
+        </div>
+      </section>
+
+      <section id="features">
+        <h2>Everything Python &amp; Web Developers Need</h2>
+        <div class="grid">
+          <div class="card">
+            <h3>New Project Wizard &amp; Packages</h3>
+            <p>
+              Scaffold Plain Python, FastAPI, Flask, Django, Typer CLI, or Data Science projects
+              with auto <code>.venv</code>, latest <code>pip</code>, <code>README.md</code>,
+              <code>.gitignore</code>, and Git/GitHub setup.
+            </p>
+          </div>
+          <div class="card">
+            <h3>basedpyright LSP + Ruff Fix All</h3>
+            <p>
+              Type-aware autocomplete, <code>F12</code> Go to Definition, <code>F2</code> Rename,
+              live Ruff underlines, Format-on-Save, and 1-click workspace auto-fix.
+            </p>
+          </div>
+          <div class="card">
+            <h3>Pytest Explorer &amp; Line Coverage</h3>
+            <p>
+              Discover and run tests, jump straight to traceback lines, and inspect per-file line
+              coverage percentages with zero extra dependencies.
+            </p>
+          </div>
+          <div class="card">
+            <h3>Visual Python Debugger &amp; Lab</h3>
+            <p>
+              Set breakpoints (<code>F9</code>), step with <code>debugpy</code> (<code>F5</code>/<code>F10</code>/<code>F11</code>),
+              or run interactive <code># %%</code> cells with live Kernel Vars.
+            </p>
+          </div>
+          <div class="card">
+            <h3>Built-in SQLite &amp; API Tester</h3>
+            <p>
+              Inspect <code>.sqlite3</code> / <code>.db</code> tables with read-only SQL queries and
+              test FastAPI/Flask endpoints right inside the bottom drawer.
+            </p>
+          </div>
+          <div class="card">
+            <h3>Markdown Preview, Spell Check &amp; AI</h3>
+            <p>
+              Side-by-side Markdown preview (<code>Ctrl+Shift+V</code>), Breadcrumbs,
+              <code>Ctrl+G</code> Go-to-Line, Spell Check, and optional Ollama/API traceback
+              explainer.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section id="download">
+        <h2>Download &amp; Install PyForge v1.6.0</h2>
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab-btn active" onclick="showOs('linux', this)">
+            Linux (.deb / .AppImage)
+          </button>
+          <button type="button" class="tab-btn" onclick="showOs('windows', this)">
+            Windows 10 / 11 (.msi / .exe)
+          </button>
+          <button type="button" class="tab-btn" onclick="showOs('macos', this)">
+            macOS (Apple Silicon / Intel)
+          </button>
+        </div>
+
+        <div id="os-linux" class="install-box">
+          <p>
+            <strong>Ubuntu / Debian / Linux Mint / Pop!_OS (<code>.deb</code>):</strong>
+            <a
+              href="https://github.com/DilshadGit/PyForge/releases/download/v1.6.0/PyForge_1.6.0_amd64.deb"
+              >Download PyForge_1.6.0_amd64.deb</a
+            >
+            ·
+            <a href="https://github.com/DilshadGit/PyForge/releases/tag/v1.6.0" target="_blank" rel="noreferrer"
+              >Or AppImage (Fedora / Arch / Other)</a
+            >
+          </p>
+          <pre><code>sudo dpkg -i PyForge_1.6.0_amd64.deb
+sudo apt-get install -f   # only if any runtime library is missing</code></pre>
+          <p style="font-size: 13px; color: var(--muted); margin: 0">
+            Launch <strong>PyForge</strong> from <strong>Menu → Programming → PyForge</strong> (or
+            run <code>pyforge-desktop</code>).
+          </p>
+        </div>
+
+        <div id="os-windows" class="install-box hidden">
+          <p>
+            <strong>Windows 10 / 11 (x64):</strong> Download the <code>.msi</code> or
+            <code>-setup.exe</code> installer from
+            <a href="https://github.com/DilshadGit/PyForge/releases/tag/v1.6.0" target="_blank" rel="noreferrer"
+              >PyForge v1.6.0 Releases</a
+            >.
+          </p>
+          <p style="font-size: 13px; color: var(--muted); margin: 0">
+            Double-click the installer to set up PyForge with the bundled Python sidecar and
+            <code>pywinpty</code> PowerShell terminal. (If Windows SmartScreen prompts on an
+            unsigned open-source build, click <em>More info → Run anyway</em>.)
+          </p>
+        </div>
+
+        <div id="os-macos" class="install-box hidden">
+          <p>
+            <strong>macOS (Apple Silicon <code>aarch64</code> &amp; Intel):</strong> Download the
+            <code>.dmg</code> from
+            <a href="https://github.com/DilshadGit/PyForge/releases/tag/v1.6.0" target="_blank" rel="noreferrer"
+              >PyForge v1.6.0 Releases</a
+            >.
+          </p>
+          <p style="font-size: 13px; color: var(--muted); margin: 0">
+            Open the <code>.dmg</code> and drag <strong>PyForge.app</strong> to
+            <strong>Applications</strong>. On first launch (unsigned build), right-click
+            <strong>PyForge.app → Open</strong>.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="container">
+        PyForge is free, MIT-licensed open-source software ·
+        <a href="https://teachcloud.dev">teachcloud.dev</a> ·
+        <a href="https://github.com/DilshadGit/PyForge" target="_blank" rel="noreferrer"
+          >GitHub Repository</a
+        >
+      </div>
+    </footer>
+
+    <script>
+      function showOs(os, btn) {
+        document.querySelectorAll(".install-box").forEach((el) => el.classList.add("hidden"));
+        document.querySelectorAll(".tab-btn").forEach((el) => el.classList.remove("active"));
+        document.getElementById("os-" + os).classList.remove("hidden");
+        btn.classList.add("active");
+      }
+    </script>
+  </body>
+</html>
