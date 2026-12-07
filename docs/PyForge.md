@@ -1,7 +1,7 @@
-# PyForge — The Complete Architecture, Technology & Engineering Book (`v0.1` → `v1.8.0`)
+# PyForge — The Complete Architecture, Technology & Engineering Book (`v0.1` → `v1.9.0`)
 
 > **About This Book:**  
-> This guide explains **PyForge** from the ground up—how it was designed, built step by step from Phase 0 through `v1.7.0` and `v1.8.0`, what every language, framework, and package does, **why** each technology was chosen, how the code works internally, and how all the moving parts connect together.
+> This guide explains **PyForge** from the ground up—how it was designed, built step by step from Phase 0 through `v1.9.0`, what every language, framework, and package does, **why** each technology was chosen, how the code works internally, and how all the moving parts connect together.
 
 ---
 
@@ -10,7 +10,7 @@
 2. [Deep System Architecture & Flowcharts](#2-deep-system-architecture--flowcharts)
 3. [Every Language & Technology Used (and Why)](#3-every-language--technology-used-and-why)
 4. [Complete Package Inventory (`backend`, `frontend`, `src-tauri`)](#4-complete-package-inventory-backend-frontend-src-tauri)
-5. [How PyForge Was Built — Step-by-Step Chronicle (`v0.1` → `v1.8.0`)](#5-how-pyforge-was-built--step-by-step-chronicle-v01--v180)
+5. [How PyForge Was Built — Step-by-Step Chronicle (`v0.1` → `v1.9.0`)](#5-how-pyforge-was-built--step-by-step-chronicle-v01--v190)
 6. [How the Core Systems Work (With Real Code Patterns)](#6-how-the-core-systems-work-with-real-code-patterns)
 7. [Design Ideas & Lessons for Future Versions (`v1.9.0+`)](#7-design-ideas--lessons-for-future-versions-v190)
 
@@ -111,7 +111,7 @@ sequenceDiagram
     Sidecar-->>Rust: Ready on http://127.0.0.1:P/api/health
     Rust->>UI: Open window + inject window.__PYFORGE_BRIDGE__ = { baseUrl, token }
     UI->>Sidecar: GET /api/health (Bearer T)
-    Sidecar-->>UI: { status: "ok", version: "1.8.0" }
+    Sidecar-->>UI: { status: "ok", version: "1.9.0" }
     UI->>Sidecar: GET /api/settings, /api/git/accounts, /api/workspace/recent
 ```
 
@@ -155,7 +155,7 @@ flowchart TD
     V15 --> V16["v1.6.0: Python + Web & DB Workflows\nSQLite Database Viewer, HTTP API Tester,\nPytest Coverage View"]
     V16 --> V17["v1.7.0: Coverage, Docker & UX Polish\nCoverage Gutter, Docker/Compose Panel, Ruff Quick-Fix,\nFile Menu, 4-Space Tab, Resizable Drawer, pnpm dev"]
     V17 --> V18["v1.8.0: GitHub & GitLab Accounts\nPAT Login, Provider Icons, GIT_ASKPASS Push/Pull,\nAuto-Push, Create Remote Repo"]
-    V18 --> V19["v1.9.0 (Planned): SQL, Postgres, DevOps & ML\nSQL/Shell/Dockerfile Modes, PostgreSQL Viewer,\nML/DevOps/DB Presets, Lab Plots, Tools Health Check"]
+    V18 --> V19["v1.9.0: SQL, Postgres, DevOps & ML\nSQL/Shell/Dockerfile Modes, PostgreSQL Viewer,\nML/DevOps/DB Presets, Lab Plots, Tools Health Check"]
 ```
 
 ---
@@ -198,7 +198,7 @@ flowchart TD
 - **UI & Icons:** `react` (`^19.1.0`), `react-dom` (`^19.1.0`), `lucide-react` (`^0.487.0`).
 - **CodeMirror 6 Core & Modes:**
   - `codemirror`, `@codemirror/state`, `@codemirror/view`, `@codemirror/commands`, `@codemirror/autocomplete`, `@codemirror/search`, `@codemirror/language`, `@codemirror/legacy-modes`, `@lezer/highlight`.
-  - Language packs: `@codemirror/lang-python`, `@codemirror/lang-javascript`, `@codemirror/lang-html`, `@codemirror/lang-css`, `@codemirror/lang-json`, `@codemirror/lang-markdown`, `@codemirror/lang-yaml`.
+  - Language packs: `@codemirror/lang-python`, `@codemirror/lang-javascript`, `@codemirror/lang-html`, `@codemirror/lang-css`, `@codemirror/lang-json`, `@codemirror/lang-markdown`, `@codemirror/lang-yaml`, `@codemirror/lang-sql`.
   - `@replit/codemirror-vim` — Full Vim modal editing preset.
 - **Terminal & Desktop Bridge:**
   - `@xterm/xterm`, `@xterm/addon-fit` — Interactive PTY terminal.
@@ -210,7 +210,7 @@ flowchart TD
 
 ---
 
-## 5. How PyForge Was Built — Step-by-Step Chronicle (`v0.1` → `v1.8.0`)
+## 5. How PyForge Was Built — Step-by-Step Chronicle (`v0.1` → `v1.9.0`)
 
 1. **Phase 0–1 — Core Engine & Minimal Forge UI (`v0.1`):**
    - Built `FastAPI` backend (`fs_service.py` with `resolve_safe()` path-traversal protection), `StateStore` (SQLite WAL), and React + CodeMirror 6 workbench with Explorer, Tabs, and Settings.
@@ -234,6 +234,8 @@ flowchart TD
     - Added Editor Coverage Gutter Highlights (`coverageGutter.ts`), Docker/Compose Panel (`DockerPanel.tsx`), Inline Ruff `💡 Quick Fix` hover button, top-bar `File` dropdown, Explorer right-click menu, 4-space Python `Tab` indentation, Auto-Save cursor preservation, resizable bottom drawer, dark `<select>` fix, and single-command `pnpm dev`.
 11. **`v1.8.0` — GitHub & GitLab Account Linking:**
     - Added `GitAccountsService` (`git_accounts_service.py`), `GitAccountsModal.tsx`, `GitProviderIcon.tsx`, `GIT_ASKPASS` HTTPS push/pull, remote repo creation, and **Auto-push** (`Commit & Push`).
+12. **`v1.9.0` — SQL, PostgreSQL, DevOps, Web & ML Stacks:**
+    - Added SQL/Shell/Dockerfile/INI highlighting, PostgreSQL viewer (`db_connections`, `.env`/Compose discovery, CSV/JSON export), 1-click ML/Database/DevOps/Web `.venv` stack presets, Lab DataFrame/Matplotlib rich output, `GET /api/health/tools`, `.env` pre-commit guard, and built-in `DocsBookModal` (`PyForge.md` + `user-guide.md`).
 
 ---
 
