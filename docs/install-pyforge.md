@@ -73,8 +73,8 @@ pnpm install --dir frontend
 # 1. Build the standalone PyInstaller sidecar + Tauri v2 installers
 ./scripts/build-desktop.sh
 
-# 2. Install the built .deb package (adds PyForge to Menu -> Programming)
-sudo dpkg -i src-tauri/target/release/bundle/deb/PyForge_*_amd64.deb
+# 2. Install the built .deb package (run from the PyForge root directory)
+sudo dpkg -i ./src-tauri/target/release/bundle/deb/PyForge_1.6.0_amd64.deb
 
 # 3. (Optional) Add a shortcut to your Desktop
 cp /usr/share/applications/PyForge.desktop ~/Desktop/
@@ -99,14 +99,19 @@ Whenever you add backend or frontend changes on a local branch, rebuild and upgr
    ./scripts/build-sidecar.sh
    ./frontend/node_modules/.bin/tauri build --bundles deb --config src-tauri/tauri.bundle.conf.json -c '{"bundle":{"createUpdaterArtifacts":false}}'
    ```
-3. Upgrade the installed package in place:
+3. Upgrade the installed package in place (run from the `PyForge` root directory):
    ```bash
-   sudo dpkg -i src-tauri/target/release/bundle/deb/PyForge_*_amd64.deb
+   sudo dpkg -i ./src-tauri/target/release/bundle/deb/PyForge_1.6.0_amd64.deb
    ```
    Or run the one-line rebuild & upgrade command (replace `1.5.0` with your current version in `src-tauri/tauri.conf.json`):
    ```bash
    ./scripts/build-sidecar.sh && ./frontend/node_modules/.bin/tauri build --bundles deb --config src-tauri/tauri.bundle.conf.json -c '{"bundle":{"createUpdaterArtifacts":false}}' && sudo dpkg -i src-tauri/target/release/bundle/deb/PyForge_1.5.0_amd64.deb
    ```
+
+   Or
+   cd PyForge 
+   sudo apt install ./src-tauri/target/release/bundle/deb/PyForge_1.6.0_amd64.deb
+   
    Make sure any running PyForge window/backend is closed before launching **PyForge** from **Menu → Programming → PyForge** so the new version loads cleanly.
 
 ---
