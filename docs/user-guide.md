@@ -94,6 +94,7 @@ Click **New Project** on the welcome screen (or run **New Python Project Wizard.
 
 ### Git Workbench (`Ctrl+Shift+G`)
 - Inspect changed & untracked files in **Source Control**, click any file to view its **Unified** or **Side-by-Side** diff, stage/unstage per file, per hunk (**Stage Hunk** / **Unstage Hunk**), or all at once, commit (`Ctrl+Enter`), **Pull / Push** with ahead/behind counts, view inline active-line **Git Blame**, browse **Recent Commits**, or switch/create branches from the status-bar **Branch Switcher**.
+- Click the **Accounts** icon in the Source Control header to connect **GitHub** and/or **GitLab** (including self-hosted GitLab URLs) with a Personal Access Token, create remote repositories linked to `origin`, and enable **Auto-push to remote after commit** (**Commit & Push**).
 
 ### Settings, Keymap Presets & Session Restore (`Ctrl+,`)
 - User preferences (Format-on-Save, Auto-Save + delay, Font Size, Dark/Light & Plugin Themes, **Preset Keymaps** for Default / VS Code / PyCharm / Vim, multi-language LSP servers, auto-update checks, and opt-in local crash reporting) and per-workspace sessions persist automatically in local SQLite.

@@ -42,3 +42,19 @@
 1. [x] Merged `feat/v1.7-coverage-docker-quickfix` into `main`.
 2. [x] Updated `README.md`, `docs/install-pyforge.md`, and `docs/teachcloud-pyforge.html` for `v1.7.0`.
 3. [x] Tagged `v1.7.0` and pushed `main` + tag to `origin` to trigger GitHub Releases.
+
+---
+
+### Step 6 — `v1.8.0` GitHub & GitLab Account Integration (`feat/git-accounts-github-gitlab`)
+1. [x] **Backend (`git_accounts_service.py`, `api/git.py`, `store.py`):**
+   - Added `/api/git/accounts`, `/api/git/accounts/connect`, `/api/git/accounts/{provider}`, and `/api/git/accounts/create-repo`.
+   - Stored tokens in `pyforge.sqlite3` (`git_accounts` table) and wired short-lived `GIT_ASKPASS` auth into `git pull` and `git push`.
+   - Verified with `backend/tests/test_git_accounts.py` (40 backend tests passing).
+2. [x] **Frontend (`GitAccountsModal.tsx`, `GitProviderIcon.tsx`, `GitPanel.tsx`, `App.tsx`):**
+   - Added **Accounts** (`GitHub` / `GitLab` icons) modal in Source Control to connect/disconnect GitHub & GitLab (including self-hosted GitLab URLs) and create + link remote repositories.
+   - Added **Auto-push to remote after commit** (**Commit & Push**) in Source Control.
+   - Updated `docs/roadmap.md`, `docs/build-log.md`, `docs/user-guide.md`, and `docs/NextPland.md`.
+3. [ ] **Manual Test in `pnpm dev`:**
+   - Open Source Control → **Accounts**, connect a GitHub or GitLab token, create/link a repo, stage a change, and test **Commit & Push**.
+4. [ ] **Release `v1.8.0` (when ready):**
+   - Merge `feat/git-accounts-github-gitlab` into `main`, update `docs/roadmap.md`, `docs/build-log.md`, `docs/user-guide.md`, `README.md`, bump to `1.8.0`, and tag `v1.8.0`.

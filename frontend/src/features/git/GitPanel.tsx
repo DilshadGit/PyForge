@@ -19,6 +19,7 @@ import type {
   GitProviderAccount,
   GitStatusResponse,
 } from "../../lib/types";
+import { GitProviderIcon } from "./GitProviderIcon";
 
 interface GitPanelProps {
   status: GitStatusResponse | null;
@@ -201,11 +202,20 @@ export function GitPanel({
               }
               aria-label="GitHub and GitLab Accounts"
               onClick={onOpenAccounts}
-              className="relative p-1 rounded hover:bg-[#1E2432] text-[#8B95AB] hover:text-amber-300"
+              className="relative inline-flex items-center gap-1 px-1.5 py-1 rounded hover:bg-[#1E2432] text-[#8B95AB] hover:text-amber-300"
             >
-              <KeyRound className="h-3.5 w-3.5" />
+              {accounts.length > 0 ? (
+                <GitProviderIcon
+                  provider={accounts[0].provider}
+                  className={`h-3.5 w-3.5 ${
+                    accounts[0].provider === "github" ? "text-[#E6E9F0]" : "text-orange-400"
+                  }`}
+                />
+              ) : (
+                <KeyRound className="h-3.5 w-3.5" />
+              )}
               {accounts.length > 0 && (
-                <span className="absolute top-0.5 right-0.5 h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
               )}
             </button>
           )}

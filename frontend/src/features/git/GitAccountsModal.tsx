@@ -2,6 +2,7 @@ import { CheckCircle2, ExternalLink, FolderGit2, KeyRound, Trash2, X } from "luc
 import { useState } from "react";
 import { pyforgeApi } from "../../lib/api";
 import type { GitProvider, GitProviderAccount } from "../../lib/types";
+import { GitProviderIcon } from "./GitProviderIcon";
 
 interface GitAccountsModalProps {
   isOpen: boolean;
@@ -121,7 +122,13 @@ export function GitAccountsModal({
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold capitalize">{p}</span>
+                    <span className="flex items-center gap-1.5 font-semibold">
+                      <GitProviderIcon
+                        provider={p}
+                        className={`h-4 w-4 ${p === "github" ? "text-[#E6E9F0]" : "text-orange-400"}`}
+                      />
+                      <span>{p === "github" ? "GitHub" : "GitLab"}</span>
+                    </span>
                     {acc ? (
                       <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
                     ) : (

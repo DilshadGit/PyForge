@@ -184,3 +184,7 @@ Building an IDE from scratch can become overwhelming if you try to build every f
    - [x] **Coverage Gutter Highlights** (`coverageGutter.ts` uncovered line markers).
    - [x] **Docker / Compose Panel** (`DockerPanel.tsx` + `/api/docker/*`).
    - [x] **Inline Quick-Fix Lightbulb** (`ruffDiagnostics.ts` hover `💡 Quick Fix`).
+8. **Eighth — GitHub & GitLab Accounts (`v1.8.0` 🚧 In Progress):**
+   - [x] **GitHub & GitLab PAT Account Linking** (`GitAccountsModal.tsx`, `git_accounts_service.py`, `/api/git/accounts*`).
+   - [x] **Automatic HTTPS `GIT_ASKPASS` Pull/Push & Auto-Push on Commit** (`GitPanel.tsx`, `git_service.py`).
+   - [x] **Create Remote Repo & Link Origin** (GitHub & GitLab REST APIs).
