@@ -223,13 +223,14 @@ A numbered, chronological index of every milestone and feature built in **PyForg
 
 ---
 
-## Where We Stopped (`v1.6.0` Ready to Tag)
+## Where We Stopped (`v1.6.0` Live Publicly · `v1.7.0` Private Local)
 
-- **Completed for `v1.6.0`:**
-  - [x] **Built-in SQLite / Database Viewer** (`DatabasePanel.tsx`, `/api/db/*`)
-  - [x] **Built-in HTTP / API Tester** (`HttpTesterPanel.tsx`, `/api/http/request`)
-  - [x] **Pytest Coverage View** (`TestExplorerPanel.tsx`, `/api/tests/coverage`)
-  - [x] **`v1.6.0` Version Bump & Docs** (`chore/release-v1.6.0`)
-- **Final Release Steps:**
-  1. Commit & merge `chore/release-v1.6.0` into `main`.
-  2. Tag `v1.6.0` (`git tag v1.6.0 && git push origin main v1.6.0`) and rebuild local `PyForge_1.6.0_amd64.deb`.
+- **Public `main` (`v1.6.0`):**
+  - [x] `DilshadGit/PyForge` is **Public** with `SECURITY.md`, `teachcloud.dev/pyforge` download links, and working CI/Release workflows (`pnpm@12.23.0`).
+  - [x] **`PyForge v1.6.0` Release** is published on GitHub Releases (Linux, Windows, macOS + `latest.json`).
+  - [x] Created ready-to-deploy landing page at `docs/teachcloud-pyforge.html` for `https://teachcloud.dev/pyforge`.
+- **Private Local Branch (`v1.7.0`):**
+  - `feat/v1.7-coverage-docker-quickfix` is kept **local-only** on your laptop (deleted from `origin` so it stays private).
+- **Next Steps When You Reopen:**
+  1. Upload/publish `docs/teachcloud-pyforge.html` to **`https://teachcloud.dev/pyforge`** (optionally swap the mockup for your real screenshot) and share your LinkedIn / Reddit / Dev.to posts.
+  2. When ready to continue `v1.7.0`, run `git checkout feat/v1.7-coverage-docker-quickfix` to test/polish **Coverage Gutter Highlights**, **Docker / Compose Panel**, and **Inline Ruff Quick-Fix Lightbulb**.
