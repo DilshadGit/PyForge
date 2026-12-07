@@ -14,6 +14,8 @@ from pyforge.schemas import (
     EnvSelectRequest,
     PythonEnvInfo,
     RequirementsExportResponse,
+    StackPresetInfo,
+    StackPresetInstallRequest,
 )
 
 router = APIRouter(prefix="/api/envs", tags=["environments"], dependencies=[Depends(verify_token)])
@@ -84,6 +86,25 @@ async def list_env_catalog(state: AppState = Depends(get_state)) -> list[Catalog
     exe = state.active_env or sys.executable
     try:
         return await state.envs.list_catalog(exe)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+@router.get("/presets", response_model=list[StackPresetInfo])
+async def list_env_presets(state: AppState = Depends(get_state)) -> list[StackPresetInfo]:
+    return state.envs.list_stack_presets()
+
+
+@router.post("/presets/install", response_model=EnvPackageInstallResponse)
+async def install_env_preset(
+    body: StackPresetInstallRequest,
+    state: AppState = Depends(get_state),
+) -> EnvPackageInstallResponse:
+    exe = state.active_env or sys.executable
+    try:
+        return await state.envs.install_stack_preset(exe, body.preset_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     except FileNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 

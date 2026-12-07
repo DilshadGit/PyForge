@@ -447,3 +447,12 @@ Managed with **`cargo`** (`edition = "2021"`, `rust-version = "1.77.2"`).
   - Added **GitHub** and **GitLab** provider icons, the **Git Accounts** modal for PAT linking and remote repo creation, and **Auto-push** (`Commit & Push`) in `GitPanel.tsx`.
 - **Release (`v1.8.0`):**
   - Aligned `backend/`, `frontend/`, and `src-tauri/` to `1.8.0`, updated `README.md`, `docs/install-pyforge.md`, `docs/teachcloud-pyforge.html`, `docs/PyForge.md`, and `docs/roadmap.md`, and tagged `v1.8.0`.
+
+### Chapter 45: SQL/DevOps Modes, PostgreSQL Viewer, Stack Presets & Lab Rich Output (`v1.9.0`)
+*Goal: Expand PyForge for SQL, PostgreSQL, DevOps, Web, and ML workflows while keeping the core desktop installer lightweight.*
+- **Editor & Built-in Docs (`CodeEditor.tsx`, `DocsBookModal.tsx`, `GitPanel.tsx`):**
+  - Added `@codemirror/lang-sql` (PostgreSQL dialect) plus `@codemirror/legacy-modes` for Shell, Dockerfile/Containerfile, and INI/Conf; added `.env` pre-commit secret warning and offline `DocsBookModal.tsx` (`PyForge.md` + `user-guide.md`).
+- **PostgreSQL Viewer & Stack Presets (`db_service.py`, `api/db.py`, `DatabasePanel.tsx`, `env_service.py`, `PackagesPanel.tsx`, `project_scaffold_service.py`):**
+  - Added `db_connections` SQLite storage, `.env`/`docker-compose.yml` `DATABASE_URL` discovery, `psycopg` + `psql` support, CSV/JSON export, 1-click ML/Database/DevOps/Web `.venv` presets, and `ml` / `postgres-api` project templates.
+- **Lab Rich Output & Tools Health (`scratchpad_service.py`, `ScratchpadPanel.tsx`, `api/health.py`, `SettingsModal.tsx`):**
+  - Added inline `pandas`/`polars` `DataFrame` tables and `matplotlib` PNG rendering in the Scratchpad, plus `GET /api/health/tools` diagnostics in Settings.

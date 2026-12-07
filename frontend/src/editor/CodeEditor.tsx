@@ -5,8 +5,12 @@ import { javascript } from "@codemirror/lang-javascript";
 import { json } from "@codemirror/lang-json";
 import { markdown } from "@codemirror/lang-markdown";
 import { python } from "@codemirror/lang-python";
+import { PostgreSQL, sql } from "@codemirror/lang-sql";
 import { yaml } from "@codemirror/lang-yaml";
 import { indentUnit, StreamLanguage } from "@codemirror/language";
+import { dockerFile } from "@codemirror/legacy-modes/mode/dockerfile";
+import { properties } from "@codemirror/legacy-modes/mode/properties";
+import { shell } from "@codemirror/legacy-modes/mode/shell";
 import { toml } from "@codemirror/legacy-modes/mode/toml";
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
@@ -105,10 +109,35 @@ function isPythonFile(path: string): boolean {
   return lower.endsWith(".py") || lower.endsWith(".pyi");
 }
 
-function languageForPath(path: string): Extension {
+export function languageForPath(path: string): Extension {
   const lower = path.toLowerCase();
+  const base = lower.split(/[/\\]/).pop() ?? lower;
   if (lower.endsWith(".py") || lower.endsWith(".pyi")) {
     return python();
+  }
+  if (lower.endsWith(".sql")) {
+    return sql({ dialect: PostgreSQL });
+  }
+  if (
+    base === "dockerfile" ||
+    base.startsWith("dockerfile.") ||
+    base.endsWith(".dockerfile") ||
+    base === "containerfile" ||
+    base.startsWith("containerfile.")
+  ) {
+    return StreamLanguage.define(dockerFile);
+  }
+  if (
+    lower.endsWith(".sh") ||
+    lower.endsWith(".bash") ||
+    lower.endsWith(".zsh") ||
+    base === ".env" ||
+    base.startsWith(".env.")
+  ) {
+    return StreamLanguage.define(shell);
+  }
+  if (lower.endsWith(".ini") || lower.endsWith(".cfg") || lower.endsWith(".conf")) {
+    return StreamLanguage.define(properties);
   }
   if (lower.endsWith(".json")) {
     return json();

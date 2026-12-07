@@ -11,6 +11,13 @@ class HealthResponse(BaseModel):
     workspace: str | None = None
 
 
+class ToolHealthItem(BaseModel):
+    name: str
+    available: bool
+    version: str | None = None
+    hint: str = ""
+
+
 class WorkspaceOpenRequest(BaseModel):
     path: str = Field(..., min_length=1)
 
@@ -98,6 +105,18 @@ class EnvPackagesResponse(BaseModel):
 
 class EnvPackageInstallRequest(BaseModel):
     package: str = Field(..., min_length=1, max_length=200)
+
+
+class StackPresetInfo(BaseModel):
+    id: str
+    name: str
+    category: str
+    description: str
+    packages: list[str] = Field(default_factory=list)
+
+
+class StackPresetInstallRequest(BaseModel):
+    preset_id: str = Field(..., min_length=1, max_length=64)
 
 
 class EnvPackageInstallResponse(BaseModel):
@@ -468,6 +487,12 @@ class ScratchpadVar(BaseModel):
     repr: str
 
 
+class ScratchpadTableOutput(BaseModel):
+    columns: list[str] = Field(default_factory=list)
+    rows: list[list[str]] = Field(default_factory=list)
+    total_rows: int = 0
+
+
 class ScratchpadExecResponse(BaseModel):
     exec_count: int
     stdout: str = ""
@@ -476,6 +501,8 @@ class ScratchpadExecResponse(BaseModel):
     error: str | None = None
     duration_ms: float = 0.0
     variables: list[ScratchpadVar] = Field(default_factory=list)
+    rich_table: ScratchpadTableOutput | None = None
+    rich_images: list[str] = Field(default_factory=list)
 
 
 class ScratchpadStatusResponse(BaseModel):
@@ -658,7 +685,16 @@ class PytestRunResponse(BaseModel):
     raw_output: str = ""
 
 
-ProjectFrameworkId = Literal["python", "fastapi", "flask", "django", "typer", "datascience"]
+ProjectFrameworkId = Literal[
+    "python",
+    "fastapi",
+    "flask",
+    "django",
+    "typer",
+    "datascience",
+    "ml",
+    "postgres-api",
+]
 
 
 class ProjectTemplateInfo(BaseModel):
@@ -737,6 +773,50 @@ class DbQueryResponse(BaseModel):
     rows: list[list[str | int | float | bool | None]] = Field(default_factory=list)
     row_count: int = 0
     error: str | None = None
+
+
+class DbConnectionInfo(BaseModel):
+    id: str
+    name: str
+    dsn_masked: str
+    host: str = "localhost"
+    port: int = 5432
+    database: str = "postgres"
+    username: str = "postgres"
+    ssl_mode: str = "prefer"
+    source: Literal["saved", "env", "compose"] = "saved"
+
+
+class DbConnectionCreateRequest(BaseModel):
+    name: str = Field(..., min_length=1, max_length=120)
+    dsn: str = Field(..., min_length=1, max_length=2000)
+    ssl_mode: str = Field(default="prefer", max_length=32)
+
+
+class DbPostgresTestRequest(BaseModel):
+    connection_id: str | None = None
+    dsn: str | None = Field(default=None, max_length=2000)
+    ssl_mode: str = Field(default="prefer", max_length=32)
+
+
+class DbPostgresTestResponse(BaseModel):
+    ok: bool
+    server_version: str | None = None
+    error: str | None = None
+
+
+class DbPostgresTablesRequest(BaseModel):
+    connection_id: str | None = None
+    dsn: str | None = Field(default=None, max_length=2000)
+    ssl_mode: str = Field(default="prefer", max_length=32)
+
+
+class DbPostgresQueryRequest(BaseModel):
+    connection_id: str | None = None
+    dsn: str | None = Field(default=None, max_length=2000)
+    ssl_mode: str = Field(default="prefer", max_length=32)
+    sql: str = Field(..., min_length=1, max_length=8000)
+    allow_write: bool = False
 
 
 class HttpTestRequest(BaseModel):

@@ -19,6 +19,7 @@ from pyforge.schemas import (
     EnvPackagesResponse,
     PythonEnvInfo,
     RequirementsExportResponse,
+    StackPresetInfo,
 )
 
 _PKG_SPEC_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._\-\[\],=<>!~ ]*$")
@@ -42,6 +43,50 @@ _POPULAR_PACKAGES: list[tuple[str, str, str]] = [
     ("pytest", "Testing & Quality", "Feature-rich Python testing framework"),
     ("ruff", "Testing & Quality", "Extremely fast Python linter and code formatter"),
     ("python-dotenv", "Utilities", "Read key-value pairs from .env files"),
+    ("psycopg[binary]", "Database", "Modern PostgreSQL adapter for Python"),
+    ("alembic", "Database", "Lightweight database migration tool for SQLAlchemy"),
+    ("polars", "Data & AI", "Blazingly fast DataFrame library"),
+    ("ansible", "DevOps", "IT automation and configuration management"),
+    ("boto3", "DevOps", "AWS SDK for Python"),
+]
+
+_STACK_PRESETS: list[StackPresetInfo] = [
+    StackPresetInfo(
+        id="ml",
+        name="ML & Data Science",
+        category="Data & AI",
+        description="Core scientific computing, DataFrames, ML, and plotting.",
+        packages=["numpy", "pandas", "scikit-learn", "matplotlib", "polars", "ipykernel"],
+    ),
+    StackPresetInfo(
+        id="database",
+        name="Database & PostgreSQL ORM",
+        category="Database",
+        description="SQLAlchemy ORM, Alembic migrations, PostgreSQL driver, and Redis.",
+        packages=["sqlalchemy", "alembic", "psycopg[binary]", "sqlmodel", "redis"],
+    ),
+    StackPresetInfo(
+        id="devops",
+        name="DevOps & Cloud Automation",
+        category="DevOps",
+        description="Infrastructure automation, AWS SDK, SSH, config, and CLI tools.",
+        packages=[
+            "ansible",
+            "boto3",
+            "paramiko",
+            "pydantic-settings",
+            "python-dotenv",
+            "rich",
+            "httpx",
+        ],
+    ),
+    StackPresetInfo(
+        id="web",
+        name="Web & Full-Stack API",
+        category="Web & API",
+        description="FastAPI, Uvicorn ASGI server, Jinja2 templates, and Playwright.",
+        packages=["fastapi", "uvicorn[standard]", "jinja2", "httpx", "playwright"],
+    ),
 ]
 
 EnvKind = Literal["uv", "venv", "poetry", "conda", "system"]
@@ -277,6 +322,18 @@ class EnvironmentService:
     async def install_package(self, executable: str, package: str) -> EnvPackageInstallResponse:
         spec = self._validate_pkg_spec(package)
         return await self._run_pip_action(executable, spec, ["install", spec], ["install"])
+
+    def list_stack_presets(self) -> list[StackPresetInfo]:
+        return list(_STACK_PRESETS)
+
+    async def install_stack_preset(
+        self, executable: str, preset_id: str
+    ) -> EnvPackageInstallResponse:
+        preset = next((p for p in _STACK_PRESETS if p.id == preset_id), None)
+        if preset is None:
+            raise ValueError(f"Unknown stack preset: {preset_id}")
+        specs = [self._validate_pkg_spec(pkg) for pkg in preset.packages]
+        return await self._run_pip_action(executable, preset.name, ["install", *specs], ["install"])
 
     async def upgrade_package(self, executable: str, package: str) -> EnvPackageInstallResponse:
         spec = self._validate_pkg_spec(package)

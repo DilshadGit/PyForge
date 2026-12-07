@@ -1,11 +1,13 @@
 import { Download, Plus, RefreshCw, Server, Settings, ShieldAlert, Trash2, X } from "lucide-react";
 import { useState } from "react";
+import { pyforgeApi } from "../../lib/api";
 import type {
   CrashReportsResponse,
   KeymapPreset,
   LspServerConfig,
   LspServerStatusInfo,
   PluginTheme,
+  ToolHealthItem,
   UpdateCheckResponse,
   UserSettings,
 } from "../../lib/types";
@@ -56,6 +58,8 @@ export function SettingsModal({
   const [newExts, setNewExts] = useState("");
   const [savingLsp, setSavingLsp] = useState(false);
   const [showCrashLogs, setShowCrashLogs] = useState(false);
+  const [toolsHealth, setToolsHealth] = useState<ToolHealthItem[] | null>(null);
+  const [checkingTools, setCheckingTools] = useState(false);
 
   if (!isOpen) return null;
 
@@ -602,6 +606,50 @@ export function SettingsModal({
                 )}
               </div>
             )}
+
+            <div className="rounded-lg border border-[#252B3B] bg-[#11141B] p-2.5 space-y-2">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-xs font-medium text-[#E6E9F0]">System Tools Health Check</div>
+                  <div className="text-[11px] text-[#6F7B94]">
+                    Verify git, uv, ruff, basedpyright, pytest, debugpy, rg, docker, psql, and ollama.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={checkingTools}
+                  onClick={async () => {
+                    setCheckingTools(true);
+                    try {
+                      setToolsHealth(await pyforgeApi.getToolsHealth());
+                    } catch {
+                      setToolsHealth([]);
+                    } finally {
+                      setCheckingTools(false);
+                    }
+                  }}
+                  className="px-2.5 py-1 rounded border border-[#2B3347] bg-[#0F1115] text-[11px] text-[#C5CDDE] hover:text-white hover:border-amber-400/50 disabled:opacity-40"
+                >
+                  {checkingTools ? "Checking..." : "Check Tools"}
+                </button>
+              </div>
+              {toolsHealth && (
+                <div className="grid grid-cols-2 gap-1.5 pt-1">
+                  {toolsHealth.map((t) => (
+                    <div
+                      key={t.name}
+                      title={t.available ? (t.version ?? "Installed") : t.hint}
+                      className="flex items-center justify-between rounded border border-[#1E2432] bg-[#0F1115] px-2 py-1 text-[10px]"
+                    >
+                      <span className="font-mono-code text-[#E6E9F0]">{t.name}</span>
+                      <span className={t.available ? "text-emerald-400" : "text-rose-400"}>
+                        {t.available ? "OK" : "Missing"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 

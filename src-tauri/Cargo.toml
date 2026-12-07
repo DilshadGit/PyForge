@@ -1,6 +1,6 @@
 [package]
 name = "pyforge-desktop"
-version = "1.8.0"
+version = "1.9.0"
 description = "PyForge — Python-First Code Editor & IDE Desktop Shell"
 authors = ["PyForge Contributors"]
 license = "MIT"

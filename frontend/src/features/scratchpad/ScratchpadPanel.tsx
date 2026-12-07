@@ -111,9 +111,51 @@ export function ScratchpadPanel({
                     {entry.response.stderr}
                   </pre>
                 )}
-                {entry.response.result !== null && (
-                  <div className="text-amber-300">
-                    Out [{entry.response.exec_count}]: {entry.response.result}
+                {entry.response.rich_table && entry.response.rich_table.columns.length > 0 ? (
+                  <div className="overflow-x-auto rounded border border-[#252B3B]">
+                    <div className="px-2 py-1 text-[10px] text-[#8B95AB] bg-[#151821] border-b border-[#252B3B]">
+                      DataFrame ({entry.response.rich_table.total_rows} rows)
+                    </div>
+                    <table className="w-full text-left border-collapse text-[11px]">
+                      <thead className="bg-[#151821] text-[#E6E9F0]">
+                        <tr>
+                          {entry.response.rich_table.columns.map((col, idx) => (
+                            <th key={idx} className="px-2 py-1 border-b border-[#252B3B] font-semibold">
+                              {col}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {entry.response.rich_table.rows.map((row, rIdx) => (
+                          <tr key={rIdx} className="hover:bg-[#171B26]">
+                            {row.map((cell, cIdx) => (
+                              <td key={cIdx} className="px-2 py-1 border-b border-[#1E2432] text-[#C5CDDE] max-w-xs truncate">
+                                {cell}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  entry.response.result !== null && (
+                    <div className="text-amber-300">
+                      Out [{entry.response.exec_count}]: {entry.response.result}
+                    </div>
+                  )
+                )}
+                {entry.response.rich_images && entry.response.rich_images.length > 0 && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {entry.response.rich_images.map((src, idx) => (
+                      <img
+                        key={idx}
+                        src={src}
+                        alt={`Plot ${idx + 1}`}
+                        className="max-w-full max-h-64 rounded border border-[#252B3B] bg-white"
+                      />
+                    ))}
                   </div>
                 )}
                 {entry.response.error && (

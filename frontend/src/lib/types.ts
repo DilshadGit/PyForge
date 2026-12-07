@@ -4,6 +4,13 @@ export interface HealthResponse {
   workspace: string | null;
 }
 
+export interface ToolHealthItem {
+  name: string;
+  available: boolean;
+  version: string | null;
+  hint: string;
+}
+
 export interface WorkspaceInfo {
   path: string;
   name: string;
@@ -338,6 +345,12 @@ export interface ScratchpadVar {
   repr: string;
 }
 
+export interface ScratchpadTableOutput {
+  columns: string[];
+  rows: string[][];
+  total_rows: number;
+}
+
 export interface ScratchpadExecResponse {
   exec_count: number;
   stdout: string;
@@ -346,6 +359,8 @@ export interface ScratchpadExecResponse {
   error: string | null;
   duration_ms: number;
   variables: ScratchpadVar[];
+  rich_table?: ScratchpadTableOutput | null;
+  rich_images?: string[];
 }
 
 export interface ScratchpadStatusResponse {
@@ -512,7 +527,17 @@ export type ProjectFrameworkId =
   | "flask"
   | "django"
   | "typer"
-  | "datascience";
+  | "datascience"
+  | "ml"
+  | "postgres-api";
+
+export interface StackPresetInfo {
+  id: string;
+  name: string;
+  category: string;
+  description: string;
+  packages: string[];
+}
 
 export interface ProjectTemplateInfo {
   id: ProjectFrameworkId;
@@ -584,6 +609,24 @@ export interface DbQueryResponse {
   columns: string[];
   rows: Array<Array<string | number | boolean | null>>;
   row_count: number;
+  error: string | null;
+}
+
+export interface DbConnectionInfo {
+  id: string;
+  name: string;
+  dsn_masked: string;
+  host: string;
+  port: number;
+  database: string;
+  username: string;
+  ssl_mode: string;
+  source: "saved" | "env" | "compose";
+}
+
+export interface DbPostgresTestResponse {
+  ok: boolean;
+  server_version: string | null;
   error: string | null;
 }
 

@@ -3,6 +3,8 @@ import type {
   AiExplainResponse,
   CatalogPackageInfo,
   CrashReportsResponse,
+  DbConnectionInfo,
+  DbPostgresTestResponse,
   DbQueryResponse,
   DbTableInfo,
   DebugActionKind,
@@ -56,6 +58,8 @@ import type {
   RunConfig,
   RunConfigsResponse,
   RunConfigUpsertRequest,
+  StackPresetInfo,
+  ToolHealthItem,
   RunMode,
   RunSessionInfo,
   ScratchpadExecResponse,
@@ -141,6 +145,8 @@ export function buildWsUrl(path: string): string {
 export const pyforgeApi = {
   health: () => request<HealthResponse>("/api/health"),
 
+  getToolsHealth: () => request<ToolHealthItem[]>("/api/health/tools"),
+
   openWorkspace: (path: string) =>
     request<WorkspaceInfo>("/api/workspace/open", {
       method: "POST",
@@ -197,6 +203,14 @@ export const pyforgeApi = {
   listEnvPackages: () => request<EnvPackagesResponse>("/api/envs/packages"),
 
   listEnvCatalog: () => request<CatalogPackageInfo[]>("/api/envs/catalog"),
+
+  listEnvPresets: () => request<StackPresetInfo[]>("/api/envs/presets"),
+
+  installEnvPreset: (preset_id: string) =>
+    request<EnvPackageInstallResponse>("/api/envs/presets/install", {
+      method: "POST",
+      body: JSON.stringify({ preset_id }),
+    }),
 
   installEnvPackage: (pkg: string) =>
     request<EnvPackageInstallResponse>("/api/envs/install", {
@@ -296,6 +310,43 @@ export const pyforgeApi = {
     request<DbQueryResponse>("/api/db/query", {
       method: "POST",
       body: JSON.stringify({ path, sql }),
+    }),
+
+  listDbConnections: () => request<DbConnectionInfo[]>("/api/db/connections"),
+
+  saveDbConnection: (name: string, dsn: string, ssl_mode = "prefer") =>
+    request<DbConnectionInfo>("/api/db/connections", {
+      method: "POST",
+      body: JSON.stringify({ name, dsn, ssl_mode }),
+    }),
+
+  deleteDbConnection: (connId: string) =>
+    request<{ deleted: boolean }>(`/api/db/connections/${encodeURIComponent(connId)}`, {
+      method: "DELETE",
+    }),
+
+  testPostgresConnection: (payload: { connection_id?: string; dsn?: string; ssl_mode?: string }) =>
+    request<DbPostgresTestResponse>("/api/db/postgres/test", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  listPostgresTables: (payload: { connection_id?: string; dsn?: string; ssl_mode?: string }) =>
+    request<DbTableInfo[]>("/api/db/postgres/tables", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  queryPostgres: (payload: {
+    connection_id?: string;
+    dsn?: string;
+    ssl_mode?: string;
+    sql: string;
+    allow_write?: boolean;
+  }) =>
+    request<DbQueryResponse>("/api/db/postgres/query", {
+      method: "POST",
+      body: JSON.stringify(payload),
     }),
 
   executeHttpTest: (payload: HttpTestRequest) =>

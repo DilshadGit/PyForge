@@ -29,6 +29,7 @@ import { CodeEditor, type EditorJumpTarget } from "./editor/CodeEditor";
 import { EditorBreadcrumbs } from "./editor/EditorBreadcrumbs";
 import { MarkdownPreview } from "./editor/MarkdownPreview";
 import { type BreakpointMeta, DebugPanel } from "./features/debug/DebugPanel";
+import { type BuiltinDocId, DocsBookModal } from "./features/docs/DocsBookModal";
 import { AiExplainModal } from "./features/diagnostics/AiExplainModal";
 import { EnvRibbon } from "./features/env-ribbon/EnvRibbon";
 import { PackagesPanel } from "./features/envs/PackagesPanel";
@@ -183,6 +184,8 @@ export function App() {
   const [workspaceModalOpen, setWorkspaceModalOpen] = useState(false);
   const [newProjectModalOpen, setNewProjectModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+  const [docsBookOpen, setDocsBookOpen] = useState(false);
+  const [docsBookInitial, setDocsBookInitial] = useState<BuiltinDocId>("pyforge-book");
   const [userSettings, setUserSettings] = useState<UserSettings>(DEFAULT_USER_SETTINGS);
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResponse | null>(null);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
@@ -2147,6 +2150,24 @@ export function App() {
         run: () => setSettingsModalOpen(true),
       },
       {
+        id: "help.book",
+        category: "Help",
+        label: "Open PyForge Engineering Book (PyForge.md)",
+        run: () => {
+          setDocsBookInitial("pyforge-book");
+          setDocsBookOpen(true);
+        },
+      },
+      {
+        id: "help.guide",
+        category: "Help",
+        label: "Open PyForge User Guide",
+        run: () => {
+          setDocsBookInitial("user-guide");
+          setDocsBookOpen(true);
+        },
+      },
+      {
         id: "debug.start",
         category: "Debug",
         label: "Start Debugging Active Python File",
@@ -2938,6 +2959,18 @@ export function App() {
           <div className="mt-auto">
             <button
               type="button"
+              title="PyForge Engineering Book & User Guide"
+              aria-label="PyForge Documentation"
+              onClick={() => {
+                setDocsBookInitial("pyforge-book");
+                setDocsBookOpen(true);
+              }}
+              className="p-2 rounded-md text-[#6F7B94] hover:text-amber-300 hover:bg-[#1C202C] transition-colors"
+            >
+              <BookOpen className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
               title="PyForge Settings (Ctrl+,)"
               aria-label="PyForge Settings"
               onClick={() => setSettingsModalOpen(true)}
@@ -3660,6 +3693,12 @@ export function App() {
         onUpdate={updateUserSettings}
         onSaveLspServers={handleSaveLspServers}
         onClose={() => setSettingsModalOpen(false)}
+      />
+
+      <DocsBookModal
+        isOpen={docsBookOpen}
+        initialDoc={docsBookInitial}
+        onClose={() => setDocsBookOpen(false)}
       />
 
       <RunConfigModal
