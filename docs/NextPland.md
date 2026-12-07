@@ -38,7 +38,7 @@
 1. [x] Bumped version to `1.7.0` across `backend/`, `frontend/`, and `src-tauri/` (`f803c50`), synced `uv.lock` & `Cargo.lock`.
 2. [x] Built `src-tauri/target/release/bundle/deb/PyForge_1.7.0_amd64.deb` (`33.88 MiB`).
 
-### Step 5 — Public Release (Only When You Decide to Publish `v1.7.0`)
-1. Merge `feat/v1.7-coverage-docker-quickfix` into `main`.
-2. Update `README.md`, `docs/install-pyforge.md`, and `docs/teachcloud-pyforge.html` for `v1.7.0`.
-3. Tag `v1.7.0` and push `main` + tag to `origin` to trigger GitHub Releases.
+### Step 5 — Public Release ✅
+1. [x] Merged `feat/v1.7-coverage-docker-quickfix` into `main`.
+2. [x] Updated `README.md`, `docs/install-pyforge.md`, and `docs/teachcloud-pyforge.html` for `v1.7.0`.
+3. [x] Tagged `v1.7.0` and pushed `main` + tag to `origin` to trigger GitHub Releases.
