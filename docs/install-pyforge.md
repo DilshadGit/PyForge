@@ -167,3 +167,11 @@ Or launch the Tauri desktop window in dev mode:
 ```bash
 pnpm --dir frontend tauri dev
 ```
+
+# Run one line directly
+```bash
+pnpm run dev
+
+# or
+./scripts/dev.sh
+```
