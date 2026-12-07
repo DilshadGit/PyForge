@@ -739,6 +739,50 @@ class DbQueryResponse(BaseModel):
     error: str | None = None
 
 
+class DbConnectionInfo(BaseModel):
+    id: str
+    name: str
+    dsn_masked: str
+    host: str = "localhost"
+    port: int = 5432
+    database: str = "postgres"
+    username: str = "postgres"
+    ssl_mode: str = "prefer"
+    source: Literal["saved", "env", "compose"] = "saved"
+
+
+class DbConnectionCreateRequest(BaseModel):
+    name: str = Field(..., min_length=1, max_length=120)
+    dsn: str = Field(..., min_length=1, max_length=2000)
+    ssl_mode: str = Field(default="prefer", max_length=32)
+
+
+class DbPostgresTestRequest(BaseModel):
+    connection_id: str | None = None
+    dsn: str | None = Field(default=None, max_length=2000)
+    ssl_mode: str = Field(default="prefer", max_length=32)
+
+
+class DbPostgresTestResponse(BaseModel):
+    ok: bool
+    server_version: str | None = None
+    error: str | None = None
+
+
+class DbPostgresTablesRequest(BaseModel):
+    connection_id: str | None = None
+    dsn: str | None = Field(default=None, max_length=2000)
+    ssl_mode: str = Field(default="prefer", max_length=32)
+
+
+class DbPostgresQueryRequest(BaseModel):
+    connection_id: str | None = None
+    dsn: str | None = Field(default=None, max_length=2000)
+    ssl_mode: str = Field(default="prefer", max_length=32)
+    sql: str = Field(..., min_length=1, max_length=8000)
+    allow_write: bool = False
+
+
 class HttpTestRequest(BaseModel):
     method: Literal["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] = "GET"
     url: str = Field(..., min_length=1, max_length=4000)

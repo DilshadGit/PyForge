@@ -587,6 +587,24 @@ export interface DbQueryResponse {
   error: string | null;
 }
 
+export interface DbConnectionInfo {
+  id: string;
+  name: string;
+  dsn_masked: string;
+  host: string;
+  port: number;
+  database: string;
+  username: string;
+  ssl_mode: string;
+  source: "saved" | "env" | "compose";
+}
+
+export interface DbPostgresTestResponse {
+  ok: boolean;
+  server_version: string | null;
+  error: string | null;
+}
+
 export interface HttpTestRequest {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
   url: string;

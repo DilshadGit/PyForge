@@ -3,6 +3,8 @@ import type {
   AiExplainResponse,
   CatalogPackageInfo,
   CrashReportsResponse,
+  DbConnectionInfo,
+  DbPostgresTestResponse,
   DbQueryResponse,
   DbTableInfo,
   DebugActionKind,
@@ -296,6 +298,43 @@ export const pyforgeApi = {
     request<DbQueryResponse>("/api/db/query", {
       method: "POST",
       body: JSON.stringify({ path, sql }),
+    }),
+
+  listDbConnections: () => request<DbConnectionInfo[]>("/api/db/connections"),
+
+  saveDbConnection: (name: string, dsn: string, ssl_mode = "prefer") =>
+    request<DbConnectionInfo>("/api/db/connections", {
+      method: "POST",
+      body: JSON.stringify({ name, dsn, ssl_mode }),
+    }),
+
+  deleteDbConnection: (connId: string) =>
+    request<{ deleted: boolean }>(`/api/db/connections/${encodeURIComponent(connId)}`, {
+      method: "DELETE",
+    }),
+
+  testPostgresConnection: (payload: { connection_id?: string; dsn?: string; ssl_mode?: string }) =>
+    request<DbPostgresTestResponse>("/api/db/postgres/test", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  listPostgresTables: (payload: { connection_id?: string; dsn?: string; ssl_mode?: string }) =>
+    request<DbTableInfo[]>("/api/db/postgres/tables", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  queryPostgres: (payload: {
+    connection_id?: string;
+    dsn?: string;
+    ssl_mode?: string;
+    sql: string;
+    allow_write?: boolean;
+  }) =>
+    request<DbQueryResponse>("/api/db/postgres/query", {
+      method: "POST",
+      body: JSON.stringify(payload),
     }),
 
   executeHttpTest: (payload: HttpTestRequest) =>

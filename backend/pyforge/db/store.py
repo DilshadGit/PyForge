@@ -121,6 +121,14 @@ class StateStore:
                     token TEXT NOT NULL,
                     updated_at REAL NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS db_connections (
+                    id TEXT PRIMARY KEY,
+                    workspace_path TEXT NOT NULL,
+                    name TEXT NOT NULL,
+                    dsn TEXT NOT NULL,
+                    ssl_mode TEXT NOT NULL,
+                    updated_at REAL NOT NULL
+                );
                 """
             )
 
@@ -378,4 +386,72 @@ class StateStore:
     def delete_git_account(self, provider: str) -> bool:
         with self._connect() as conn:
             cur = conn.execute("DELETE FROM git_accounts WHERE provider = ?", (provider,))
+            return cur.rowcount > 0
+
+    def list_db_connections(self, workspace_path: Path) -> list[dict[str, str]]:
+        key = str(workspace_path.resolve())
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT id, name, dsn, ssl_mode FROM db_connections "
+                "WHERE workspace_path = ? ORDER BY updated_at DESC",
+                (key,),
+            ).fetchall()
+        return [
+            {
+                "id": str(r["id"]),
+                "name": str(r["name"]),
+                "dsn": str(r["dsn"]),
+                "ssl_mode": str(r["ssl_mode"]),
+            }
+            for r in rows
+        ]
+
+    def upsert_db_connection(
+        self,
+        workspace_path: Path,
+        conn_id: str,
+        name: str,
+        dsn: str,
+        ssl_mode: str,
+    ) -> None:
+        key = str(workspace_path.resolve())
+        now = datetime.now(UTC).timestamp()
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO db_connections(id, workspace_path, name, dsn, ssl_mode, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    name = excluded.name,
+                    dsn = excluded.dsn,
+                    ssl_mode = excluded.ssl_mode,
+                    updated_at = excluded.updated_at
+                """,
+                (conn_id, key, name, dsn, ssl_mode, now),
+            )
+
+    def get_db_connection(self, workspace_path: Path, conn_id: str) -> dict[str, str] | None:
+        key = str(workspace_path.resolve())
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT id, name, dsn, ssl_mode FROM db_connections "
+                "WHERE workspace_path = ? AND id = ?",
+                (key, conn_id),
+            ).fetchone()
+        if not row:
+            return None
+        return {
+            "id": str(row["id"]),
+            "name": str(row["name"]),
+            "dsn": str(row["dsn"]),
+            "ssl_mode": str(row["ssl_mode"]),
+        }
+
+    def delete_db_connection(self, workspace_path: Path, conn_id: str) -> bool:
+        key = str(workspace_path.resolve())
+        with self._connect() as conn:
+            cur = conn.execute(
+                "DELETE FROM db_connections WHERE workspace_path = ? AND id = ?",
+                (key, conn_id),
+            )
             return cur.rowcount > 0
