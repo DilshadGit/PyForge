@@ -79,54 +79,57 @@ const ruffDiagnosticsField = StateField.define<{
 });
 
 function createRuffHoverTooltip(onQuickFix?: () => void) {
-  return hoverTooltip((view, pos) => {
-    const { items } = view.state.field(ruffDiagnosticsField);
-    const matching = items.filter((item) => pos >= item.from && pos <= item.to);
-    if (matching.length === 0) return null;
+  return hoverTooltip(
+    (view, pos) => {
+      const { items } = view.state.field(ruffDiagnosticsField);
+      const matching = items.filter((item) => pos >= item.from && pos <= item.to);
+      if (matching.length === 0) return null;
 
-    return {
-      pos: matching[0].from,
-      end: matching[0].to,
-      above: true,
-      create() {
-        const dom = document.createElement("div");
-        dom.className = "cm-forge-diag-tooltip";
-        for (const { diag } of matching) {
-          const row = document.createElement("div");
-          row.className = "cm-forge-diag-row";
+      return {
+        pos: matching[0].from,
+        end: matching[0].to,
+        above: true,
+        create() {
+          const dom = document.createElement("div");
+          dom.className = "cm-forge-diag-tooltip";
+          for (const { diag } of matching) {
+            const row = document.createElement("div");
+            row.className = "cm-forge-diag-row";
 
-          const badge = document.createElement("span");
-          badge.className =
-            diag.severity === "error" ? "cm-forge-diag-badge-err" : "cm-forge-diag-badge-warn";
-          badge.textContent = diag.code;
+            const badge = document.createElement("span");
+            badge.className =
+              diag.severity === "error" ? "cm-forge-diag-badge-err" : "cm-forge-diag-badge-warn";
+            badge.textContent = diag.code;
 
-          const msg = document.createElement("span");
-          msg.textContent = diag.message;
+            const msg = document.createElement("span");
+            msg.textContent = diag.message;
 
-          row.appendChild(badge);
-          row.appendChild(msg);
+            row.appendChild(badge);
+            row.appendChild(msg);
 
-          if (diag.fixable && onQuickFix) {
-            const fixBtn = document.createElement("button");
-            fixBtn.type = "button";
-            fixBtn.textContent = "💡 Quick Fix";
-            fixBtn.style.marginLeft = "8px";
-            fixBtn.style.padding = "1px 6px";
-            fixBtn.style.borderRadius = "4px";
-            fixBtn.style.background = "rgba(245, 158, 11, 0.2)";
-            fixBtn.style.color = "#FCD34D";
-            fixBtn.style.fontSize = "10px";
-            fixBtn.style.cursor = "pointer";
-            fixBtn.onclick = () => onQuickFix();
-            row.appendChild(fixBtn);
+            if (diag.fixable && onQuickFix) {
+              const fixBtn = document.createElement("button");
+              fixBtn.type = "button";
+              fixBtn.textContent = "💡 Quick Fix";
+              fixBtn.style.marginLeft = "8px";
+              fixBtn.style.padding = "1px 6px";
+              fixBtn.style.borderRadius = "4px";
+              fixBtn.style.background = "rgba(245, 158, 11, 0.2)";
+              fixBtn.style.color = "#FCD34D";
+              fixBtn.style.fontSize = "10px";
+              fixBtn.style.cursor = "pointer";
+              fixBtn.onclick = () => onQuickFix();
+              row.appendChild(fixBtn);
+            }
+
+            dom.appendChild(row);
           }
-
-          dom.appendChild(row);
-        }
-        return { dom };
-      },
-    };
-  });
+          return { dom };
+        },
+      };
+    },
+    { hideOnChange: true },
+  );
 }
 
 export function createRuffDiagnosticsExtension(onQuickFix?: () => void): Extension {

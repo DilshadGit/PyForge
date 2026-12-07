@@ -40,3 +40,31 @@ def test_docker_status_and_validation(tmp_path: Path) -> None:
 
         bad_compose = client.post("/api/docker/compose/invalid", headers=headers)
         assert bad_compose.status_code == 400
+
+
+def test_docker_missing_cli_and_missing_compose(tmp_path: Path, monkeypatch) -> None:
+    ws = tmp_path / "plain_ws"
+    ws.mkdir()
+    headers = {"Authorization": "Bearer v17-tok"}
+    monkeypatch.setattr("shutil.which", lambda _name: None)
+
+    with _make_client(tmp_path) as client:
+        assert (
+            client.post(
+                "/api/workspace/open",
+                json={"path": str(ws)},
+                headers=headers,
+            ).status_code
+            == 200
+        )
+
+        st = client.get("/api/docker/status", headers=headers)
+        assert st.status_code == 200
+        body = st.json()
+        assert body["available"] is False
+        assert body["has_compose"] is False
+        assert "not installed" in (body["error"] or "").lower()
+
+        comp = client.post("/api/docker/compose/up", headers=headers)
+        assert comp.status_code == 200
+        assert comp.json()["ok"] is False

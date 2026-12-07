@@ -1044,37 +1044,43 @@ export function App() {
     }
   }, [activeTab, notify]);
 
-  const handleFixActive = useCallback(async () => {
-    if (!activeTab || !isPythonPath(activeTab.path) || fixingRuff) return;
-    setFixingRuff(true);
-    try {
-      const res = await pyforgeApi.ruffFix(activeTab.path, activeTab.content);
-      if (!res.available) {
-        notify("Ruff is not available in the backend environment", true);
-        return;
+  const handleFixActive = useCallback(
+    async (explicitPath?: string) => {
+      const targetTab = explicitPath
+        ? (tabs.find((t) => t.path === explicitPath) ?? null)
+        : activeTab;
+      if (!targetTab || !isPythonPath(targetTab.path) || fixingRuff) return;
+      setFixingRuff(true);
+      try {
+        const res = await pyforgeApi.ruffFix(targetTab.path, targetTab.content);
+        if (!res.available) {
+          notify("Ruff is not available in the backend environment", true);
+          return;
+        }
+        setDiagnosticsByPath((prev) => ({ ...prev, [targetTab.path]: res.diagnostics }));
+        if (res.changed) {
+          setTabs((prev) =>
+            prev.map((tab) =>
+              tab.path === targetTab.path ? { ...tab, content: res.content } : tab,
+            ),
+          );
+          const remaining = res.diagnostics.length;
+          notify(
+            remaining === 0
+              ? `Fixed ${targetTab.name} with Ruff`
+              : `Applied Ruff fixes to ${targetTab.name} (${remaining} remaining)`,
+          );
+        } else {
+          notify(`No auto-fixable Ruff issues in ${targetTab.name}`);
+        }
+      } catch (err) {
+        notify(err instanceof Error ? err.message : "Ruff auto-fix failed", true);
+      } finally {
+        setFixingRuff(false);
       }
-      setDiagnosticsByPath((prev) => ({ ...prev, [activeTab.path]: res.diagnostics }));
-      if (res.changed) {
-        setTabs((prev) =>
-          prev.map((tab) =>
-            tab.path === activeTab.path ? { ...tab, content: res.content } : tab,
-          ),
-        );
-        const remaining = res.diagnostics.length;
-        notify(
-          remaining === 0
-            ? `Fixed ${activeTab.name} with Ruff`
-            : `Applied Ruff fixes to ${activeTab.name} (${remaining} remaining)`,
-        );
-      } else {
-        notify(`No auto-fixable Ruff issues in ${activeTab.name}`);
-      }
-    } catch (err) {
-      notify(err instanceof Error ? err.message : "Ruff auto-fix failed", true);
-    } finally {
-      setFixingRuff(false);
-    }
-  }, [activeTab, fixingRuff, notify]);
+    },
+    [tabs, activeTab, fixingRuff, notify],
+  );
 
   const handleSave = useCallback(
     async (explicitPath?: string, options?: { skipFormat?: boolean }): Promise<boolean> => {
@@ -3176,7 +3182,7 @@ export function App() {
                         onFindReferences={(line, col) => void handleFindReferences(line, col)}
                         onRenameSymbol={(line, col, hint) => void handleOpenRenameSymbol(line, col, hint)}
                         onRunSelectionOrCell={(code, label) => void handleScratchpadExec(code, label)}
-                        onQuickFix={() => void handleFixActive()}
+                        onQuickFix={() => void handleFixActive(primaryTab.path)}
                         onChange={(next) => handleContentChangeForPath(primaryTab.path, next)}
                         onSave={() => void handleSave(primaryTab.path)}
                         onRun={() => {
@@ -3327,7 +3333,7 @@ export function App() {
                         void handleOpenRenameSymbol(line, col, hint)
                       }
                       onRunSelectionOrCell={(code, label) => void handleScratchpadExec(code, label)}
-                      onQuickFix={() => void handleFixActive()}
+                      onQuickFix={() => void handleFixActive(secondaryTab.path)}
                       onChange={(next) => handleContentChangeForPath(secondaryTab.path, next)}
                       onSave={() => void handleSave(secondaryTab.path)}
                       onRun={() => {
