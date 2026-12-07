@@ -141,6 +141,14 @@ Before starting development, choose between these two proven desktop architectur
 | **Nuitka** or **PyInstaller** *(or embedded Python standalone build)* | Bundling the Python backend | Packages PyForge's Python backend as a self-contained sidecar so end users don't have to install backend dependencies manually. |
 | **Tauri Bundler + GitHub Actions** | Cross-platform installers & CI | Automates building `.AppImage`/`.deb` (Linux), `.msi` (Windows), and `.dmg` (macOS) on every release. |
 
+### F. Planned Additions for `v1.9.0` (SQL, PostgreSQL, DevOps & ML Stacks)
+| Technology | Purpose | Why Choose It |
+| :--- | :--- | :--- |
+| **`@codemirror/lang-sql`** | `.sql` syntax highlighting & dialect support | Official CodeMirror 6 SQL mode supporting PostgreSQL and SQLite dialects cleanly without heavy parser overhead. |
+| **`@codemirror/legacy-modes` (Shell, Dockerfile, INI)** | `.sh`/`.bash`/`.env*`, `Dockerfile`/`Containerfile`, `.ini`/`.cfg`/`.conf` highlighting | Lightweight StreamLanguage modes already included in `@codemirror/legacy-modes` with zero extra bundle bloat. |
+| **`psycopg[binary]` (v3)** | PostgreSQL database viewer driver | Modern, fast sync/async Python PostgreSQL driver; installed on demand or in `.venv` so the core desktop installer stays ~34 MB. |
+| **Curated `.venv` Stack Presets** | 1-click ML, DB, DevOps & Web package bundles | Installs heavy ecosystems (`torch`, `scikit-learn`, `pandas`, `matplotlib`, `sqlalchemy`, `alembic`, `ansible`, `boto3`, `playwright`) per-project in `.venv` instead of bundling them into PyForge itself. |
+
 ---
 
 ## 6. Key Engineering Advice Before You Write Line 1

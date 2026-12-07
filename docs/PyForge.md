@@ -111,7 +111,7 @@ sequenceDiagram
     Sidecar-->>Rust: Ready on http://127.0.0.1:P/api/health
     Rust->>UI: Open window + inject window.__PYFORGE_BRIDGE__ = { baseUrl, token }
     UI->>Sidecar: GET /api/health (Bearer T)
-    Sidecar-->>UI: { status: "ok", version: "1.7.0" }
+    Sidecar-->>UI: { status: "ok", version: "1.8.0" }
     UI->>Sidecar: GET /api/settings, /api/git/accounts, /api/workspace/recent
 ```
 
@@ -154,8 +154,8 @@ flowchart TD
     V14 --> V15["v1.5.0: Docs & AI Navigation\nMarkdown Live Preview, Breadcrumbs, Ctrl+G,\nWorkspace Ruff Fix, AI Traceback Explainer"]
     V15 --> V16["v1.6.0: Python + Web & DB Workflows\nSQLite Database Viewer, HTTP API Tester,\nPytest Coverage View"]
     V16 --> V17["v1.7.0: Coverage, Docker & UX Polish\nCoverage Gutter, Docker/Compose Panel, Ruff Quick-Fix,\nFile Menu, 4-Space Tab, Resizable Drawer, pnpm dev"]
-    V17 --> V18["v1.8.0 (In Progress): GitHub & GitLab Accounts\nPAT Login, Provider Icons, GIT_ASKPASS Push/Pull,\nAuto-Push, Create Remote Repo"]
-    V18 --> V19["v1.9.0 (Planned): SQL, Postgres, DevOps & ML\nSQL & Dockerfile Highlighting, PostgreSQL Viewer,\nCurated ML / DevOps / DB Stack Presets"]
+    V17 --> V18["v1.8.0: GitHub & GitLab Accounts\nPAT Login, Provider Icons, GIT_ASKPASS Push/Pull,\nAuto-Push, Create Remote Repo"]
+    V18 --> V19["v1.9.0 (Planned): SQL, Postgres, DevOps & ML\nSQL/Shell/Dockerfile Modes, PostgreSQL Viewer,\nML/DevOps/DB Presets, Lab Plots, Tools Health Check"]
 ```
 
 ---
@@ -232,7 +232,7 @@ flowchart TD
    - Added SQLite Database Viewer (`DatabasePanel.tsx`), HTTP API Tester (`HttpTesterPanel.tsx`), and Pytest Line Coverage view.
 10. **`v1.7.0` — Coverage Gutter, Docker, Inline Quick-Fix & UX Polish:**
     - Added Editor Coverage Gutter Highlights (`coverageGutter.ts`), Docker/Compose Panel (`DockerPanel.tsx`), Inline Ruff `💡 Quick Fix` hover button, top-bar `File` dropdown, Explorer right-click menu, 4-space Python `Tab` indentation, Auto-Save cursor preservation, resizable bottom drawer, dark `<select>` fix, and single-command `pnpm dev`.
-11. **`v1.8.0` *(In Progress)* — GitHub & GitLab Account Linking:**
+11. **`v1.8.0` — GitHub & GitLab Account Linking:**
     - Added `GitAccountsService` (`git_accounts_service.py`), `GitAccountsModal.tsx`, `GitProviderIcon.tsx`, `GIT_ASKPASS` HTTPS push/pull, remote repo creation, and **Auto-push** (`Commit & Push`).
 
 ---
@@ -258,7 +258,7 @@ Instead of embedding personal tokens into `.git/config` remote URLs (which risks
 
 1. **Keep the Core Installer Small (~34 MB):** Never bundle `torch`, `postgresql`, or `node` inside the `.deb`/`.msi`/`.dmg`. Install project dependencies on demand into `.venv`.
 2. **`v1.9.0` Roadmap Highlights:**
-   - **SQL & Shell/Dockerfile Highlighting:** Add `@codemirror/lang-sql` for `.sql` files and Shell/Dockerfile syntax modes.
-   - **PostgreSQL Viewer:** Extend `DatabasePanel.tsx` with a `postgresql://` connection tab alongside SQLite.
-   - **Curated ML / DevOps / DB Stack Presets:** Add 1-click `.venv` stack installs in `NewProjectModal.tsx` and `PackagesPanel.tsx`.
-   - **Lab Rich Output & Tools Health Check:** Render `pandas.DataFrame` tables and `matplotlib` plots in the Scratchpad, and add a system tools check (`git`, `ruff`, `basedpyright`, `pytest`, `docker`, `node`) in Settings.
+   - **SQL, Shell, Dockerfile & Config Highlighting:** Add `@codemirror/lang-sql` (`.sql` PostgreSQL/SQLite dialects) plus `@codemirror/legacy-modes` for Shell (`.sh`, `.bash`, `.env*`), `Dockerfile` / `Containerfile`, and `.ini`/`.cfg`/`.conf`.
+   - **PostgreSQL Viewer & Auto-Discovery:** Extend `DatabasePanel.tsx` with `postgresql://` connection profiles (`psycopg[binary]`), 1-click `.env` / `docker-compose.yml` `DATABASE_URL` discovery, and CSV/JSON query export alongside SQLite.
+   - **Curated ML, DevOps, DB & Web Stack Presets:** Add 1-click `.venv` stack bundle installs in `NewProjectModal.tsx` and `PackagesPanel.tsx` (`numpy`/`pandas`/`scikit-learn`/`torch`, `sqlalchemy`/`alembic`/`psycopg[binary]`, `ansible`/`boto3`/`paramiko`, `fastapi`/`jinja2`/`playwright`).
+   - **Lab Rich Output, `.env` Secret Safety & Tools Health Check:** Render `pandas.DataFrame` tables and `matplotlib` plots in the Scratchpad, mask secrets in `.env` files with a pre-commit guard, and add a system tools check (`git`, `uv`, `ruff`, `basedpyright`, `pytest`, `debugpy`, `rg`, `docker`, `psql`, `ollama`) in Settings.

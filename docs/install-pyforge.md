@@ -87,7 +87,19 @@ Generated installers are placed in `src-tauri/target/release/bundle/`:
 - **macOS:** `dmg/PyForge_*.dmg` and `macos/PyForge.app`
 
 ### Updating Your Local Installed Build (After Branch Changes)
-Whenever you add backend or frontend changes on a local branch, rebuild and upgrade the installed `.deb` in place (no need to uninstall first — your **Programming** menu entry and Desktop shortcut stay intact):
+Whenever you add backend or frontend changes on a local branch, you can automatically remove any old installed `py-forge` package, rebuild, and install the latest version from `src-tauri/tauri.conf.json` in one command (no hardcoded version needed):
+
+```bash
+# Automatically build, remove old installed version, and install the latest .deb
+./scripts/reinstall-desktop.sh
+
+# Or if you already built the .deb and only want to replace the old installed version:
+./scripts/reinstall-desktop.sh --no-build
+```
+
+*(When bumping to a new release version, run `./scripts/bump-version.sh <new-version>` — for example `./scripts/bump-version.sh 1.9.0` — to automatically update `backend/`, `frontend/`, `src-tauri/`, and `docs/install-pyforge.md` together.)*
+
+If you prefer running the steps manually:
 
 1. Close any running PyForge desktop window.
 2. Rebuild the sidecar + `.deb` from the PyForge root directory:
@@ -103,16 +115,39 @@ Whenever you add backend or frontend changes on a local branch, rebuild and upgr
    ```bash
    sudo dpkg -i ./src-tauri/target/release/bundle/deb/PyForge_1.8.0_amd64.deb
    ```
-   Or run the one-line rebuild & upgrade command (replace `1.5.0` with your current version in `src-tauri/tauri.conf.json`):
+   Or run the one-line rebuild & upgrade command (replace `1.8.0` with your current version in `src-tauri/tauri.conf.json`):
    ```bash
-   ./scripts/build-sidecar.sh && ./frontend/node_modules/.bin/tauri build --bundles deb --config src-tauri/tauri.bundle.conf.json -c '{"bundle":{"createUpdaterArtifacts":false}}' && sudo dpkg -i src-tauri/target/release/bundle/deb/PyForge_1.5.0_amd64.deb
+   ./scripts/build-sidecar.sh && ./frontend/node_modules/.bin/tauri build --bundles deb --config src-tauri/tauri.bundle.conf.json -c '{"bundle":{"createUpdaterArtifacts":false}}' && sudo dpkg -i src-tauri/target/release/bundle/deb/PyForge_1.8.0_amd64.deb
    ```
 
-   Or
-   cd PyForge 
+   Or using `apt` from the `PyForge` root directory:
+   ```bash
    sudo apt install ./src-tauri/target/release/bundle/deb/PyForge_1.8.0_amd64.deb
-   
+   ```
+
    Make sure any running PyForge window/backend is closed before launching **PyForge** from **Menu → Programming → PyForge** so the new version loads cleanly.
+
+### Reinstalling or Downgrading to an Older Version
+If you need to roll back or reinstall an older version (for example `1.7.0` instead of `1.8.0`), close any running PyForge window first and run:
+
+```bash
+# Option A: Reinstall / downgrade from an older local or downloaded .deb file
+sudo apt install --allow-downgrades ./src-tauri/target/release/bundle/deb/PyForge_1.7.0_amd64.deb
+
+# (Or using dpkg directly:)
+sudo dpkg -i --force-downgrade ./src-tauri/target/release/bundle/deb/PyForge_1.7.0_amd64.deb
+```
+
+If you no longer have the old `.deb` locally, either download it from [GitHub Releases](https://github.com/DilshadGit/PyForge/releases) or rebuild that tag from Git:
+
+```bash
+git checkout v1.7.0
+./scripts/build-desktop.sh
+sudo apt install --allow-downgrades ./src-tauri/target/release/bundle/deb/PyForge_1.7.0_amd64.deb
+git checkout main
+```
+
+*(On **Windows**, **macOS**, or **Linux AppImage**, download the desired older release from `https://github.com/DilshadGit/PyForge/releases/tag/v1.7.0` and run/install it directly.)*
 
 ---
 

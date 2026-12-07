@@ -437,3 +437,13 @@ Managed with **`cargo`** (`edition = "2021"`, `rust-version = "1.77.2"`).
   - Added `createRuffDiagnosticsExtension(onQuickFix)` rendering a `💡 Quick Fix` button inside hover tooltips for fixable Ruff issues.
 - **Docker / Compose Panel (`services/docker_service.py`, `api/docker_api.py`, `main.py`, `features/docker/DockerPanel.tsx`, `BottomDrawer.tsx`, `tests/test_v17_features.py`):**
   - Added `GET /api/docker/status`, `POST /api/docker/container/{id}/{action}`, and `POST /api/docker/compose/{action}` with `DockerPanel.tsx` in the **Docker** bottom drawer tab.
+
+### Chapter 44: GitHub & GitLab Account Linking, Auto-Push & `v1.8.0` Release (`feat/git-accounts-github-gitlab`)
+*Goal: Authenticate HTTPS Git operations with GitHub and GitLab PATs without leaking tokens into `.git/config`, create remote repositories directly from PyForge, and ship `v1.8.0`.*
+- **Backend (`db/store.py`, `services/git_accounts_service.py`, `services/git_service.py`, `api/git.py`, `schemas.py`, `tests/test_git_accounts.py`):**
+  - Added the `git_accounts` SQLite table in `StateStore` storing provider (`github` / `gitlab`), host, username, and Personal Access Token.
+  - Built `GitAccountsService` to verify PATs against GitHub/GitLab REST APIs, create remote repositories (`POST /api/git/accounts/create-repo`) and link `origin`, and generate short-lived `0700` `GIT_ASKPASS` helper scripts in `askpass_env()` for `git pull` / `git push` (deleted in a `finally` block).
+- **Frontend (`features/git/GitAccountsModal.tsx`, `features/git/GitProviderIcon.tsx`, `features/git/GitPanel.tsx`, `App.tsx`):**
+  - Added **GitHub** and **GitLab** provider icons, the **Git Accounts** modal for PAT linking and remote repo creation, and **Auto-push** (`Commit & Push`) in `GitPanel.tsx`.
+- **Release (`v1.8.0`):**
+  - Aligned `backend/`, `frontend/`, and `src-tauri/` to `1.8.0`, updated `README.md`, `docs/install-pyforge.md`, `docs/teachcloud-pyforge.html`, `docs/PyForge.md`, and `docs/roadmap.md`, and tagged `v1.8.0`.

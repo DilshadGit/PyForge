@@ -54,8 +54,8 @@ pnpm --dir frontend tauri build
 ```
 
 Generated installers appear under:
-- `src-tauri/target/release/bundle/deb/PyForge_0.9.0_amd64.deb`
-- `src-tauri/target/release/bundle/appimage/PyForge_0.9.0_amd64.AppImage`
+- `src-tauri/target/release/bundle/deb/PyForge_1.8.0_amd64.deb`
+- `src-tauri/target/release/bundle/appimage/PyForge_1.8.0_amd64.AppImage`
 
 ### Bundling a Standalone Python Backend Sidecar
 For distributing PyForge to machines without `uv` or a local Python environment, use the automated build scripts:

@@ -230,21 +230,20 @@ A numbered, chronological index of every milestone and feature built in **PyForg
     - **Contents:** Added top-bar **File** dropdown (`App.tsx`) and Explorer right-click context menu (`FileExplorer.tsx`), configured 4-space Python indentation + `indentWithTab` + cursor preservation (`CodeEditor.tsx`), skipped `ruff format` during background Auto-Save, added drag-to-resize handle + Maximize/Restore button (`BottomDrawer.tsx`), added single-command `pnpm dev` (`package.json`, `scripts/dev.sh`), forced dark `color-scheme` on `<select>` controls (`index.css`, `App.tsx`), and fixed missing `Container` icon import in `BottomDrawer.tsx`.
 
 46. **GitHub & GitLab Account Linking, Auto-Push & Remote Repo Creation (`v1.8.0`)**
-    - **Branch:** `feat/git-accounts-github-gitlab` (`5cf0948`)
+    - **Branch:** `feat/git-accounts-github-gitlab` (merged to `main` at `77e0182`)
     - **Contents:** Added `git_accounts` table in `StateStore` (`store.py`), `GitAccountsService` (`git_accounts_service.py`) with PAT verification against GitHub/GitLab APIs, remote repo creation (`POST /api/git/accounts/create-repo`), and short-lived `GIT_ASKPASS` env injection for `git pull` / `git push`; added `GitAccountsModal.tsx`, `GitProviderIcon.tsx`, and **Auto-push** (`Commit & Push`) in `GitPanel.tsx` + `test_git_accounts.py`.
+
+47. **`v1.8.0` Release Preparation & Documentation Sync (`v1.8.0`)**
+    - **Commit:** `ceb444e` (`tag: v1.8.0` on `main`)
+    - **Contents:** Bumped versions to `1.8.0` across `backend/`, `frontend/`, and `src-tauri/`, updated `README.md`, `docs/install-pyforge.md`, `docs/teachcloud-pyforge.html`, `docs/PyForge.md`, `docs/roadmap.md`, and `docs/building-pyforge.md`, and verified all 40 backend tests + 17 frontend tests.
 
 ---
 
-## Where We Stopped (`v1.6.0` Public · `v1.7.0` Private Local)
+## Where We Stopped (`v1.8.0` Released · `v1.9.0` Planned)
 
-- **Public `main` (`v1.6.0`):**
-  - [x] `DilshadGit/PyForge` is **Public** with `SECURITY.md`, `teachcloud.dev/pyforge` download links, and working CI/Release workflows (`pnpm@12.23.0`).
-  - [x] **`PyForge v1.6.0` Release** is published on GitHub Releases (Linux, Windows, macOS + `latest.json`).
-  - [x] Created ready-to-deploy landing page at `docs/teachcloud-pyforge.html` for `https://teachcloud.dev/pyforge`.
-- **Private Local Branch (`v1.7.0` — `feat/v1.7-coverage-docker-quickfix`):**
-  - [x] **Coverage Gutter Highlights** (`coverageGutter.ts`, `coverageGutter.test.ts`, primary & split-pane support)
-  - [x] **Docker / Compose Panel** (`DockerPanel.tsx`, `/api/docker/*`, edge-case tests in `test_v17_features.py`)
-  - [x] **Inline Quick-Fix Lightbulb** (`ruffDiagnostics.ts` with `hideOnChange`, pane-specific `handleFixActive`)
-  - [x] Bumped local version to `1.7.0` (`f803c50`) and built `PyForge_1.7.0_amd64.deb` (`33.88 MiB`).
-- **Next Steps:**
-  - See [docs/roadmap.md](roadmap.md) (`Active Release Checklist`) for the remaining `v1.8.0` manual test and release steps.
+- **Public `main` (`v1.8.0`):**
+  - [x] `DilshadGit/PyForge` is **Public** with `SECURITY.md`, `teachcloud.dev/pyforge` download links, and working CI/Release workflows.
+  - [x] **`PyForge v1.8.0` Release** is tagged on `main` (`ceb444e`) with GitHub & GitLab PAT account linking, `GIT_ASKPASS` push/pull, remote repo creation, and Auto-push (`Commit & Push`).
+  - [x] Verified full test & lint suite: `40/40` backend `pytest` tests, `ruff check`, `tsc -b --noEmit`, and `17/17` frontend `vitest` tests passing.
+- **Next Steps (`v1.9.0` — SQL, PostgreSQL, DevOps, Web & ML Stacks):**
+  - See [docs/roadmap.md](roadmap.md) (`9. Ninth — SQL, PostgreSQL, DevOps, Web & ML Stacks (v1.9.0)` and `Active Release Checklist (v1.9.0 Next)`) for the full `v1.9.0` plan.

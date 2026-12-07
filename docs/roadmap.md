@@ -1,6 +1,6 @@
 # PyForge — Vision, Starting Idea, and Zero-to-Finish Roadmap
 
-> **Status:** Active Development — Phases 0–7 Core Complete (`v0.9` Extensible Beta)  
+> **Status:** `v1.8.0` Released — Phases 0–8 + `v1.1`–`v1.8` Complete · `v1.9.0` Planned  
 > **Project:** PyForge — An original, Python-first Code Editor & IDE (MIT License)  
 > **Architecture Blueprint:** [`architecture.md`](./architecture.md) · **Tech Stack:** [`tech-stack.md`](./tech-stack.md)
 
@@ -189,16 +189,24 @@ Building an IDE from scratch can become overwhelming if you try to build every f
    - [x] **Automatic HTTPS `GIT_ASKPASS` Pull/Push & Auto-Push on Commit** (`GitPanel.tsx`, `git_service.py`).
    - [x] **Create Remote Repo & Link Origin** (GitHub & GitLab REST APIs).
    - [x] **GitHub & GitLab Provider Icons** (`GitProviderIcon.tsx` in Source Control & Accounts Modal).
-9. **Ninth — SQL, PostgreSQL, DevOps & ML Stacks (`v1.9.0` 📋 Planned):**
-   - [ ] **SQL & Shell/Dockerfile Highlighting** (`@codemirror/lang-sql` for `.sql` + Shell/Dockerfile modes in `CodeEditor.tsx`).
-   - [ ] **PostgreSQL Database Viewer** (`DatabasePanel.tsx` connection form for `postgresql://` alongside built-in SQLite).
-   - [ ] **Curated DevOps, ML & Database Stack Presets** (`NewProjectModal.tsx` & `PackagesPanel.tsx` on-demand `.venv` installs for ML, DevOps, SQLAlchemy/Postgres, and Web JS/HTML/CSS).
+9. **Ninth — SQL, PostgreSQL, DevOps, Web & ML Stacks (`v1.9.0` 📋 Planned):**
+   - [ ] **SQL, Shell, Dockerfile & Config Highlighting (`CodeEditor.tsx`):** Add `@codemirror/lang-sql` (`.sql`, PostgreSQL & SQLite dialects), `@codemirror/legacy-modes` Shell (`.sh`, `.bash`, `.zsh`, `.env*`), Dockerfile (`Dockerfile`, `*.dockerfile`, `Containerfile`), and INI/Conf (`.ini`, `.cfg`, `.conf`).
+   - [ ] **PostgreSQL Database Viewer (`DatabasePanel.tsx`, `db_service.py`, `api/db.py`):** Add `postgresql://` connection profiles (saved in SQLite `db_connections` with masked credentials + SSL toggle + Test Connection), schema/table/foreign-key browser, read-only `SELECT`/`EXPLAIN` safety guard (with opt-in write mode), **CSV/JSON query export**, and 1-click **"Connect from `.env` / `docker-compose.yml`"** auto-discovery.
+   - [ ] **Curated DevOps, ML, Database & Web Stack Presets (`NewProjectModal.tsx`, `PackagesPanel.tsx`, `env_service.py`):** Keep the core desktop installer ~34 MB while offering 1-click `.venv` stack bundle installs and new Project Wizard templates:
+     - **ML / AI Stack:** `numpy`, `pandas`, `scikit-learn`, `matplotlib`, `polars`, `torch`, `transformers`, `ipykernel`.
+     - **Database / ORM Stack:** `sqlalchemy`, `alembic`, `psycopg[binary]`, `asyncpg`, `sqlmodel`, `redis`.
+     - **DevOps / Cloud Stack:** `ansible`, `boto3`, `paramiko`, `pydantic-settings`, `python-dotenv`, `rich`, `httpx`.
+     - **Web / Full-Stack:** `fastapi`, `uvicorn[standard]`, `jinja2`, `playwright` + JS/HTML/CSS starter templates.
+   - [ ] **Live Lab Rich Output (`ScratchpadPanel.tsx`, `scratchpad_service.py`):** Render `pandas.DataFrame` as interactive HTML tables and `matplotlib` figures as inline PNGs inside `# %%` cell results instead of plain text `repr()`.
+   - [ ] **System Tools & Runtime Health Check (`SettingsModal.tsx`, `GET /api/health/tools`):** Built-in diagnostics panel checking availability & versions of `git`, `uv`, `ruff`, `basedpyright`, `pytest`, `debugpy`, `rg`, `docker`, `psql`, and `ollama` with 1-click fix/install hints.
+   - [ ] **`.env` Secret Masking & Pre-Commit Guard (`CodeEditor.tsx`, `GitPanel.tsx`):** Mask sensitive values (`*_KEY`, `*_TOKEN`, `*_PASSWORD`, `DATABASE_URL`) in `.env` files with a reveal toggle and warn before staging/committing `.env` files.
 
 ---
 
-## Active Release Checklist (`v1.8.0`)
+## Active Release Checklist (`v1.9.0` Next)
 
-- [x] **Backend (`git_accounts_service.py`, `api/git.py`, `store.py`):** Token verification, `git_accounts` SQLite storage, `GIT_ASKPASS` pull/push, remote repo creation, and `test_git_accounts.py` (40 backend tests passing).
-- [x] **Frontend (`GitAccountsModal.tsx`, `GitProviderIcon.tsx`, `GitPanel.tsx`, `App.tsx`):** Accounts modal, provider icons, and **Auto-push** (`Commit & Push`).
-- [x] **Docs:** Updated `docs/roadmap.md`, `docs/build-log.md`, and `docs/user-guide.md`.
-- [x] **Release `v1.8.0`:** Merge `feat/git-accounts-github-gitlab` into `main`, update `README.md`, `docs/install-pyforge.md`, and `docs/teachcloud-pyforge.html`, bump to `1.8.0`, and tag `v1.8.0`.
+- [x] **`v1.8.0` Released & Tagged:** `GitAccountsService` (`git_accounts_service.py`), `GitAccountsModal.tsx`, `GitProviderIcon.tsx`, `GIT_ASKPASS` pull/push, `Commit & Push`, 40 backend tests + 17 frontend tests passing, tagged `v1.8.0`.
+- [ ] **Step 1 — Editor Modes (`CodeEditor.tsx`):** Install `@codemirror/lang-sql` and wire SQL, Shell, Dockerfile, and INI/Conf syntax highlighting.
+- [ ] **Step 2 — PostgreSQL Viewer & Auto-Discovery (`db_service.py`, `DatabasePanel.tsx`):** Add `psycopg` / connection profiles, `.env` & Compose `DATABASE_URL` discovery, and CSV/JSON export.
+- [ ] **Step 3 — Stack Presets, Lab Rich Output & Tools Health Check (`env_service.py`, `PackagesPanel.tsx`, `NewProjectModal.tsx`, `ScratchpadPanel.tsx`, `SettingsModal.tsx`):** Implement bundle installs, DataFrame/plot rendering, and `/api/health/tools`.
+- [ ] **Step 4 — Docs & Release `v1.9.0`:** Update `docs/building-pyforge.md`, `docs/build-log.md`, `docs/user-guide.md`, `README.md`, and bump/tag `v1.9.0`.
