@@ -2,24 +2,17 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$HOME/.local/share/pnpm:$PATH"
 cd "$ROOT_DIR"
 
-VERSION="$(python3 -c 'import json; print(json.load(open("src-tauri/tauri.conf.json"))["version"])')"
-DEB_PATH="$ROOT_DIR/src-tauri/target/release/bundle/deb/PyForge_${VERSION}_amd64.deb"
+KEY_DIR="${PYFORGE_TAURI_KEY_DIR:-$HOME/.tauri}"
+KEY_FILE="$KEY_DIR/pyforge-local.key"
+PUB_FILE="$KEY_DIR/pyforge-local.key.pub"
 
 if [[ "${1:-}" != "--no-build" ]]; then
-  echo "Building PyForge v${VERSION} sidecar and .deb package..."
-  "$ROOT_DIR/scripts/build-sidecar.sh"
-  "$ROOT_DIR/frontend/node_modules/.bin/tauri" build \
-    --ignore-version-mismatches \
-    --bundles deb \
-    --config "$ROOT_DIR/src-tauri/tauri.bundle.conf.json" \
-    -c '{"bundle":{"createUpdaterArtifacts":false}}'
-fi
-
-if [[ ! -f "$DEB_PATH" ]]; then
-  echo "Error: Expected .deb not found at $DEB_PATH" >&2
-  exit 1
+  echo "Removing old local TAURI_SIGNING_PRIVATE_KEY..."
+  rm -f "$KEY_FILE" "$PUB_FILE"
+  unset TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD TAURI_SIGNING_PUBLIC_KEY || true
 fi
 
 if dpkg -s py-forge >/dev/null 2>&1; then
@@ -27,6 +20,4 @@ if dpkg -s py-forge >/dev/null 2>&1; then
   sudo dpkg -r py-forge
 fi
 
-echo "Installing PyForge v${VERSION} from $DEB_PATH..."
-sudo dpkg -i "$DEB_PATH"
-echo "PyForge v${VERSION} is installed."
+exec "$ROOT_DIR/scripts/install-desktop.sh" "$@"

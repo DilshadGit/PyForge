@@ -65,7 +65,16 @@ For distributing PyForge to machines without `uv` or a local Python environment,
 ./scripts/build-sidecar.sh
 
 # Build the standalone sidecar AND package .deb / .AppImage with externalBin enabled
+# (automatically checks Linux deps via check-desktop-deps.sh and skips signing if TAURI_SIGNING_PRIVATE_KEY is unset)
 ./scripts/build-desktop.sh
+
+# Fresh Linux desktop install: auto-generates local TAURI_SIGNING_PRIVATE_KEY in ~/.tauri/,
+# builds the signed .deb package, and installs it via dpkg
+./scripts/install-desktop.sh
+
+# Clean reinstall: deletes old local TAURI_SIGNING_PRIVATE_KEY, removes installed py-forge,
+# and re-runs ./scripts/install-desktop.sh with a fresh signing key
+./scripts/reinstall-desktop.sh
 ```
 
 `scripts/build-desktop.sh` uses `src-tauri/tauri.bundle.conf.json` (`bundle.externalBin`) so Tauri bundles the target-triple `pyforge-backend` executable right beside `pyforge-desktop`, where `src-tauri/src/sidecar.rs` automatically detects and launches it first.

@@ -17,6 +17,7 @@ An original, Python-first Code Editor & IDE built with a decoupled **Python (Fas
 ## Documentation
 
 - [Installation Guide](docs/install-pyforge.md) — Installing on Linux, Windows, macOS, or running in dev mode
+- [Setup & Requirements](requirements.txt) — Fresh-machine prerequisites, backend/frontend setup commands, and troubleshooting
 - [User Guide](docs/user-guide.md) — Quick start, keyboard shortcuts, and workflows
 - [Commands Reference](docs/Command.md) — Dev mode, Tauri desktop, packaging, and test/benchmark commands
 - [Build Log & Branch History](docs/build-log.md) — Chronological index of Steps 1–43
@@ -32,10 +33,10 @@ An original, Python-first Code Editor & IDE built with a decoupled **Python (Fas
 Run both the Python Core Engine and Minimal Forge UI with a single command:
 
 ```bash
-pnpm dev
+./scripts/dev.sh
 ```
 
-*(Or run `./scripts/dev.sh` directly. If you want a global `pyforge-dev` command from any folder, run `ln -sf "$(pwd)/scripts/dev.sh" ~/.local/bin/pyforge-dev` once from the repo root.)*
+*(Automatically syncs `backend/.venv` and `frontend/node_modules` if missing, and falls back to `npm` if `pnpm` is not installed. You can also run `pnpm dev`, or symlink `ln -sf "$(pwd)/scripts/dev.sh" ~/.local/bin/pyforge-dev` once from the repo root for a global `pyforge-dev` command.)*
 
 Or run them in two separate terminals if you prefer separate logs:
 
@@ -44,10 +45,22 @@ Or run them in two separate terminals if you prefer separate logs:
 uv run --directory backend pyforge-backend
 
 # Terminal 2 — Minimal Forge UI
-pnpm --dir frontend dev
+pnpm --dir frontend dev   # or: npm --prefix frontend run dev
 ```
 
 Then open `http://127.0.0.1:5173` in your browser and click **Open Folder** to load any local Python project.
+
+### Build & Install Native Desktop App (Linux `.deb`)
+
+```bash
+# Fresh install (auto-generates local TAURI_SIGNING_PRIVATE_KEY in ~/.tauri/, builds .deb, and installs)
+./scripts/install-desktop.sh
+
+# Clean reinstall / upgrade (deletes old local signing key, removes old py-forge, rebuilds with a new key)
+./scripts/reinstall-desktop.sh
+```
+
+See [docs/install-pyforge.md](docs/install-pyforge.md) and [requirements.txt](requirements.txt) for Linux system library prerequisites (`libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, etc.).
 
 ### Running Tests & Checks
 

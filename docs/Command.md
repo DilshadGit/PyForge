@@ -6,13 +6,15 @@ Quick reference for running, testing, benchmarking, and packaging **PyForge**.
 
 ## 1. Run PyForge in Browser Dev Mode
 
-Start both the backend and frontend with a single command from the repo root:
+Start both the backend and frontend with a single command from the repo root (`./scripts/dev.sh` auto-syncs missing `backend/.venv` / `frontend/node_modules` and falls back to `npm` if `pnpm` is not installed):
 
 ```bash
+./scripts/dev.sh
+# or:
 pnpm dev
 ```
 
-*(Or run `./scripts/dev.sh` directly, or start them in two separate terminals for separate logs:)*
+*(Or start them in two separate terminals for separate logs:)*
 
 ```bash
 # Terminal 1: Start the Python FastAPI Core Engine (default: http://127.0.0.1:8765)
@@ -39,8 +41,16 @@ pnpm --dir frontend tauri dev
 ./scripts/build-sidecar.sh
 
 # Build native desktop installers (.deb / .AppImage on Linux, .msi/.exe on Windows, .dmg on macOS)
-# Runs build-sidecar.sh and bundles the sidecar via src-tauri/tauri.bundle.conf.json
+# Runs check-desktop-deps.sh + build-sidecar.sh and bundles the sidecar via src-tauri/tauri.bundle.conf.json
 ./scripts/build-desktop.sh
+
+# Fresh local Linux install: auto-generates local TAURI_SIGNING_PRIVATE_KEY in ~/.tauri/,
+# builds the .deb package with signing enabled, and installs it via dpkg
+./scripts/install-desktop.sh
+
+# Clean reinstall / upgrade: deletes old local TAURI_SIGNING_PRIVATE_KEY, removes old py-forge,
+# and re-runs ./scripts/install-desktop.sh to generate a new key, rebuild, and install
+./scripts/reinstall-desktop.sh
 ```
 
 ---

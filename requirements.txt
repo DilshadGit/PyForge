@@ -1,0 +1,88 @@
+# ============================================================================
+# PyForge — Fresh Machine Requirements & Setup Guide
+# ============================================================================
+#
+# Note: PyForge uses uv + backend/pyproject.toml for Python and
+#       pnpm (or npm) + frontend/package.json for the React UI.
+#       This file summarizes every step needed from a fresh clone so you can
+#       run ./scripts/dev.sh or build the .deb desktop app without hitting errors.
+#
+# ----------------------------------------------------------------------------
+# 1. SYSTEM TOOLS NEEDED BEFORE RUNNING PYFORGE
+# ----------------------------------------------------------------------------
+#   A. Always needed (Backend + Frontend in browser at http://127.0.0.1:5173):
+#      - Python 3.12+
+#      - uv       -> curl -LsSf https://astral.sh/uv/install.sh | sh
+#      - Node.js  -> 22+ recommended (via nvm: https://github.com/nvm-sh/nvm)
+#      - pnpm     -> sudo npm install -g pnpm   (or: corepack enable pnpm)
+#                    Note: ./scripts/dev.sh also works with npm if pnpm is missing.
+#
+#   B. Extra requirements ONLY if building the Linux .deb desktop app locally:
+#      - Linux C/GTK/WebKit dev libraries (fixes glib-sys / gobject-sys errors):
+#          sudo apt update && sudo apt install -y \
+#            build-essential pkg-config curl wget file patchelf \
+#            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+#            librsvg2-dev libxdo-dev libssl-dev
+#      - Rust (cargo / rustc):
+#          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+#          source "$HOME/.cargo/env"
+#
+# ----------------------------------------------------------------------------
+# 2. INSTALL BACKEND & FRONTEND DEPENDENCIES (from PyForge root)
+# ----------------------------------------------------------------------------
+#   uv sync --directory backend
+#   pnpm install --dir frontend      # (or: npm --prefix frontend install)
+#
+# ----------------------------------------------------------------------------
+# 3. RUN IN BROWSER (NO .deb BUILD NEEDED)
+# ----------------------------------------------------------------------------
+#   ./scripts/dev.sh
+#   Then open: http://127.0.0.1:5173
+#
+#   Or in two separate terminals:
+#     Terminal 1 (Backend  - http://127.0.0.1:8765): uv run --directory backend pyforge-backend
+#     Terminal 2 (Frontend - http://127.0.0.1:5173): pnpm --dir frontend dev   (or: npm --prefix frontend run dev)
+#
+# ----------------------------------------------------------------------------
+# 4. BUILD & INSTALL LINUX .deb DESKTOP APP (OR UPGRADE FROM OLD VERSION)
+# ----------------------------------------------------------------------------
+#   Fresh install (auto-creates local TAURI_SIGNING_PRIVATE_KEY in ~/.tauri/,
+#   builds sidecar + .deb, and installs):
+#     ./scripts/install-desktop.sh
+#
+#   Reinstall / upgrade (deletes old TAURI_SIGNING_PRIVATE_KEY, removes old
+#   py-forge package, and runs ./scripts/install-desktop.sh with a fresh key):
+#     ./scripts/reinstall-desktop.sh
+#
+#   (Manual equivalent after ./scripts/build-desktop.sh succeeds:
+#      sudo apt install ./src-tauri/target/release/bundle/deb/PyForge_1.9.0_amd64.deb)
+#
+# ----------------------------------------------------------------------------
+# 5. TROUBLESHOOTING COMMON FIRST-TIME ERRORS
+# ----------------------------------------------------------------------------
+#   * "Command 'pnpm' not found" (and apt suggests npm):
+#       pnpm is not in apt. Install it with: sudo npm install -g pnpm
+#       (or run frontend with: npm --prefix frontend run dev)
+#   * "failed to run custom build command for glib-sys / gobject-sys":
+#       Missing Linux GTK/WebKit -dev libraries. Run the sudo apt install
+#       command in Section 1B above, then re-run ./scripts/install-desktop.sh.
+#   * "No such file or directory: ./src-tauri/target/release/bundle/deb/...":
+#       The bundle/deb/ folder is only created after ./scripts/build-desktop.sh
+#       finishes without errors. Check the build output first.
+#   * "A public key has been found, but no private key (TAURI_SIGNING_PRIVATE_KEY)":
+#       Run ./scripts/install-desktop.sh (auto-generates a local signing key)
+#       or ./scripts/reinstall-desktop.sh (rotates the key and rebuilds).
+#       ./scripts/build-desktop.sh also disables updater signing automatically
+#       when TAURI_SIGNING_PRIVATE_KEY is unset.
+#
+# ============================================================================
+# Python Backend Dependencies (mirrored from backend/pyproject.toml)
+# ============================================================================
+basedpyright>=1.40.2
+debugpy>=1.8.22
+fastapi>=0.115.0
+pydantic>=2.10.0
+pydantic-settings>=2.7.0
+pywinpty>=2.0.14; sys_platform == "win32"
+uvicorn[standard]>=0.34.0
+watchfiles>=1.0.0

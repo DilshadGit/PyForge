@@ -9,7 +9,7 @@ This guide explains the best way to install and run **PyForge** on **Linux**, **
 | Use Case | Recommended Method | Why |
 | :--- | :--- | :--- |
 | **Daily Python Coding (End Users)** | **Download & Install Desktop App** from GitHub Releases | Self-contained Tauri v2 app with the Python backend sidecar bundled inside — fast, offline-ready, no terminal setup required. |
-| **Testing Your Own Local Build** | **Build & Install Locally** (`./scripts/build-desktop.sh`) | Packages your latest local changes into `.deb`, `.AppImage`, `.msi`, or `.dmg`. |
+| **Testing Your Own Local Build** | **Build & Install Locally** (`./scripts/install-desktop.sh`) | Packages your latest local changes into `.deb`, `.AppImage`, `.msi`, or `.dmg`. |
 | **Developing PyForge Itself** | **Live Dev Server** (`pyforge-backend` + `pnpm dev`) | Gives Vite hot-reload and FastAPI auto-reload while editing PyForge's own code. |
 
 > **Recommendation:** For normal daily work on any PC, **download and install the desktop app locally** rather than running from a live dev server. PyForge needs direct access to your local filesystem, Python virtualenvs (`.venv`, `uv`, `conda`), `basedpyright`, `ruff`, `debugpy`, and OS shell/PTY.
@@ -56,27 +56,57 @@ chmod +x PyForge_*_amd64.AppImage
 
 ---
 
-## 2. Build & Install Locally from Source
+## 2. Build & Install Locally from Source (Fresh Machine)
 
-### Prerequisites
-- **Python 3.12+** and **`uv`**
-- **Node.js 22+** and **`pnpm`** (`corepack enable pnpm`)
-- **Rust (`cargo` / `rustc`)**
-- **Linux only:** `libwebkit2gtk-4.1-dev`, `libappindicator3-dev`, `librsvg2-dev`, `patchelf`
+Follow these steps in order when cloning PyForge onto a new machine (also summarized in [requirements.txt](../requirements.txt)).
 
-### Build & Install on Linux (from the PyForge root directory)
+### Step 1 — Install Prerequisites
+- **Linux (Ubuntu / Debian / Linux Mint) system libraries for Tauri v2:**
+  ```bash
+  sudo apt update && sudo apt install -y \
+    build-essential pkg-config curl wget file patchelf \
+    libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+    librsvg2-dev libxdo-dev libssl-dev
+  ```
+- **Python 3.12+ & `uv`:** [Install `uv`](https://docs.astral.sh/uv/getting-started/installation/)
+- **Node.js 22+ & `pnpm`:** e.g. via `nvm install 22` and `sudo npm install -g pnpm` (or `corepack enable pnpm`; `./scripts/dev.sh` also works with `npm` if `pnpm` is not installed)
+- **Rust (`cargo` / `rustc`):**
+  ```bash
+  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+  source "$HOME/.cargo/env"
+  ```
+
+### Step 2 — Sync Backend & Frontend Dependencies
+Run from the `PyForge` repository root:
 ```bash
-# Sync backend & frontend dependencies
 uv sync --directory backend
 pnpm install --dir frontend
+```
 
-# 1. Build the standalone PyInstaller sidecar + Tauri v2 installers
+### Step 3 — Build & Install the `.deb` Package (Linux)
+> **Note:** The `src-tauri/target/release/bundle/deb/` folder does not exist until the Tauri build completes without errors.
+
+**Fresh install (automatically generates a local `TAURI_SIGNING_PRIVATE_KEY` in `~/.tauri/`, builds sidecar + `.deb`, and installs it):**
+```bash
+./scripts/install-desktop.sh
+```
+
+**Reinstall / clean upgrade (deletes the old local `TAURI_SIGNING_PRIVATE_KEY`, removes any old `py-forge` package, and re-runs `./scripts/install-desktop.sh` to generate a brand-new key, rebuild, and install):**
+```bash
+./scripts/reinstall-desktop.sh
+```
+
+**Or run build and install manually:**
+```bash
+# 1. Build the standalone PyInstaller sidecar + Tauri v2 installers (.deb & .AppImage)
 ./scripts/build-desktop.sh
 
-# 2. Install the built .deb package (run from the PyForge root directory)
-sudo dpkg -i ./src-tauri/target/release/bundle/deb/PyForge_1.9.0_amd64.deb
+# 2. Install the generated .deb package
+sudo apt install ./src-tauri/target/release/bundle/deb/PyForge_1.9.0_amd64.deb
+```
 
-# 3. (Optional) Add a shortcut to your Desktop
+Optional — add a **PyForge** shortcut on your **Desktop**:
+```bash
 cp /usr/share/applications/PyForge.desktop ~/Desktop/
 chmod +x ~/Desktop/PyForge.desktop
 ```
@@ -86,68 +116,28 @@ Generated installers are placed in `src-tauri/target/release/bundle/`:
 - **Windows:** `msi/PyForge_*.msi` and `nsis/PyForge_*-setup.exe`
 - **macOS:** `dmg/PyForge_*.dmg` and `macos/PyForge.app`
 
-### Updating Your Local Installed Build (After Branch Changes)
-Whenever you add backend or frontend changes on a local branch, you can automatically remove any old installed `py-forge` package, rebuild, and install the latest version from `src-tauri/tauri.conf.json` in one command (no hardcoded version needed):
+### Upgrading to the Latest Version (e.g. `1.4.0` → `1.9.0`)
+Close any running PyForge window, pull the latest code, and upgrade **directly to the latest version in one step** — you do **not** need to install intermediate versions, and old `py-forge` versions are removed/replaced rather than kept alongside the latest:
 
 ```bash
-# Automatically build, remove old installed version, and install the latest .deb
+git pull
+uv sync --directory backend
+pnpm install --dir frontend
 ./scripts/reinstall-desktop.sh
-
-# Or if you already built the .deb and only want to replace the old installed version:
-./scripts/reinstall-desktop.sh --no-build
 ```
 
-*(When bumping to a new release version, run `./scripts/bump-version.sh <new-version>` — for example `./scripts/bump-version.sh 1.9.0` — to automatically update `backend/`, `frontend/`, `src-tauri/`, and `docs/install-pyforge.md` together.)*
+*(If you already built the `.deb` with `./scripts/build-desktop.sh`, you can pass `./scripts/reinstall-desktop.sh --no-build` or run `sudo apt install ./src-tauri/target/release/bundle/deb/PyForge_1.9.0_amd64.deb` to replace the old package in place.)*
 
-If you prefer running the steps manually:
+*(For maintainers bumping a release version, run `./scripts/bump-version.sh <new-version>` — for example `./scripts/bump-version.sh 1.9.0` — to update `backend/`, `frontend/`, `src-tauri/`, and the docs together.)*
 
-1. Close any running PyForge desktop window.
-2. Rebuild the sidecar + `.deb` from the PyForge root directory:
-   ```bash
-   # Option A: Full build (.deb + .AppImage)
-   ./scripts/build-desktop.sh
-
-   # Option B: Faster .deb-only build (skips updater signing prompt locally)
-   ./scripts/build-sidecar.sh
-   ./frontend/node_modules/.bin/tauri build --bundles deb --config src-tauri/tauri.bundle.conf.json -c '{"bundle":{"createUpdaterArtifacts":false}}'
-   ```
-3. Upgrade the installed package in place (run from the `PyForge` root directory):
-   ```bash
-   sudo dpkg -i ./src-tauri/target/release/bundle/deb/PyForge_1.9.0_amd64.deb
-   ```
-   Or run the one-line rebuild & upgrade command (replace `1.9.0` with your current version in `src-tauri/tauri.conf.json`):
-   ```bash
-   ./scripts/build-sidecar.sh && ./frontend/node_modules/.bin/tauri build --bundles deb --config src-tauri/tauri.bundle.conf.json -c '{"bundle":{"createUpdaterArtifacts":false}}' && sudo dpkg -i src-tauri/target/release/bundle/deb/PyForge_1.9.0_amd64.deb
-   ```
-
-   Or using `apt` from the `PyForge` root directory:
-   ```bash
-   sudo apt install ./src-tauri/target/release/bundle/deb/PyForge_1.9.0_amd64.deb
-   ```
-
-   Make sure any running PyForge window/backend is closed before launching **PyForge** from **Menu → Programming → PyForge** so the new version loads cleanly.
-
-### Reinstalling or Downgrading to an Older Version
-If you need to roll back or reinstall an older version (for example `1.7.0` instead of `1.8.0`), close any running PyForge window first and run:
-
+### Rolling Back to an Older Version (Optional)
+If you ever need to downgrade to a specific older release tag (replace `<version>` with the target version, e.g. from [GitHub Releases](https://github.com/DilshadGit/PyForge/releases)):
 ```bash
-# Option A: Reinstall / downgrade from an older local or downloaded .deb file
-sudo apt install --allow-downgrades ./src-tauri/target/release/bundle/deb/PyForge_1.7.0_amd64.deb
-
-# (Or using dpkg directly:)
-sudo dpkg -i --force-downgrade ./src-tauri/target/release/bundle/deb/PyForge_1.7.0_amd64.deb
-```
-
-If you no longer have the old `.deb` locally, either download it from [GitHub Releases](https://github.com/DilshadGit/PyForge/releases) or rebuild that tag from Git:
-
-```bash
-git checkout v1.7.0
+git checkout v<version>
 ./scripts/build-desktop.sh
-sudo apt install --allow-downgrades ./src-tauri/target/release/bundle/deb/PyForge_1.7.0_amd64.deb
+sudo apt install --allow-downgrades ./src-tauri/target/release/bundle/deb/PyForge_<version>_amd64.deb
 git checkout main
 ```
-
-*(On **Windows**, **macOS**, or **Linux AppImage**, download the desired older release from `https://github.com/DilshadGit/PyForge/releases/tag/v1.7.0` and run/install it directly.)*
 
 ---
 
@@ -168,10 +158,10 @@ Or launch the Tauri desktop window in dev mode:
 pnpm --dir frontend tauri dev
 ```
 
-# Run one line directly
+### One-Command Dev Mode
+`./scripts/dev.sh` automatically syncs `backend/.venv` and `frontend/node_modules` if missing, falls back to `npm` if `pnpm` is not installed, and starts both servers (`http://127.0.0.1:8765` and `http://127.0.0.1:5173`):
 ```bash
-pnpm run dev
-
-# or
 ./scripts/dev.sh
+# or, if pnpm is installed:
+pnpm run dev
 ```
